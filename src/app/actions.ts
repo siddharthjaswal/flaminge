@@ -16,7 +16,6 @@ import {
   type CutoutTarget,
   type FriendKind,
   type GarmentDetails,
-  type ShopsFor,
 } from "@/lib/closet";
 import { cutOutGarment, cutOutPerson, cutOutPlain, cutOutSheet, isSameGarment, PER_SHEET } from "@/lib/cutouts";
 import { isTypeId, isWornBy, OTHER, typeOf, type Kind } from "@/lib/clothing-types";
@@ -32,11 +31,11 @@ import { report } from "@/lib/monitor";
 import { nextPath } from "@/lib/next-path";
 import { coversYou, MOST_AT_ONCE, outfitProblem, outfitsFrom } from "@/lib/outfit";
 import { thinkOfOutfits } from "@/lib/ideas";
-import { isOccasion, isWeather, type Ask } from "@/lib/occasions";
+import { isOccasion, isWeather, type Ask, type Occasion, type Weather } from "@/lib/occasions";
+import { scoreOutfit, style } from "@/lib/style/score";
 import { screenClothes, screenPerson, screenSelfie } from "@/lib/screen";
 import { drawFromSelfie, readSelfie, type SelfiePiece } from "@/lib/selfie";
 import { finishJob, readJob, startJob, type SelfieJob } from "@/lib/selfie-jobs";
-import { suggestPieces } from "@/lib/suggest";
 import { respell, saysLittle, tidyBrand, tidySize, titleCase } from "@/lib/tidy";
 import { tryOnProvider } from "@/lib/tryon";
 import type { TryOnProvider } from "@/lib/tryon/types";
@@ -618,6 +617,18 @@ export async function saveBodyPhoto(_: FormState, formData: FormData): Promise<F
   redirect("/");
 }
 
+/** Keeps an outfit the engine picked. Its words are worked out again here, not taken from the browser. */
+export async function savePick(garmentIds: string[], occasion: Occasion, weather: Weather): Promise<FormState> {
+  const { closet } = await requireSession();
+  if (!isOccasion(occasion) || !isWeather(weather)) return { error: "Choose an occasion first." };
+  const pieces = (await closet.styleCloset()).filter((p) => garmentIds.includes(p.id));
+  if (!pieces.length) return { error: "Those clothes aren't in your closet any more." };
+  const { title, why } = scoreOutfit(pieces.map(style), { occasion, weather });
+  await closet.savePick({ occasion, weather, note: "" }, { name: title, why, garmentIds: pieces.map((p) => p.id) });
+  refresh();
+  return null;
+}
+
 export async function favouriteLook(id: string, favourite: boolean) {
   const { closet } = await requireSession();
   if (isUuid(id)) await closet.favouriteLook(id, favourite === true);
@@ -816,25 +827,6 @@ async function runRender({ closet, provider, renderId, bodyPhotoId, garments }: 
     await closet.failRender(renderId, "The try-on didn't work this time.");
     if (provider.id !== "sample") await closet.refundPicture();
   }
-}
-
-/** Asks for the pieces that would do the most for this closet. */
-export async function suggest(shopsFor: ShopsFor): Promise<FormState> {
-  if (!["men", "women", "both"].includes(shopsFor)) return { error: "Choose what you shop for." };
-  const { closet } = await requireSession();
-  if (!env.geminiApiKey) return { error: "Suggestions need an AI key, and this copy of the app doesn't have one." };
-  if (!(await claimRead(env.readsPerDay))) return { error: "That's all the suggestions for today. Come back tomorrow." };
-  const owned = await closet.garments();
-  try {
-    const items = await suggestPieces(owned, shopsFor);
-    if (!items.length) throw new Error("No usable suggestions");
-    await closet.saveSuggestions({ shopsFor, items, basedOn: owned.map((g) => g.id).join() });
-  } catch (error) {
-    await report("Closet suggestions", error, closet.userId);
-    return { error: "No ideas came back this time. Try again." };
-  }
-  refresh();
-  return null;
 }
 
 /** Puts together outfits for an occasion from what they own. */

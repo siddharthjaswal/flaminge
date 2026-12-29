@@ -4,7 +4,6 @@ import { env } from "./env";
 import { askJson } from "./gemini";
 import { occasionName, type Ask, type Weather } from "./occasions";
 import { coversYou, outfitProblem } from "./outfit";
-import { listClothes } from "./suggest";
 
 export type NewIdea = { name: string; why: string; garmentIds: string[] };
 export type Missing = { name: string; why: string };
@@ -36,6 +35,12 @@ const SCHEMA = {
   },
   required: ["outfits", "missing"],
 };
+
+/** A numbered list, so the answer can point at pieces without inventing any. */
+const listClothes = (owned: Garment[]) =>
+  owned
+    .map((g, i) => `${i + 1}. ${g.name} (${g.category.replace("_", "-")}${g.note ? `; ${g.note}` : ""})`)
+    .join("\n") || "(empty)";
 
 const clean = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 export const sameClothes = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));

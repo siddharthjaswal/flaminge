@@ -158,8 +158,9 @@ try {
   assert.equal((await b.closet.wishes())[0].price, "$20");
   assert.equal(await e.closet.gotWish(wish), false, "Someone else bought B's wish");
   assert.deepEqual(await e.closet.wishes(), []);
-  await b.closet.saveSuggestions({ shopsFor: "men", items: [], basedOn: "" });
-  assert.equal(await e.closet.suggestions(), null);
+  // Saving a pick only works with your own clothes.
+  assert.equal(await e.closet.savePick({ occasion: "work", weather: "mild", note: "" }, { name: "x", why: "x", garmentIds: [wish] }), false);
+  assert.ok((await b.closet.styleCloset()).every((p) => p.id !== wish), "A wish was styled as if it were owned");
 
   // Outfit ideas belong to one person, and the saved ones survive a new question.
   const ask = { occasion: "work", weather: "mild", note: "" } as const;

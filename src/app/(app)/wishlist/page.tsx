@@ -5,7 +5,6 @@ import { KeepChecking } from "@/components/keep-checking";
 import { Loading } from "@/components/logo";
 import { BackdropSwitch } from "@/components/scene";
 import { requireSession } from "@/lib/auth";
-import { env } from "@/lib/env";
 import { AddWish } from "./add-wish";
 import { Missing } from "./missing";
 import { WishCard, type Tried } from "./wish-card";
@@ -26,12 +25,13 @@ export default function WishlistPage() {
 
 async function Wishlist() {
   const { closet } = await requireSession();
-  const [wishes, owned, looks, body, suggestion] = await Promise.all([
+  const [wishes, owned, looks, body, pieces, shopsFor] = await Promise.all([
     closet.wishes(),
     closet.garments(),
     closet.looks(),
     closet.body(),
-    closet.suggestions(),
+    closet.styleCloset(),
+    closet.mostlyFor(),
   ]);
 
   // The try-on of a wish by itself, on the photo they use now.
@@ -63,16 +63,7 @@ async function Wishlist() {
         </ul>
       )}
 
-      {env.geminiApiKey && (
-        <Missing
-          shopsFor={suggestion?.shopsFor ?? null}
-          items={(suggestion?.items ?? []).map(({ goesWith, ...item }) => ({
-            ...item,
-            goesWith: owned.filter((g) => goesWith.includes(g.id)),
-          }))}
-          isOld={Boolean(suggestion) && suggestion?.basedOn !== owned.map((g) => g.id).join()}
-        />
-      )}
+      <Missing pieces={pieces} garments={owned} shopsFor={shopsFor ?? "both"} />
     </>
   );
 }

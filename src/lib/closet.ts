@@ -20,16 +20,16 @@ import {
   render,
   renderGarment,
   renderTally,
-  suggestion,
   together,
   togetherMember,
   user,
-  type Suggestion,
 } from "./db/schema.ts";
 import type { Missing, NewIdea } from "./ideas.ts";
 import { lookName } from "./look-name.ts";
 import type { Ask } from "./occasions.ts";
 import { VIEW_KINDS, VIEWS, type ViewKind } from "./views.ts";
+import { measureColours } from "./style/measure.ts";
+import type { StylePiece } from "./style/score.ts";
 import { deleteAllPhotos, deletePhoto, photoUrl, readPhoto, saveCutout, savePhoto, type PhotoSize } from "./photos.ts";
 
 /** Try-ons are made from JPEGs. Pale grey, so a white tee doesn't vanish into it. */
@@ -83,8 +83,6 @@ export type Garment = {
 };
 export type UsualSizes = Partial<Record<Category, string>>;
 export type Wish = Garment & { price: string | null; sourceUrl: string | null };
-export type { Suggestion };
-export type ShopsFor = (typeof suggestion.$inferSelect)["shopsFor"];
 export type FriendKind = (typeof friendship.$inferSelect)["kind"];
 export type Friend = { id: string; name: string; kind: FriendKind };
 export type Body = { imageUrl: string; isCutout: boolean; cutout: CutoutState; since: Date };
@@ -341,6 +339,24 @@ export function closetOf(userId: string) {
       return most === "men" || most === "women" ? most : null;
     },
 
+    /** Everything they own, as the style engine sees it. Measures the colours of anything new on the way. */
+    async styleCloset(): Promise<StylePiece[]> {
+      const rows = (await garmentsWhere()).filter((g) => !g.wished);
+      const unmeasured = rows.filter((g) => g.cutoutId && !g.swatches).slice(0, 40);
+      await Promise.all(
+        unmeasured.map(async (g) => {
+          const cutout = await readPhoto(userId, g.cutoutId!, "cutout");
+          if (!cutout) return;
+          g.swatches = await measureColours(cutout);
+          await db()
+            .update(garment)
+            .set({ swatches: g.swatches })
+            .where(and(mine.garment, eq(garment.id, g.id), eq(garment.cutoutId, g.cutoutId!)));
+        }),
+      );
+      return rows.map(({ id, name, category, type, colour, swatches }) => ({ id, name, category, type, colour, swatches }));
+    },
+
     /** The size they always buy, for each kind they have two or more of. Nothing where they vary. */
     async usualSizes(): Promise<UsualSizes> {
       const rows = await db()
@@ -421,7 +437,8 @@ export function closetOf(userId: string) {
       const cutoutId = await saveCutout(userId, webp);
       const [row] = await db()
         .update(table)
-        .set({ cutoutId, cutoutStatus: "done" })
+        // New picture, new colours. They're measured the next time someone wants to know.
+        .set({ cutoutId, cutoutStatus: "done", ...(target !== "body" && { swatches: null }) })
         .where(current)
         .returning({ photoId: table.photoId });
       if (!row) await deletePhoto(userId, cutoutId);
@@ -454,7 +471,7 @@ export function closetOf(userId: string) {
       if (!before?.cutoutId) return;
       await db()
         .update(garment)
-        .set({ cutoutId: null, cutoutStatus: null })
+        .set({ cutoutId: null, cutoutStatus: null, swatches: null })
         .where(and(mine.garment, eq(garment.id, garmentId)));
       await deletePhoto(userId, before.cutoutId);
     },
@@ -860,18 +877,6 @@ export function closetOf(userId: string) {
       return row.n;
     },
 
-    async suggestions() {
-      const [row] = await db().select().from(suggestion).where(eq(suggestion.userId, userId));
-      return row ?? null;
-    },
-
-    async saveSuggestions(next: { shopsFor: ShopsFor; items: Suggestion[]; basedOn: string }) {
-      await db()
-        .insert(suggestion)
-        .values({ userId, ...next })
-        .onConflictDoUpdate({ target: suggestion.userId, set: next });
-    },
-
     /** Outfits thought up for this person. One that lost a piece is left out, since it can't be worn. */
     async ideas(): Promise<{ last: { ask: Ask; missing: Missing | null } | null; ideas: Idea[] }> {
       const [[last], rows, owned] = await Promise.all([
@@ -899,6 +904,14 @@ export function closetOf(userId: string) {
           .values({ userId, ask, missing })
           .onConflictDoUpdate({ target: ideaAsk.userId, set: { ask, missing } });
       });
+    },
+
+    /** Keeps one of the engine's picks among the saved ideas. False when a piece isn't theirs. */
+    async savePick(ask: Ask, pick: NewIdea) {
+      const own = await garmentsWhere(pick.garmentIds);
+      if (own.length !== pick.garmentIds.length) return false;
+      await db().insert(idea).values({ ...pick, userId, ask, place: 0, saved: true });
+      return true;
     },
 
     /** The cut-outs of an idea's clothes. Null when it isn't theirs, or a piece has no cut-out. */

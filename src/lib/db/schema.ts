@@ -17,6 +17,7 @@ import {
 } from "drizzle-orm/pg-core";
 import type { Missing } from "../ideas";
 import type { Ask } from "../occasions";
+import type { Swatch } from "../style/colour";
 
 /** A tidy picture with a see-through background, made from a photo. No status means nobody asked for one. */
 const cutout = () => ({
@@ -126,6 +127,8 @@ export const garment = pgTable(
     wornBy: text("worn_by", { enum: ["men", "women", "unisex"] }),
     photoId: uuid("photo_id").notNull(),
     ...cutout(),
+    /** The colours in the cut-out, measured from its pixels. Null until it has been cut out and looked at. */
+    swatches: jsonb("swatches").$type<Swatch[]>(),
     sourceUrl: text("source_url"),
     colour: text("colour"),
     brand: text("brand"),
@@ -179,7 +182,7 @@ export const render = pgTable(
   ],
 );
 
-/** What a stylist would add to each closet. Kept until the person asks again. */
+/** Not used any more: src/lib/style/gaps.ts works this out on the spot. Kept so that no one's rows are dropped. */
 export const suggestion = pgTable("suggestion", {
   userId: owner().primaryKey(),
   shopsFor: text("shops_for", { enum: ["men", "women", "both"] }).notNull(),

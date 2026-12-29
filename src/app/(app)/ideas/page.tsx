@@ -7,10 +7,11 @@ import { Loading } from "@/components/logo";
 import { BackdropSwitch } from "@/components/scene";
 import { requireSession } from "@/lib/auth";
 import type { Idea, Look } from "@/lib/closet";
+import { env } from "@/lib/env";
 import { occasionName } from "@/lib/occasions";
 import { coversYou } from "@/lib/outfit";
-import { AskForm } from "./ask-form";
 import { IdeaCard } from "./idea-card";
+import { PicksBoard } from "./picks-board";
 
 export const metadata: Metadata = { title: "Ideas" };
 // Try-ons started here finish after the response is sent, within this limit.
@@ -29,8 +30,9 @@ export default function IdeasPage() {
 
 async function Ideas() {
   const { closet } = await requireSession();
-  const [owned, { last, ideas }, looks, body] = await Promise.all([
+  const [owned, pieces, { last, ideas }, looks, body] = await Promise.all([
     closet.garments(),
+    closet.styleCloset(),
     closet.ideas(),
     closet.looks(),
     closet.body(),
@@ -42,8 +44,8 @@ async function Ideas() {
       <div className="mt-4 max-w-md">
         <p className="mb-8 text-lg">
           {need
-            ? `Add a ${need} and AI can start putting outfits together from your own clothes.`
-            : "Add a top and a bottom, and AI can start putting outfits together from your own clothes."}
+            ? `Add a ${need} and we can start putting outfits together from your own clothes.`
+            : "Add a top and a bottom, and we can start putting outfits together from your own clothes."}
         </p>
         <Link href={`/add${need ? `?kind=${need}` : ""}`} className={primaryButton}>
           {need ? `Add a ${need}` : "Add clothes"}
@@ -69,12 +71,20 @@ async function Ideas() {
   return (
     <>
       {cards.some(({ look }) => look?.state === "working") && <KeepChecking />}
-      <AskForm last={last?.ask ?? null} shown={fresh.map(({ idea }) => idea.id).join()} />
+      <PicksBoard
+        pieces={pieces}
+        garments={owned}
+        looks={looks.filter((l) => body && l.madeAt >= body.since)}
+        hasPhoto={Boolean(body)}
+        last={last?.ask ?? null}
+        shown={fresh.map(({ idea }) => idea.id).join()}
+        hasStylist={Boolean(env.geminiApiKey)}
+      >
 
       {last && fresh.length > 0 && (
         <section id="ideas" className="mt-10 scroll-mt-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <h2 className="text-3xl font-semibold">{occasionName(last.ask.occasion)}</h2>
+            <h2 className="text-3xl font-semibold">From the stylist: {occasionName(last.ask.occasion).toLowerCase()}</h2>
             {cards.some(({ look }) => look?.isCutout) && <BackdropSwitch className="w-full sm:w-80" />}
           </div>
           <ul className={grid}>
@@ -113,6 +123,7 @@ async function Ideas() {
           </ul>
         </section>
       )}
+      </PicksBoard>
     </>
   );
 }

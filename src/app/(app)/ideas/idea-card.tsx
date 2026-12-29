@@ -12,12 +12,19 @@ import { lookStickers, Sticker, type StickerChoice } from "@/components/sticker"
 import type { Idea, Look } from "@/lib/closet";
 import { occasionName } from "@/lib/occasions";
 
-type Props = { idea: Idea; look: Look | null; hasPhoto: boolean; showOccasion?: boolean };
+type Props = {
+  idea: Idea;
+  look: Look | null;
+  hasPhoto: boolean;
+  showOccasion?: boolean;
+  /** For a pick that isn't stored anywhere yet. */
+  onSave?: () => Promise<void>;
+};
 
 const pill =
   "flex min-h-12 w-full items-center justify-center rounded-pill bg-accent px-4 text-center text-lg font-semibold text-on-accent disabled:opacity-60";
 
-export function IdeaCard({ idea, look, hasPhoto, showOccasion }: Props) {
+export function IdeaCard({ idea, look, hasPhoto, showOccasion, onSave }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [trying, startTrying] = useTransition();
   const [keeping, startKeeping] = useTransition();
@@ -28,7 +35,7 @@ export function IdeaCard({ idea, look, hasPhoto, showOccasion }: Props) {
 
   // Just the clothes, and them too once they've tried it on.
   const stickers: StickerChoice[] = [
-    ...(idea.garments.every((g) => g.isCutout)
+    ...(!onSave && idea.garments.every((g) => g.isCutout)
       ? [{ kind: "clothes" as const, src: `/ideas/${idea.id}/sticker` }]
       : []),
     ...(worn && look.isCutout ? lookStickers(look.id, ["half", "full"], null) : []),
@@ -79,7 +86,7 @@ export function IdeaCard({ idea, look, hasPhoto, showOccasion }: Props) {
             type="button"
             aria-pressed={idea.saved}
             disabled={keeping}
-            onClick={() => startKeeping(() => keepIdea(idea.id, !idea.saved))}
+            onClick={() => startKeeping(() => (onSave ? onSave() : keepIdea(idea.id, !idea.saved)))}
             className={quietButton}
           >
             {idea.saved ? "Saved" : "Save for later"}

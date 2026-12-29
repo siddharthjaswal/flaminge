@@ -37,7 +37,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
     <td width="33%" valign="top">
       <img src=".github/readme/icon-link.svg" width="44" alt=""><br>
       <b>Raids the shops</b><br>
-      Paste a product link and it goes on your wishlist with its photo, brand and price. Try it on before you buy it. Then let AI tell you what your closet is actually missing.
+      Paste a product link and it goes on your wishlist with its photo, brand and price. Try it on before you buy it. Then find out what your closet is actually missing: red and blue, but no yellow? It noticed.
     </td>
     <td width="33%" valign="top">
       <img src=".github/readme/icon-mirror.svg" width="44" alt=""><br>
@@ -118,7 +118,7 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 | Kinds of clothing, and what shops call them | `src/lib/clothing-types.ts` |
 | Neat names, brands and sizes | `src/lib/tidy.ts` |
 | Shop link imports | `src/lib/import` |
-| What your closet is missing | `src/lib/suggest.ts` |
+| Colours, what goes together, picks and gaps, with no AI | `src/lib/style` |
 | Outfit ideas by occasion | `src/lib/ideas.ts` |
 | Clothes from a selfie | `src/lib/selfie.ts` |
 | Looks together | `src/lib/draw-together.ts` |
@@ -144,7 +144,8 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 - **Cut-outs:** one AI picture per piece and one per photo of you, each tried three times at most. Pieces added together share: three or four go on one bigger picture (about $0.065, counted as two), which is cut apart and checked against the photos. Any that came out wrong are made again alone, without using up the person's share. Shop photos that are already front-on against a plain backdrop skip the AI artist: a little code clears the backdrop for free, and a cheap check decides if it's good enough. The original photo is kept, it's what try-ons use, and you can go back to it.
 - **Labels:** every piece has a type, such as "Oversized T-Shirt". Names, brands and sizes are put into one style when they're saved, so "OVERSIZED TEE" and "size medium" don't survive. AI may add the missing spaces to a brand but can't change its letters.
 - **Shop links:** the shop's photo is shown before anything is saved, and the type is guessed from its name (`src/lib/guess-category.ts`). Some shops block this, so the app asks for a screenshot instead.
-- **Ideas:** the stylist only answers with numbers from your own list of clothes, so it can't invent any. Anything that can't be worn, such as two tops, is dropped. Asking is free; trying one on uses a picture.
+- **Style engine:** `src/lib/style` works out each piece's colours from its pixels, knows how dressy and warm each kind is, and scores whole outfits. It runs in the browser, so picks change as you tap and cost nothing. "What your closet is missing" puts each thing on a shop's shelf into the closet for a moment and counts the outfits it adds.
+- **Ideas:** the AI stylist is for anything more particular. It only answers with numbers from your own list of clothes, so it can't invent any. Anything that can't be worn, such as two tops, is dropped. Asking is free; trying one on uses a picture.
 - **Wishlist:** wishes are pieces with `wished` set. They keep the shop's photo, and get cut out when they're bought.
 - **Stickers:** from any look, or from an outfit idea before it's been tried on. Made on request as see-through 512 px squares with a white edge, under 100 KB, which is what WhatsApp and Telegram ask for. Sent from a phone's share menu, it arrives in WhatsApp as a sticker. Websites can't install whole sticker packs there.
 - **Shared looks:** off until someone makes a link. The page at `/s/…` needs no account, shows the look and what's in it, never says who it is, and stops working the moment sharing is switched off.
