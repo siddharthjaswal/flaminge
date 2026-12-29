@@ -11,6 +11,7 @@ import { Photo } from "@/components/photo";
 import { PieceRow } from "@/components/piece-row";
 import { requireSession } from "@/lib/auth";
 import type { Look } from "@/lib/closet";
+import { WearButton } from "@/components/wear-button";
 import { env } from "@/lib/env";
 import { lookName } from "@/lib/look-name";
 import { isUuid } from "@/lib/uuid";
@@ -120,6 +121,9 @@ async function LookDetail({ params }: Pick<PageProps<"/looks/[id]">, "params">) 
                   ...(look.garments.every((g) => g.isCutout) ? (["clothes"] as const) : []),
                 ]}
               />
+            )}
+            {!look.garments.some((g) => g.wished) && look.garments.length > 0 && (
+              <WearButton garmentIds={look.garments.map((g) => g.id)} lookId={look.id} className="self-start" />
             )}
             <DeleteLook lookId={look.id} />
           </div>

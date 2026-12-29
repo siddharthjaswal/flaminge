@@ -120,6 +120,13 @@
       "when": 1798570945508,
       "tag": "0016_measurements",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798571187994,
+      "tag": "0017_diary",
+      "breakpoints": true
     }
   ]
 }

@@ -65,6 +65,7 @@ export const SAMPLE_GARMENTS: (Garment & { id: SampleId })[] = (Object.keys(DRAW
     wornBy: null,
     detail: "",
     brand: null,
+    price: null,
     note: "",
     wished: false,
     isCutout: true,

@@ -1,0 +1,65 @@
+/** Days as "2026-12-30", in the person's own time zone, so "today" is their today. */
+export type Day = string;
+export type Entry = { id: string; day: Day; garmentIds: string[]; lookId: string | null };
+
+const MS = 24 * 60 * 60 * 1000;
+export const dayOf = (date: Date): Day =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+/** Noon, so a clock change never tips it into the next day. */
+const noon = (day: Day) => new Date(`${day}T12:00:00Z`).getTime();
+export const addDays = (day: Day, n: number): Day => new Date(noon(day) + n * MS).toISOString().slice(0, 10);
+export const daysBetween = (from: Day, to: Day) => Math.round((noon(to) - noon(from)) / MS);
+export const isDay = (text: unknown): text is Day =>
+  typeof text === "string" && /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(noon(text)) && addDays(text, 0) === text;
+
+/** The weeks a month's page shows, each from Monday to Sunday. */
+export function monthGrid(month: Day): Day[][] {
+  const first = `${month.slice(0, 7)}-01`;
+  const weekday = (new Date(noon(first)).getUTCDay() + 6) % 7;
+  const start = addDays(first, -weekday);
+  const weeks: Day[][] = [];
+  for (let week = 0; week < 6; week++) {
+    const days = Array.from({ length: 7 }, (_, i) => addDays(start, week * 7 + i));
+    if (week && days[0].slice(0, 7) !== month.slice(0, 7)) break;
+    weeks.push(days);
+  }
+  return weeks;
+}
+export const addMonths = (month: Day, n: number): Day => {
+  const [year, m] = month.split("-").map(Number);
+  const date = new Date(Date.UTC(year, m - 1 + n, 1, 12));
+  return date.toISOString().slice(0, 10);
+};
+
+/** Days since each piece was last worn, for the picks. Plans for later don't count. */
+export function lastWorn(entries: Entry[], today: Day): Record<string, number> {
+  const last: Record<string, number> = {};
+  for (const { day, garmentIds } of entries) {
+    const ago = daysBetween(day, today);
+    if (ago < 0) continue;
+    for (const id of garmentIds) last[id] = Math.min(last[id] ?? Infinity, ago);
+  }
+  return last;
+}
+
+export function timesWorn(entries: Entry[], today: Day): Record<string, number> {
+  const times: Record<string, number> = {};
+  for (const { day, garmentIds } of entries) if (day <= today) for (const id of garmentIds) times[id] = (times[id] ?? 0) + 1;
+  return times;
+}
+
+/** "₹3,499 " and "$49.50" as an amount and how to write it. Null when it isn't one price. */
+export function readPrice(text: string | null): { amount: number; symbol: string } | null {
+  const found = text && /^\s*([^\d\s.,-]{0,4})\s*(\d[\d,]*(?:\.\d{1,2})?)\s*([^\d\s.,-]{0,4})\s*$/.exec(text);
+  if (!found) return null;
+  const amount = Number(found[2].replaceAll(",", ""));
+  return amount > 0 ? { amount, symbol: found[1] || found[3] } : null;
+}
+
+/** What each wear has cost so far, such as "₹292 a wear". Null until there's a price and a wear. */
+export function costPerWear(price: string | null, times: number) {
+  const read = readPrice(price);
+  if (!read || !times) return null;
+  const each = read.amount / times;
+  return `${read.symbol}${each >= 20 ? Math.round(each).toLocaleString(read.symbol === "₹" ? "en-IN" : "en-US") : each.toFixed(2)} a wear`;
+}

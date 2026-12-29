@@ -39,6 +39,18 @@ export function EditForm({ id, details, cutout, isCutout, canRetry, wished }: Pr
       <h1 className={screenTitle}>Edit piece</h1>
       <DetailFields values={values} onChange={(change) => setValues((current) => ({ ...current, ...change }))} />
       <label className="block">
+        <span className="mb-2 block font-semibold">Price</span>
+        <input
+          name="price"
+          maxLength={30}
+          autoComplete="off"
+          placeholder="₹1,999"
+          className={field}
+          defaultValue={details.price ?? ""}
+        />
+        <span className="mt-1 block text-sm">Only you see it. Your diary works out what each wear has cost.</span>
+      </label>
+      <label className="block">
         <span className="mb-2 block font-semibold">Shop link</span>
         <input
           name="source_url"

@@ -8,6 +8,7 @@ import { Dialog } from "@/components/dialog";
 import { Working } from "@/components/loaders";
 import { FlatLay } from "@/components/flat-lay";
 import { Scene } from "@/components/scene";
+import { WearButton } from "@/components/wear-button";
 import { lookStickers, Sticker, type StickerChoice } from "@/components/sticker";
 import type { Idea, Look } from "@/lib/closet";
 import { occasionName } from "@/lib/occasions";
@@ -94,6 +95,7 @@ export function IdeaCard({ idea, look, hasPhoto, showOccasion, onSave }: Props) 
           <Link href={`/?wear=${ids.join()}`} className={`${quietButton} inline-flex items-center`}>
             Change it
           </Link>
+          <WearButton garmentIds={ids} lookId={look?.id ?? null} />
           {stickers.length > 0 && (
             <button type="button" onClick={() => setStickerOpen(true)} className={quietButton}>
               Sticker

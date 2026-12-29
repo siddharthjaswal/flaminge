@@ -62,7 +62,7 @@ try {
 
   // Cut-outs: B can't start, finish, fail, drop or edit A's.
   const target = { garmentId: tee };
-  const details = { name: "Mine now", category: "top", type: null, wornBy: null, colour: null, brand: null, size: null, sourceUrl: null } as const;
+  const details = { name: "Mine now", category: "top", type: null, wornBy: null, colour: null, brand: null, size: null, price: null, sourceUrl: null } as const;
   assert.equal(await b.closet.startCutout(target), null, "B started A's cut-out");
   assert.equal(await a.closet.startCutout(target), photoId);
   assert.equal(await a.closet.startCutout(target), null, "A cut-out was started twice");
@@ -432,6 +432,22 @@ try {
   await tape.closet.setMeasured(null);
   assert.equal(await tape.closet.measured(), null);
   await Promise.all([tape, nosy].map((x) => x.closet.deleteEverything()));
+
+  // The diary: your own clothes, your own days, and friends never see what you paid.
+  const [dora, eve] = await Promise.all([person(), person()]);
+  const herTop = await dora.closet.addGarment({ name: "Top", category: "top", price: "₹999" }, jpeg);
+  assert.equal(await eve.closet.wear([herTop], "2026-12-30", null), false, "Someone wore another person's clothes");
+  assert.ok(await dora.closet.wear([herTop], "2026-12-30", null));
+  assert.ok(await dora.closet.wear([herTop], "2026-12-30", null));
+  assert.equal((await dora.closet.diary()).length, 1, "The same outfit was noted twice");
+  assert.deepEqual(await eve.closet.diary(), []);
+  await eve.closet.unwear((await dora.closet.diary())[0].id);
+  assert.equal((await dora.closet.diary()).length, 1, "Someone else tore out a page");
+  await eve.closet.acceptInvite((await dora.closet.inviteFriend("bestie"))!);
+  assert.equal((await eve.closet.friendCloset(dora.id))!.garments[0].price, null, "A friend saw what it cost");
+  await dora.closet.unwear((await dora.closet.diary())[0].id);
+  assert.deepEqual(await dora.closet.diary(), []);
+  await Promise.all([dora, eve].map((x) => x.closet.deleteEverything()));
 
   // Votes: only on your own finished looks, one per browser, and gone when they're ended or a look is deleted.
   const [asker, other] = await Promise.all([person(), person()]);

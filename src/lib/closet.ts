@@ -7,6 +7,7 @@ import type { WornBy } from "./clothing-types.ts";
 import { db } from "./db/index.ts";
 import {
   bodyPhoto,
+  diary,
   friendInvite,
   friendship,
   garment,
@@ -30,6 +31,7 @@ import { lookName } from "./look-name.ts";
 import type { Ask } from "./occasions.ts";
 import { VIEW_KINDS, VIEWS, type ViewKind } from "./views.ts";
 import { measureColours } from "./style/measure.ts";
+import { addDays, dayOf, type Day, type Entry } from "./style/diary.ts";
 import type { StylePiece } from "./style/score.ts";
 import type { Measured, Owned } from "./style/sizes.ts";
 import { deleteAllPhotos, deletePhoto, photoUrl, readPhoto, saveCutout, savePhoto, type PhotoSize } from "./photos.ts";
@@ -48,6 +50,8 @@ const MAX_VIEWS = 3;
 export const MOST_TOGETHER = 3;
 const MAX_TOGETHERS = 20;
 const MOST_IN_POLL = 4;
+/** Work, gym, dinner, and one to spare. */
+const MOST_A_DAY = 4;
 const MOST_VOTES = 200;
 /** A vote is for tonight's outfit, so its link runs out after a week. */
 const pollCutoff = () => new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
@@ -63,6 +67,7 @@ export type GarmentDetails = {
   colour: string | null;
   brand: string | null;
   size: string | null;
+  price: string | null;
   sourceUrl: string | null;
 };
 export type Garment = {
@@ -74,6 +79,7 @@ export type Garment = {
   /** Colour and size, whichever are known and not already in the name. */
   detail: string;
   brand: string | null;
+  price: string | null;
   /** The detail and the brand together, for a single line. */
   note: string;
   imageUrl: string;
@@ -83,7 +89,7 @@ export type Garment = {
   /** On the wishlist, not owned yet. */
   wished: boolean;
 };
-export type Wish = Garment & { price: string | null; sourceUrl: string | null };
+export type Wish = Garment & { sourceUrl: string | null };
 export type FriendKind = (typeof friendship.$inferSelect)["kind"];
 export type Friend = { id: string; name: string; kind: FriendKind };
 export type Body = { imageUrl: string; isCutout: boolean; cutout: CutoutState; since: Date };
@@ -179,6 +185,7 @@ const toGarment = (g: GarmentRow, url = photoUrl): Garment => ({
   wornBy: g.wornBy,
   detail: detailOf(g),
   brand: g.brand,
+  price: g.price,
   note: [detailOf(g), g.brand].filter(Boolean).join(", "),
   imageUrl: url(g.cutoutId ?? g.photoId, "thumb"),
   isCutout: Boolean(g.cutoutId),
@@ -187,7 +194,6 @@ const toGarment = (g: GarmentRow, url = photoUrl): Garment => ({
 });
 const toWish = (g: GarmentRow, url = photoUrl): Wish => ({
   ...toGarment(g, url),
-  price: g.price,
   sourceUrl: g.sourceUrl,
 });
 
@@ -276,7 +282,7 @@ export function closetOf(userId: string) {
 
     async addGarment(
       details: Partial<GarmentDetails> &
-        Pick<GarmentDetails, "name" | "category"> & { wished?: boolean; price?: string | null },
+        Pick<GarmentDetails, "name" | "category"> & { wished?: boolean },
       jpeg: Buffer,
     ) {
       const photoId = await savePhoto(userId, jpeg);
@@ -309,12 +315,12 @@ export function closetOf(userId: string) {
     async garment(id: string) {
       const [row] = await garmentsWhere([id]);
       if (!row) return null;
-      const { name, category, type, wornBy, colour, brand, size, sourceUrl } = row;
+      const { name, category, type, wornBy, colour, brand, size, price, sourceUrl } = row;
       return {
         ...toGarment(row),
         imageUrl: row.cutoutId ? photoUrl(row.cutoutId, "cutout") : photoUrl(row.photoId, "full"),
         canRetry: row.cutoutAttempts < MAX_CUTOUTS,
-        details: { name, category, type, wornBy, colour, brand, size, sourceUrl } satisfies GarmentDetails,
+        details: { name, category, type, wornBy, colour, brand, size, price, sourceUrl } satisfies GarmentDetails,
       };
     },
 
@@ -326,6 +332,37 @@ export function closetOf(userId: string) {
         .where(and(mine.garment, isNull(garment.type)))
         .orderBy(garment.createdAt)
         .limit(limit);
+    },
+
+    /** A year of what they wore, and everything planned. */
+    async diary(): Promise<Entry[]> {
+      return db()
+        .select({ id: diary.id, day: diary.day, garmentIds: diary.garmentIds, lookId: diary.lookId })
+        .from(diary)
+        .where(and(eq(diary.userId, userId), gte(diary.day, addDays(dayOf(new Date()), -400))))
+        .orderBy(diary.day, diary.createdAt);
+    },
+
+    /** False when a piece isn't theirs, or the day is already full. The same outfit twice in a day counts once. */
+    async wear(garmentIds: string[], day: Day, lookId: string | null) {
+      const ids = [...new Set(garmentIds)].sort();
+      const own = ids.length ? await garmentsWhere(ids) : [];
+      if (!own.length || own.length !== ids.length || own.some((g) => g.wished)) return false;
+      const that = await db()
+        .select()
+        .from(diary)
+        .where(and(eq(diary.userId, userId), eq(diary.day, day)));
+      if (that.some((entry) => entry.garmentIds.join() === ids.join())) return true;
+      if (that.length >= MOST_A_DAY) return false;
+      const [look] = lookId ? await db().select({ id: render.id }).from(render).where(and(mine.render, eq(render.id, lookId))) : [];
+      await db().insert(diary).values({ userId, day, garmentIds: ids, lookId: look?.id ?? null });
+      return true;
+    },
+
+    async unwear(entryId: string) {
+      await db()
+        .delete(diary)
+        .where(and(eq(diary.userId, userId), eq(diary.id, entryId)));
     },
 
     async measured(): Promise<Measured | null> {
@@ -1047,7 +1084,8 @@ export function closetOf(userId: string) {
       const url = (photoId: string, size: PhotoSize) => friendUrl(friendId, photoId, size);
       return {
         ...friend,
-        garments: rows.filter((g) => !g.wished).map((g) => toGarment(g, url)),
+        // What someone paid is their own business. A wish shows its price, since that's for buying it.
+        garments: rows.filter((g) => !g.wished).map((g) => ({ ...toGarment(g, url), price: null })),
         wishes: rows.filter((g) => g.wished).map((g) => toWish(g, url)),
       };
     },

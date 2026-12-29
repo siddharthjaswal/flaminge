@@ -32,6 +32,7 @@ import { nextPath } from "@/lib/next-path";
 import { coversYou, MOST_AT_ONCE, outfitProblem, outfitsFrom } from "@/lib/outfit";
 import { thinkOfOutfits } from "@/lib/ideas";
 import { isOccasion, isWeather, type Ask, type Occasion, type Weather } from "@/lib/occasions";
+import { dayOf, daysBetween, isDay } from "@/lib/style/diary";
 import { scoreOutfit, style } from "@/lib/style/score";
 import { NO_BODY, plausible, type Body, type Measured } from "@/lib/style/sizes";
 import { screenClothes, screenPerson, screenSelfie } from "@/lib/screen";
@@ -111,6 +112,7 @@ function readDetails(formData: FormData): GarmentDetails | FormState {
     colour: colour && titleCase(colour),
     brand: brand && tidyBrand(brand),
     size: size && tidySize(size),
+    price: read("price", 30),
     sourceUrl,
   };
 }
@@ -126,8 +128,7 @@ export async function addGarment(formData: FormData): Promise<FormState> {
   const refused = await refusePhoto(image, screenClothes);
   if (refused) return refused;
   const wished = formData.get("wished") === "yes";
-  const price = String(formData.get("price") ?? "").slice(0, 30) || null;
-  const garmentId = await closet.addGarment({ ...details, wished, price: wished ? price : null }, image);
+  const garmentId = await closet.addGarment({ ...details, wished }, image);
   // Wishes keep the shop's photo, which saves a picture until the piece is really theirs.
   if (wished) redirect("/wishlist");
   await cutOut(closet, [{ garmentId }]);
@@ -336,6 +337,7 @@ export async function tidySome(): Promise<Tidied> {
           colour: g.colour ? titleCase(g.colour) : seen.colour,
           brand: g.brand ? respell(g.brand, seen.brand) : seen.brand,
           size: g.size ? tidySize(g.size) : seen.size,
+          price: g.price,
           sourceUrl: g.sourceUrl,
         });
         return { from: g.name, to: name };
@@ -604,6 +606,23 @@ async function makeCutout(closet: Closet, { target, photoId }: CutoutJob) {
     await closet.failCutout(target, photoId);
     return false;
   }
+}
+
+/** Notes what was worn on a day, or plans it for one that's still to come. */
+export async function wear(garmentIds: string[], day: string, lookId: string | null): Promise<FormState> {
+  const { closet } = await requireSession();
+  const today = dayOf(new Date());
+  if (!isDay(day) || Math.abs(daysBetween(today, day)) > 370) return { error: "That day is too far away." };
+  const ids = garmentIds.filter(isUuid).slice(0, 12);
+  if (!(await closet.wear(ids, day, lookId && isUuid(lookId) ? lookId : null))) return { error: "That day is full, or a piece has left your closet." };
+  refresh();
+  return null;
+}
+
+export async function unwear(entryId: string) {
+  const { closet } = await requireSession();
+  if (isUuid(entryId)) await closet.unwear(entryId);
+  refresh();
 }
 
 /** Saves measurements, or forgets them when all are left empty. */

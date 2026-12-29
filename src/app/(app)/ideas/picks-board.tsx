@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { savePick } from "@/app/actions";
 import { quietButton } from "@/components/button";
 import { Segmented } from "@/components/segmented";
+import { useToday } from "@/components/use-today";
 import type { Garment, Look } from "@/lib/closet";
 import { OCCASIONS, WEATHERS, type Ask, type Occasion, type Weather } from "@/lib/occasions";
+import { lastWorn, type Entry } from "@/lib/style/diary";
 import { topPicks } from "@/lib/style/picks";
 import type { StylePiece } from "@/lib/style/score";
 import { AskForm } from "./ask-form";
@@ -19,6 +22,7 @@ type Props = {
   hasPhoto: boolean;
   last: Ask | null;
   shown: string;
+  diary: Entry[];
   hasStylist: boolean;
   /** Ideas from the stylist, and saved ones. */
   children: ReactNode;
@@ -27,18 +31,20 @@ const HOW_MANY = 6;
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
 
 /** Outfits from their own closet that change as they tap. Worked out right here in the browser, for free. */
-export function PicksBoard({ pieces, garments, looks, hasPhoto, last, shown, hasStylist, children }: Props) {
+export function PicksBoard({ pieces, garments, looks, hasPhoto, last, shown, diary, hasStylist, children }: Props) {
+  const today = useToday();
+  const wornDaysAgo = useMemo(() => (today ? lastWorn(diary, today) : {}), [diary, today]);
   const [occasion, setOccasion] = useState<Occasion>(last?.occasion ?? "everyday");
   const [weather, setWeather] = useState<Weather>(last?.weather ?? "mild");
   /** What has been shown for this choice so far. Asking for others starts again once everything good has had its turn. */
   const [seen, setSeen] = useState<string[][]>([]);
   const picks = useMemo(
-    () => topPicks(pieces, { occasion, weather }, HOW_MANY, seen),
-    [pieces, occasion, weather, seen],
+    () => topPicks(pieces, { occasion, weather, wornDaysAgo }, HOW_MANY, seen),
+    [pieces, occasion, weather, wornDaysAgo, seen],
   );
   const more = useMemo(
-    () => topPicks(pieces, { occasion, weather }, 1, [...seen, ...picks.map((p) => p.ids)]).length > 0,
-    [pieces, occasion, weather, seen, picks],
+    () => topPicks(pieces, { occasion, weather, wornDaysAgo }, 1, [...seen, ...picks.map((p) => p.ids)]).length > 0,
+    [pieces, occasion, weather, wornDaysAgo, seen, picks],
   );
   const choose = (next: { occasion?: Occasion; weather?: Weather }) => {
     if (next.occasion) setOccasion(next.occasion);
@@ -109,6 +115,13 @@ export function PicksBoard({ pieces, garments, looks, hasPhoto, last, shown, has
           Nothing in your closet is quite right for this one yet. Your wishlist page shows what would help most.
         </p>
       )}
+
+      <p className="mt-10">
+        Going away?{" "}
+        <Link href="/packing" className={quietButton}>
+          Pack a suitcase
+        </Link>
+      </p>
 
       {hasStylist && <AskForm key={occasion} occasion={occasion} weather={weather} last={last} shown={shown} />}
       {children}

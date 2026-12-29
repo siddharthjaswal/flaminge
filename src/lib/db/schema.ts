@@ -146,6 +146,20 @@ export const garment = pgTable(
   ],
 );
 
+/** What was worn on a day, or is planned for one that hasn't come yet. */
+export const diary = pgTable(
+  "diary",
+  {
+    id: id(),
+    userId: owner(),
+    day: date("day").notNull(),
+    garmentIds: uuid("garment_ids").array().notNull(),
+    lookId: uuid("look_id").references(() => render.id, { onDelete: "set null" }),
+    createdAt: at("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("diary_user_day_idx").on(t.userId, t.day)],
+);
+
 /** Measurements, in centimetres, if someone chose to give them. For size advice, and heights in a look together. */
 export const measurements = pgTable("measurements", {
   userId: owner().primaryKey(),
