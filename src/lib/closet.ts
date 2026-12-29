@@ -1397,12 +1397,29 @@ export function closetOf(userId: string) {
       if (mineSoFar.n >= MAX_EVENTS) return null;
       return db().transaction(async (tx) => {
         const [row] = await tx.insert(event).values({ userId, name }).returning();
-        await tx.insert(eventPart).values(parts.map((part, i) => ({ ...part, eventId: row.id, place: i })));
+        await tx.insert(eventPart).values(parts.map(({ name, occasion, day }, i) => ({ name, occasion, day, eventId: row.id, place: i })));
         await tx.insert(eventGuest).values([
           { eventId: row.id, userId, joinedAt: new Date() },
           ...others.map((id) => ({ eventId: row.id, userId: id })),
         ]);
         return row.id;
+      });
+    },
+
+    /** Only the host. Parts with an id stay and keep their outfits, new ones are added, and the rest go. */
+    async changeEvent(id: string, name: string, parts: { id?: string; name: string; occasion: string; day: Day | null }[]) {
+      if (!parts.length || parts.length > MOST_PARTS) return false;
+      return db().transaction(async (tx) => {
+        const [own] = await tx.update(event).set({ name }).where(and(eq(event.id, id), eq(event.userId, userId))).returning();
+        if (!own) return false;
+        const before = (await tx.select({ id: eventPart.id }).from(eventPart).where(eq(eventPart.eventId, id))).map((p) => p.id);
+        const gone = before.filter((was) => !parts.some((p) => p.id === was));
+        if (gone.length) await tx.delete(eventPart).where(inArray(eventPart.id, gone));
+        for (const [place, { id: partId, ...part }] of parts.entries()) {
+          if (partId && before.includes(partId)) await tx.update(eventPart).set({ ...part, place }).where(eq(eventPart.id, partId));
+          else await tx.insert(eventPart).values({ ...part, place, eventId: id });
+        }
+        return true;
       });
     },
 

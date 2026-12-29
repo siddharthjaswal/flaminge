@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { quietButton, screenTitle } from "@/components/button";
+import { EmptyRail } from "@/components/empty-rail";
 import { Loading } from "@/components/logo";
 import { Photo } from "@/components/photo";
 import { requireSession } from "@/lib/auth";
@@ -35,8 +36,8 @@ async function Loans() {
   ];
   if (!loans.length)
     return (
-      <div className="mt-3 max-w-lg text-lg">
-        <p>
+      <EmptyRail>
+        <p className="text-lg">
           Nothing&rsquo;s out at the moment. Open a friend&rsquo;s closet and tap a piece to see it on you, or to ask for it.
         </p>
         {friends.length > 0 ? (
@@ -54,7 +55,7 @@ async function Loans() {
             Invite a bestie
           </Link>
         )}
-      </div>
+      </EmptyRail>
     );
   return groups.map(([title, those, line]) =>
     those.length ? (

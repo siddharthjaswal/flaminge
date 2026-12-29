@@ -34,6 +34,8 @@ test("puts clothes where they're worn", () => {
   assert.ok(shorts.height < legs.height);
   assert.ok(place(read, person, { mask: tee, category: "top", type: "tee", under: true })[0].width < top.width);
   assert.deepEqual(place(read, person, { mask: tee, category: "accessory", type: "watch" }), []);
+  const [bag] = place(read, person, { mask: draw(80, 90, [[0, 0, 80, 90]]), category: "accessory", type: "handbag" });
+  assert.ok(middleOf(bag) > 0.6 && bag.top > 0.4, "A bag in the hand");
   const [left, right] = place(read, person, { mask: draw(100, 80, [[5, 0, 45, 80], [55, 0, 95, 80]]), category: "shoes", type: "sneakers" });
   assert.ok(Math.abs(middleOf(left) - 83.5 / 200) < 0.02 && Math.abs(middleOf(right) - 116.5 / 200) < 0.02, "A shoe for each foot");
 });

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Garment } from "@/lib/closet";
+import { guessType } from "@/lib/clothing-types";
 import { hidden, LAYERS, place, readBody, rubOutCollar, type Mask } from "@/lib/style/dress";
 
 type Drawn = { image: HTMLImageElement; mask: Mask };
@@ -47,7 +48,7 @@ async function dress(canvas: HTMLCanvasElement, personUrl: string, clothes: Garm
   const layers = clothes
     .map((g, i) => {
       const { image, mask } = pieces[i]!;
-      return { g, image, spots: place(body, person.mask, { mask, category: g.category, type: g.type, under: jacket && g.category === "top" }) };
+      return { g, image, spots: place(body, person.mask, { mask, category: g.category, type: g.type ?? guessType(g.name)?.id ?? null, under: jacket && g.category === "top" }) };
     })
     .sort((a, b) => LAYERS.indexOf(a.g.category) - LAYERS.indexOf(b.g.category));
 

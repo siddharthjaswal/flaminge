@@ -7,11 +7,9 @@ import { alertBox, primaryButton, quietButton } from "@/components/button";
 import { field } from "@/components/detail-fields";
 import { Busy } from "@/components/loaders";
 import type { Friend } from "@/lib/closet";
-import { OCCASIONS, type Occasion } from "@/lib/occasions";
 import { EVENT_KINDS } from "@/lib/style/events";
+import { PartsEditor, type Part } from "../parts-editor";
 
-type Part = { key: number; name: string; occasion: Occasion; day: string };
-const MOST = 8;
 const chip =
   "flex min-h-12 cursor-pointer items-center rounded-pill bg-panel px-5 has-checked:bg-pick has-checked:font-semibold has-checked:text-on-pick has-focus-visible:outline-3 has-focus-visible:outline-offset-2";
 
@@ -22,7 +20,6 @@ export function PlanForm({ friends }: { friends: Friend[] }) {
   const [picked, setPicked] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const change = (key: number, update: Partial<Part>) => setParts((all) => all.map((p) => (p.key === key ? { ...p, ...update } : p)));
   const nextKey = Math.max(0, ...parts.map((p) => p.key)) + 1;
   const suggested = EVENT_KINDS.find((k) => k.id === kind)!.name;
 
@@ -63,64 +60,7 @@ export function PlanForm({ friends }: { friends: Friend[] }) {
         <input maxLength={60} autoComplete="off" placeholder={suggested} value={name} onChange={(e) => setName(e.target.value)} className={field} />
       </label>
 
-      <fieldset className="min-w-0">
-        <legend className="mb-3 text-xl font-semibold">The parts you&rsquo;ll dress for</legend>
-        <ul className="flex flex-col gap-2">
-          {parts.map((part) => (
-            <li key={part.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 bg-panel p-3 sm:grid-cols-[minmax(0,1fr)_9.5rem_9.5rem_auto]">
-              <input
-                aria-label="Name of this part"
-                maxLength={40}
-                autoComplete="off"
-                value={part.name}
-                onChange={(e) => change(part.key, { name: e.target.value })}
-                className="min-h-11 min-w-0 bg-ground px-3"
-              />
-              <button
-                type="button"
-                aria-label={`Remove ${part.name || "this part"}`}
-                disabled={parts.length === 1}
-                onClick={() => setParts((all) => all.filter((p) => p.key !== part.key))}
-                className="grid size-11 place-items-center disabled:opacity-35 sm:order-last"
-              >
-                <svg viewBox="0 0 24 24" className="size-5" aria-hidden fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="m6 6 12 12M18 6 6 18" strokeLinecap="round" />
-                </svg>
-              </button>
-              <div className="col-span-2 grid grid-cols-2 gap-2 sm:contents">
-                <select
-                  aria-label={`How dressy ${part.name || "this part"} is`}
-                  value={part.occasion}
-                  onChange={(e) => change(part.key, { occasion: e.target.value as Occasion })}
-                  className="picker min-h-11 min-w-0 appearance-none bg-ground bg-no-repeat pr-9 pl-3"
-                >
-                  {OCCASIONS.map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="date"
-                  aria-label={`Day of ${part.name || "this part"}`}
-                  value={part.day}
-                  onChange={(e) => change(part.key, { day: e.target.value })}
-                  className="min-h-11 min-w-0 bg-ground px-3"
-                />
-              </div>
-            </li>
-          ))}
-        </ul>
-        {parts.length < MOST && (
-          <button
-            type="button"
-            onClick={() => setParts((all) => [...all, { key: nextKey, name: "", occasion: "party", day: all[all.length - 1]?.day ?? "" }])}
-            className={`${quietButton} mt-2`}
-          >
-            Add another part
-          </button>
-        )}
-      </fieldset>
+      <PartsEditor parts={parts} onChange={setParts} />
 
       <fieldset>
         <legend className="mb-3 text-xl font-semibold">Who&rsquo;s going with you?</legend>

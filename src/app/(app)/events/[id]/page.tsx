@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { screenTitle } from "@/components/button";
+import { quietButton, screenTitle } from "@/components/button";
 import { Loading } from "@/components/logo";
 import { requireSession } from "@/lib/auth";
 import { MOST_GUESTS } from "@/lib/closet";
@@ -34,7 +35,14 @@ async function Room({ params }: Pick<PageProps<"/events/[id]">, "params">) {
   const canAsk = room.guests.length > MOST_GUESTS ? [] : friends.filter((f) => !room.guests.some((g) => g.id === f.id));
   return (
     <>
-      <h1 className={`${screenTitle} text-balance`}>{room.name}</h1>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-8">
+        <h1 className={`${screenTitle} text-balance`}>{room.name}</h1>
+        {room.isMine && (
+          <Link href={`/events/${id}/edit`} className={`${quietButton} inline-flex items-center`}>
+            Change the plan
+          </Link>
+        )}
+      </div>
       <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-lg">
         {room.guests.map((g) => (
           <li key={g.id} className={g.joined ? "font-semibold" : ""}>

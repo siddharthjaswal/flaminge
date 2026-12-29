@@ -7,6 +7,7 @@ import { alertBox, quietButton } from "@/components/button";
 import { Dialog } from "@/components/dialog";
 import { FlatLay } from "@/components/flat-lay";
 import { Busy } from "@/components/loaders";
+import { WearButton } from "@/components/wear-button";
 import { PickOutfit } from "@/components/pick-outfit";
 import type { EventRoom, Garment, RoomPiece } from "@/lib/closet";
 import { isOccasion } from "@/lib/occasions";
@@ -78,6 +79,9 @@ function PartRow({ room, part, garments, pieces }: Props & { part: EventRoom["pa
                 <button type="button" disabled={pending} onClick={() => wear([])} className={quietButton}>
                   Clear
                 </button>
+                {part.day && (
+                  <WearButton key={mine.pieces.map((p) => p.id).join()} garmentIds={mine.pieces.map((p) => p.id)} lookId={null} day={part.day} />
+                )}
               </p>
             </>
           ) : (

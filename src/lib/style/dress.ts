@@ -55,6 +55,8 @@ export type Body = {
   waist: number;
   feet: number;
   centre: number;
+  /** Beside the hips, where a hand would hold a bag. */
+  hand: number;
   shoulders: number;
   torso: number;
   /** The middle of each foot. */
@@ -93,6 +95,7 @@ export function readBody(mask: Mask): Body | null {
     waist: row(0.4),
     feet: box.bottom,
     centre: median(torsos.map(middle)),
+    hand: Math.max(...runs(mask, row(0.5)).map((r) => r.to), 0),
     shoulders: widest,
     // With the arms against the body it all reads as one, so it can't be more than this share of the shoulders.
     torso: Math.min(median(torsos.map(span)), widest * 0.72),
@@ -104,10 +107,21 @@ export function readBody(mask: Mask): Body | null {
 type Cloth = { mask: Mask; category: Category; type: string | null; /** Worn below a jacket, so nothing sticks out. */ under?: boolean };
 const SHORT_LEGS = /shorts|skirt|capri|skort|dhoti/;
 
-/** Lays one piece over the person. Nothing for things too small to guess at, like a watch. */
+/** The accessories that sit somewhere easy to find. Sizes and heights are shares of how tall the person is. */
+const WORN_AT: Record<string, { on: "neck" | "hand"; top: number; size: number }> = {
+  necklace: { on: "neck", top: 0.012, size: 0.085 },
+  tie: { on: "neck", top: 0.02, size: 0.04 },
+  "bow-tie": { on: "neck", top: 0.014, size: 0.06 },
+  handbag: { on: "hand", top: 0.47, size: 0.17 },
+  "tote-bag": { on: "hand", top: 0.45, size: 0.2 },
+  clutch: { on: "hand", top: 0.5, size: 0.13 },
+};
+
+/** Lays one piece over the person. Nothing for a watch, which is too small, or for
+ * glasses, which are photographed at an angle and look silly on a face. */
 export function place(body: Body, person: Mask, { mask, category, type, under }: Cloth): Laid[] {
   const box = bounds(mask);
-  if (!box || category === "accessory") return [];
+  if (!box) return [];
   const [tall, wide] = [box.bottom - box.top + 1, box.right - box.left + 1];
   const centre = (box.left + box.right) / 2;
   const across = (part: number) => {
@@ -122,6 +136,14 @@ export function place(body: Body, person: Mask, { mask, category, type, under }:
     height: (mask.height * y) / person.height,
   });
 
+  if (category === "accessory") {
+    const worn = WORN_AT[type ?? ""];
+    if (!worn) return [];
+    const x = (body.height * worn.size) / wide;
+    const at = { neck: body.centre, hand: body.hand - wide * x * 0.2 }[worn.on];
+    const top = body.feet - body.height * (1 - worn.top);
+    return [{ ...spot(x, x, worn.on === "neck" ? body.neck + body.height * worn.top : top), left: (at - centre * x) / person.width }];
+  }
   if (category === "shoes") {
     // One for each foot, however far apart they stand. Photographed from above, but worn they're seen from the front.
     const each = body.height * 0.078;
@@ -221,4 +243,4 @@ export function rubOutCollar(pixels: Uint8ClampedArray | Uint8Array, width: numb
 }
 
 /** What goes on first, so a jacket ends up over the shirt. */
-export const LAYERS: Category[] = ["shoes", "bottom", "top", "one_piece", "outerwear"];
+export const LAYERS: Category[] = ["shoes", "bottom", "top", "one_piece", "outerwear", "accessory"];

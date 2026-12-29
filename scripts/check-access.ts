@@ -475,6 +475,16 @@ try {
   assert.equal(await plusOne.closet.eventPhoto(room, greenPicture, "thumb"), null, "The room showed clothes before a yes");
   assert.equal(await crasher.closet.eventPhoto(room, greenPicture, "thumb"), null);
   assert.equal(await guest.closet.askToEvent(room, crasher.id), false, "A guest brought someone");
+  // Changing the plan: the host only, and what stays keeps its outfits.
+  const [, sangeet] = (await host.closet.eventRoom(room))!.parts;
+  assert.ok(await guest.closet.setEventOutfit(sangeet.id, [guestDress]));
+  const rename = [{ id: haldi.id, name: "Haldi brunch", occasion: "festival", day: null }, { name: "Afterparty", occasion: "party", day: null }];
+  assert.equal(await guest.closet.changeEvent(room, "Mine", rename), false, "A guest changed the plan");
+  const elsewhere = (await crasher.closet.startEvent("X", plan, []))!;
+  assert.ok(await crasher.closet.changeEvent(elsewhere, "X", [{ id: haldi.id, name: "Stolen", occasion: "party", day: null }]));
+  assert.ok(await host.closet.changeEvent(room, "W2", rename));
+  const changed = (await guest.closet.eventRoom(room))!;
+  assert.deepEqual([changed.name, ...changed.parts.map((p) => `${p.name} ${p.outfits.length}`)], ["W2", "Haldi brunch 1", "Afterparty 0"]);
   await guest.closet.leaveEvent(room);
   assert.equal((await host.closet.eventRoom(room))!.parts[0].outfits.length, 0, "Someone left but their outfit stayed");
   assert.equal(await guest.closet.eventRoom(room), null);

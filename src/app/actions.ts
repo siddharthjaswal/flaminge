@@ -627,18 +627,39 @@ export async function unwear(entryId: string) {
   refresh();
 }
 
-export async function startEvent(name: string, parts: { name: string; occasion: string; day: string | null }[], friendIds: string[]): Promise<FormState> {
-  const { closet } = await requireSession();
+type PartInput = { id?: string; name: string; occasion: string; day: string | null };
+type Plan = { title: string; parts: { id?: string; name: string; occasion: Occasion; day: string | null }[] };
+function readPlan(name: string, parts: PartInput[]): Plan | { error: string } {
   const clean = (text: unknown, max: number) => String(text ?? "").replace(/\s+/g, " ").trim().slice(0, max);
   const title = clean(name, 60);
   if (!title) return { error: "Give it a name first." };
-  const kept = (Array.isArray(parts) ? parts : []).slice(0, MOST_PARTS).flatMap((part) => {
-    const called = clean(part.name, 40);
-    return called && isOccasion(part.occasion) ? [{ name: called, occasion: part.occasion, day: isDay(part.day) ? part.day : null }] : [];
-  });
-  if (!kept.length) return { error: "Add at least one part, like the dinner or the ceremony." };
-  const id = await closet.startEvent(title, kept, friendIds.map(String).filter(isUuid));
+  const read = (Array.isArray(parts) ? parts : []).slice(0, MOST_PARTS).map((part) => ({
+    id: isUuid(String(part.id)) ? part.id : undefined,
+    name: clean(part.name, 40),
+    occasion: isOccasion(part.occasion) ? part.occasion : ("party" as const),
+    day: isDay(part.day) ? part.day : null,
+  }));
+  if (!read.length) return { error: "Add at least one part, like the dinner or the ceremony." };
+  // Said, not skipped: skipping one that exists would throw out what people picked for it.
+  if (read.some((part) => !part.name)) return { error: "One of the parts has no name yet." };
+  return { title, parts: read };
+}
+
+export async function startEvent(name: string, parts: PartInput[], friendIds: string[]): Promise<FormState> {
+  const { closet } = await requireSession();
+  const plan = readPlan(name, parts);
+  if ("error" in plan) return plan;
+  const id = await closet.startEvent(plan.title, plan.parts, friendIds.map(String).filter(isUuid));
   if (!id) return { error: `That didn't work. A room holds up to ${MOST_GUESTS + 1} people, all of whom you share closets with.` };
+  redirect(`/events/${id}`);
+}
+
+/** Only for whoever started it. A part left out goes, along with what people picked for it. */
+export async function changeEvent(id: string, name: string, parts: PartInput[]): Promise<FormState> {
+  const { closet } = await requireSession();
+  const plan = readPlan(name, parts);
+  if ("error" in plan) return plan;
+  if (!isUuid(id) || !(await closet.changeEvent(id, plan.title, plan.parts))) return { error: "Only the person who started this can change it." };
   redirect(`/events/${id}`);
 }
 
