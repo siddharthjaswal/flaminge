@@ -5,7 +5,7 @@ import { DressingRoom } from "@/components/dressing-room";
 import { Hanger } from "@/components/hanger";
 import { Loading } from "@/components/logo";
 import { Sunset } from "@/components/sunset";
-import { getBodyPhotoUrl, getCloset } from "@/lib/data";
+import { requireSession } from "@/lib/auth";
 
 // Try-ons started here finish after the response is sent, within this limit.
 export const maxDuration = 120;
@@ -19,7 +19,8 @@ export default function ClosetPage() {
 }
 
 async function Closet() {
-  const [garments, bodyPhoto] = await Promise.all([getCloset(), getBodyPhotoUrl()]);
+  const { closet } = await requireSession();
+  const [garments, bodyPhoto] = await Promise.all([closet.garments(), closet.bodyPhotoUrl()]);
   if (garments.length) {
     // Next.js keeps visited pages alive, so remount when the closet changes or old picks would linger.
     const key = garments.map((g) => g.id).join();

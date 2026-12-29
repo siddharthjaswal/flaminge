@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { quietButton, screenTitle } from "@/components/button";
 import { Loading } from "@/components/logo";
 import { Photo } from "@/components/photo";
-import { getLooks } from "@/lib/data";
+import { requireSession } from "@/lib/auth";
 import { KeepChecking, TryAgain } from "./status";
 
 export const metadata: Metadata = { title: "Look" };
@@ -25,7 +25,8 @@ export default function LookPage({ params }: PageProps<"/looks/[id]">) {
 
 async function LookDetail({ params }: Pick<PageProps<"/looks/[id]">, "params">) {
   const { id } = await params;
-  const look = UUID.test(id) ? (await getLooks(id))[0] : undefined;
+  const { closet } = await requireSession();
+  const look = UUID.test(id) ? (await closet.looks(id))[0] : undefined;
   if (!look) notFound();
 
   if (look.state === "working") {

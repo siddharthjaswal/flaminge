@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { signInWithGoogle } from "@/app/actions";
 import { Figure } from "@/components/figure";
-import { GoogleButton } from "@/components/google-button";
 import { Logo } from "@/components/logo";
+import { currentSession } from "@/lib/auth";
 import { APP_NAME } from "@/lib/app";
 import { nextPath } from "@/lib/next-path";
 import type { SampleId } from "@/lib/samples";
 import { SampleCloset } from "./sample-closet";
+import { SignIn } from "./sign-in";
 
 export const metadata: Metadata = { title: { absolute: `${APP_NAME}: see your clothes on you` } };
 
@@ -84,16 +85,7 @@ export default function WelcomePage({ searchParams }: PageProps<"/welcome">) {
 }
 
 async function SignInFromLink({ searchParams }: Pick<PageProps<"/welcome">, "searchParams">) {
-  return <SignIn next={nextPath((await searchParams).next)} />;
-}
-
-function SignIn({ next }: { next: string }) {
-  return (
-    <form action={signInWithGoogle}>
-      <input type="hidden" name="next" value={next} />
-      <GoogleButton />
-      {/* Remove this line when real Google sign-in replaces the mock. */}
-      <p className="mt-2 text-center text-sm">Preview: this signs you in as a guest, without contacting Google.</p>
-    </form>
-  );
+  const next = nextPath((await searchParams).next);
+  if (await currentSession()) redirect(next);
+  return <SignIn next={next} />;
 }

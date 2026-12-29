@@ -1,6 +1,6 @@
-import type { Enums } from "./supabase/types";
+import type { garmentCategory } from "./db/schema";
 
-export type Category = Enums<"garment_category">;
+export type Category = (typeof garmentCategory.enumValues)[number];
 
 export const CATEGORIES: { value: Category; label: string; plural: string; example: string }[] = [
   { value: "top", label: "Top", plural: "Tops", example: "Shirt, tee, kurta, sweater" },

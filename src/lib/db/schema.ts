@@ -1,0 +1,163 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  foreignKey,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+const at = (name: string) => timestamp(name, { withTimezone: true });
+const id = () => uuid("id").primaryKey().defaultRandom();
+
+// ---- Accounts. Better Auth expects these four tables and column names. ----
+
+export const user = pgTable("user", {
+  id: id(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text("image"),
+  isAnonymous: boolean("is_anonymous").default(false),
+  createdAt: at("created_at").notNull().defaultNow(),
+  updatedAt: at("updated_at").notNull().defaultNow(),
+});
+
+const owner = () =>
+  uuid("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" });
+
+export const session = pgTable(
+  "session",
+  {
+    id: id(),
+    token: text("token").notNull().unique(),
+    userId: owner(),
+    expiresAt: at("expires_at").notNull(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    createdAt: at("created_at").notNull().defaultNow(),
+    updatedAt: at("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("session_user_idx").on(t.userId)],
+);
+
+export const account = pgTable(
+  "account",
+  {
+    id: id(),
+    userId: owner(),
+    accountId: text("account_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: at("access_token_expires_at"),
+    refreshTokenExpiresAt: at("refresh_token_expires_at"),
+    scope: text("scope"),
+    password: text("password"),
+    createdAt: at("created_at").notNull().defaultNow(),
+    updatedAt: at("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("account_user_idx").on(t.userId)],
+);
+
+export const verification = pgTable(
+  "verification",
+  {
+    id: id(),
+    identifier: text("identifier").notNull(),
+    value: text("value").notNull(),
+    expiresAt: at("expires_at").notNull(),
+    createdAt: at("created_at").notNull().defaultNow(),
+    updatedAt: at("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("verification_identifier_idx").on(t.identifier)],
+);
+
+/** Slows down anyone creating guest accounts in bulk. Rows are deleted after an hour. */
+export const guestSignup = pgTable(
+  "guest_signup",
+  { id: id(), address: text("address").notNull(), createdAt: at("created_at").notNull().defaultNow() },
+  (t) => [index("guest_signup_address_idx").on(t.address, t.createdAt)],
+);
+
+// ---- The closet. ----
+
+export const garmentCategory = pgEnum("garment_category", ["top", "bottom", "one_piece", "outerwear", "shoes"]);
+export const renderStatus = pgEnum("render_status", ["queued", "running", "done", "failed"]);
+
+export const garment = pgTable(
+  "garment",
+  {
+    id: id(),
+    userId: owner(),
+    name: text("name").notNull(),
+    category: garmentCategory("category").notNull(),
+    photoId: uuid("photo_id").notNull(),
+    sourceUrl: text("source_url"),
+    createdAt: at("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("garment_user_idx").on(t.userId, t.createdAt.desc()),
+    unique("garment_owner_key").on(t.userId, t.id),
+    check("garment_name_length", sql`char_length(${t.name}) between 1 and 120`),
+  ],
+);
+
+export const bodyPhoto = pgTable("body_photo", {
+  userId: owner().primaryKey(),
+  photoId: uuid("photo_id").notNull(),
+  consentedAt: at("consented_at").notNull().defaultNow(),
+});
+
+export const render = pgTable(
+  "render",
+  {
+    id: id(),
+    userId: owner(),
+    /** Hash of the body photo, garments and model: the same look is never paid for twice. */
+    cacheKey: text("cache_key").notNull(),
+    status: renderStatus("status").notNull().default("queued"),
+    provider: text("provider").notNull(),
+    photoId: uuid("photo_id"),
+    error: text("error"),
+    attempts: integer("attempts").notNull().default(1),
+    createdAt: at("created_at").notNull().defaultNow(),
+    startedAt: at("started_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("render_user_idx").on(t.userId, t.createdAt.desc()),
+    index("render_started_idx").on(t.startedAt),
+    unique("render_cache_key").on(t.userId, t.cacheKey),
+    unique("render_owner_key").on(t.userId, t.id),
+  ],
+);
+
+/** Both links include the owner, so the database itself refuses a look made of someone else's clothes. */
+export const renderGarment = pgTable(
+  "render_garment",
+  { userId: uuid("user_id").notNull(), renderId: uuid("render_id").notNull(), garmentId: uuid("garment_id").notNull() },
+  (t) => [
+    primaryKey({ columns: [t.renderId, t.garmentId] }),
+    index("render_garment_garment_idx").on(t.garmentId),
+    foreignKey({
+      name: "render_garment_render_fk",
+      columns: [t.userId, t.renderId],
+      foreignColumns: [render.userId, render.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "render_garment_garment_fk",
+      columns: [t.userId, t.garmentId],
+      foreignColumns: [garment.userId, garment.id],
+    }).onDelete("cascade"),
+  ],
+);

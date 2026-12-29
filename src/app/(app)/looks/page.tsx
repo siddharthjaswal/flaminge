@@ -5,7 +5,7 @@ import { primaryButton, screenTitle } from "@/components/button";
 import { Hanger } from "@/components/hanger";
 import { Loading } from "@/components/logo";
 import { Photo } from "@/components/photo";
-import { getLooks } from "@/lib/data";
+import { requireSession } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Looks" };
 
@@ -21,7 +21,8 @@ export default function LooksPage() {
 }
 
 async function Looks() {
-  const looks = await getLooks();
+  const { closet } = await requireSession();
+  const looks = await closet.looks();
   if (!looks.length) {
     return (
       <div className="mt-4 max-w-md">
@@ -39,8 +40,8 @@ async function Looks() {
         return (
           <li key={look.id}>
             <Link href={`/looks/${look.id}`} className="block bg-panel p-2">
-              {look.state === "done" && look.imageUrl ? (
-                <Photo src={look.imageUrl} alt={name} className="aspect-[3/4] w-full object-cover" />
+              {look.state === "done" && look.thumbUrl ? (
+                <Photo src={look.thumbUrl} alt={name} className="aspect-[3/4] w-full object-cover" />
               ) : (
                 <span className="flex aspect-[3/4] flex-col items-center justify-center gap-3 bg-ground">
                   <Hanger className="w-20" />

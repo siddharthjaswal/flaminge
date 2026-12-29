@@ -1,4 +1,5 @@
 import "server-only";
+import { resolve } from "node:path";
 
 function required(name: string) {
   const value = process.env[name];
@@ -7,14 +8,17 @@ function required(name: string) {
 }
 
 export const env = {
-  get supabaseUrl() {
-    return required("SUPABASE_URL");
+  get databaseUrl() {
+    return required("DATABASE_URL");
   },
-  get supabasePublishableKey() {
-    return required("SUPABASE_PUBLISHABLE_KEY");
+  get authSecret() {
+    return required("AUTH_SECRET");
   },
-  get supabaseSecretKey() {
-    return required("SUPABASE_SECRET_KEY");
+  get appUrl() {
+    return required("APP_URL");
+  },
+  get photoDir() {
+    return resolve(/* turbopackIgnore: true */ process.cwd(), process.env.PHOTO_DIR || ".data/photos");
   },
   get geminiApiKey() {
     return process.env.GEMINI_API_KEY || null;

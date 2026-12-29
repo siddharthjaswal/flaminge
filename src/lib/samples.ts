@@ -1,4 +1,4 @@
-import type { Garment } from "./data";
+import type { Garment } from "./closet";
 
 /**
  * Drawn clothes for the intro page. Each one is drawn on a 200 x 460 figure, so the same shape

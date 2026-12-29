@@ -4,7 +4,7 @@ import { screenTitle } from "@/components/button";
 import { Loading } from "@/components/logo";
 import { Photo } from "@/components/photo";
 import { ThemeSwitch } from "@/components/theme";
-import { getBodyPhotoUrl, getCloset } from "@/lib/data";
+import { requireSession } from "@/lib/auth";
 import { BodyPhotoForm, DeleteEverything, RemoveGarment } from "./forms";
 
 export const metadata: Metadata = { title: "You" };
@@ -21,7 +21,8 @@ export default function YouPage() {
 }
 
 async function You() {
-  const [photo, garments] = await Promise.all([getBodyPhotoUrl(), getCloset()]);
+  const { closet } = await requireSession();
+  const [photo, garments] = await Promise.all([closet.bodyPhotoUrl(), closet.garments()]);
   return (
     <>
       {photo ? (

@@ -1,0 +1,104 @@
+// Proves that people can't read or change each other's things. Needs `pnpm db:start`.
+// Run: pnpm test:access
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { eq } from "drizzle-orm";
+import sharp from "sharp";
+import { closetOf } from "../src/lib/closet.ts";
+import { db } from "../src/lib/db/index.ts";
+import { garment, render, renderGarment, user } from "../src/lib/db/schema.ts";
+import { env } from "../src/lib/env.ts";
+import { readPhoto } from "../src/lib/photos.ts";
+
+assert.match(env.databaseUrl, /@(127\.0\.0\.1|localhost)[:/]/, "Only run this against the local database");
+
+async function person() {
+  const [row] = await db()
+    .insert(user)
+    .values({ name: "Access check", email: `${randomUUID()}@check.invalid` })
+    .returning();
+  return { id: row.id, closet: closetOf(row.id) };
+}
+
+const jpeg = await sharp({ create: { width: 800, height: 1000, channels: 3, background: "#3f7f80" } })
+  .jpeg()
+  .toBuffer();
+const [a, b] = await Promise.all([person(), person()]);
+const folder = (id: string) => join(env.photoDir, id);
+
+try {
+  const tee = await a.closet.addGarment({ name: "A's tee", category: "top" }, jpeg);
+  await a.closet.setBodyPhoto(jpeg);
+  const { bodyPhotoId, garments } = await a.closet.outfit([tee]);
+  assert.ok(bodyPhotoId);
+  const photoId = garments[0].photoId;
+
+  // A sees their own things.
+  assert.equal((await a.closet.garments()).length, 1);
+  assert.ok(await readPhoto(a.id, photoId, "full"));
+  const thumb = await readPhoto(a.id, photoId, "thumb");
+  assert.ok(thumb && thumb.length < jpeg.length, "Thumbnails should be smaller");
+
+  // B sees nothing of A's, even knowing every id.
+  assert.deepEqual(await b.closet.garments(), []);
+  assert.equal(await b.closet.bodyPhotoUrl(), null);
+  assert.deepEqual(await b.closet.outfit([tee]), { bodyPhotoId: null, garments: [] });
+  for (const id of [photoId, bodyPhotoId]) {
+    assert.equal(await readPhoto(b.id, id, "full"), null, "B can read A's photo");
+    assert.equal(await readPhoto(b.id, id, "thumb"), null, "B can read A's thumbnail");
+    await assert.rejects(b.closet.photo(id));
+  }
+
+  // Tricks with paths go nowhere.
+  for (const id of [`../${a.id}/${photoId}`, "..", "", `${photoId}/../x`, `${photoId}\0`, photoId.toUpperCase()]) {
+    assert.equal(await readPhoto(b.id, id, "full"), null, `Path trick worked: ${id}`);
+  }
+
+  // B can't remove A's clothes or touch A's looks.
+  await b.closet.removeGarment(tee);
+  assert.equal((await a.closet.garments()).length, 1, "B removed A's garment");
+  const look = await a.closet.startRender("same-look", "sample", [tee]);
+  assert.ok(look);
+  assert.deepEqual(await b.closet.looks(), []);
+  assert.deepEqual(await b.closet.looks(look), []);
+  assert.equal(await b.closet.findRender("same-look"), null);
+  assert.equal(await b.closet.retryRender(look, 1), false);
+  await b.closet.failRender(look, "sabotage");
+  assert.equal((await a.closet.looks(look))[0].state, "working", "B changed A's look");
+
+  // The same look can't be started twice, but B's identical one is separate.
+  assert.equal(await a.closet.startRender("same-look", "sample", [tee]), null);
+
+  // The database itself refuses a look that mixes owners, whatever the code says.
+  await assert.rejects(b.closet.startRender("borrowed", "sample", [tee]));
+  assert.deepEqual(await b.closet.looks(), [], "A refused look was half saved");
+  await assert.rejects(db().insert(renderGarment).values({ userId: a.id, renderId: randomUUID(), garmentId: tee }));
+
+  // Finishing works, and limits count per person.
+  await a.closet.finishRender(look, jpeg);
+  const [done] = await a.closet.looks(look);
+  assert.equal(done.state, "done");
+  assert.equal(done.garments[0].name, "A's tee");
+  const today = new Date(Date.now() - 60_000);
+  assert.equal(await a.closet.rendersSince(today), 1);
+  assert.equal(await b.closet.rendersSince(today), 0);
+
+  // Deleting everything leaves no rows and no files, and doesn't touch anyone else.
+  await b.closet.addGarment({ name: "B's boots", category: "shoes" }, jpeg);
+  const late = await a.closet.startRender("late", "sample", [tee]);
+  assert.ok(late);
+  await a.closet.deleteEverything();
+  assert.equal(existsSync(folder(a.id)), false, "Files were left behind");
+  await a.closet.finishRender(late, jpeg);
+  assert.equal(existsSync(folder(a.id)), false, "A late picture was left behind");
+  assert.equal((await db().select().from(garment).where(eq(garment.userId, a.id))).length, 0);
+  assert.equal((await db().select().from(render).where(eq(render.userId, a.id))).length, 0);
+  assert.equal((await b.closet.garments()).length, 1);
+
+  console.log("Access rules hold.");
+} finally {
+  await Promise.all([a, b].map((p) => p.closet.deleteEverything()));
+  await db().$client.end();
+}

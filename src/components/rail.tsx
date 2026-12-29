@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
-import type { Garment } from "@/lib/data";
+import type { Garment } from "@/lib/closet";
 import { Hanger } from "./hanger";
 import { Photo } from "./photo";
 

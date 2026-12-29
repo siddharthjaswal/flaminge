@@ -80,8 +80,9 @@ You'll need Node 24, pnpm and Docker (or OrbStack). Shoes optional.
 
 ```bash
 pnpm install
-pnpm db:start                # prints your local Supabase keys
-cp .env.example .env.local   # paste the publishable and secret keys in here
+cp .env.example .env.local
+echo "AUTH_SECRET=$(openssl rand -hex 32)" >> .env.local
+pnpm db:start                # starts Postgres and creates the tables
 pnpm dev
 ```
 
@@ -91,7 +92,7 @@ Open http://localhost:3000 and strut.
 
 ## Under the hood
 
-It's a Next.js web app you can install on your home screen, with Supabase behind it for accounts, data and photos.
+It's a Next.js web app you can install on your home screen. Everything behind it is ours: a plain Postgres database, sign-in that runs inside the app, and photos in a private folder. No landlords.
 
 | Looking for | It's in |
 | --- | --- |
@@ -100,7 +101,10 @@ It's a Next.js web app you can install on your home screen, with Supabase behind
 | Try-on models | `src/lib/tryon`, chosen in `index.ts` |
 | Shop link imports | `src/lib/import` |
 | Every colour, day and night | `src/app/globals.css` |
-| Tables and access rules | `supabase/migrations` |
+| The one door to anyone's data | `src/lib/closet.ts` |
+| Sign-in | `src/lib/auth.ts` |
+| Photo storage | `src/lib/photos.ts` |
+| Tables | `src/lib/db/schema.ts`, with changes in `drizzle` |
 
 <details>
 <summary><b>The small print, for people who read labels</b></summary>
@@ -110,7 +114,9 @@ It's a Next.js web app you can install on your home screen, with Supabase behind
 - **Sign-in:** signed-out visitors see `/welcome`. "Continue with Google" is a mock that creates a guest account tied to that browser. Swap it in `src/lib/auth.ts`.
 - **Theme:** the phone decides unless someone picks one on the You tab.
 - **Shop links:** the shop's photo is shown before anything is saved, and the type is guessed from its name (`src/lib/guess-category.ts`). Some shops block this, so the app asks for a screenshot instead.
-- **Photos:** private storage, shown through links that expire after an hour.
+- **Data:** screens and actions only get a closet that belongs to the signed-in person. Lint stops them reaching the database directly, and the database refuses looks made of someone else's clothes.
+- **Photos:** kept in `PHOTO_DIR`, one folder per person, with a small thumbnail beside each. The app checks who's asking before it hands one over, and the browser keeps a copy so it loads once.
+- **Changing tables:** edit `src/lib/db/schema.ts`, then run `pnpm db:generate` and `pnpm db:migrate`.
 - **Try-ons:** run after the response is sent, and the look page checks until they finish.
 
 </details>
@@ -128,7 +134,7 @@ pnpm typecheck
 pnpm lint
 pnpm test
 pnpm build
-node --env-file=.env.local scripts/check-access.mjs   # proves nobody can peek in your closet
+pnpm test:access   # proves nobody can peek in your closet
 ```
 
 ## Not runway-ready yet
@@ -137,8 +143,8 @@ Gorgeous, yes. Finished, no. Before letting real people in:
 
 - [ ] Replace the mock with real Google sign-in, or clearing the browser loses the closet. Then add "Sign out".
 - [ ] Move try-ons from `after()` to a job queue, so a server restart can't drop one.
-- [ ] Turn on CAPTCHA for guest sign-ins and set a budget cap with the AI provider. The daily limits here count rows, so deleting an account resets them.
-- [ ] Turn on anonymous sign-ins if you use a hosted Supabase project. `supabase/config.jsonc` only covers local.
+- [ ] Set a budget cap with the AI provider. The daily limits here count rows, so deleting an account resets them.
+- [ ] Put it on a real server behind a proxy that handles HTTPS and sets `x-forwarded-for` itself, with nightly backups of the database **and** the photo folder.
 - [ ] Use a paid-tier Gemini key. Google uses free-tier content to improve its products, and nobody agreed to model for that.
 
 One more thing: a look shows you the style, not the fit. Flamingle can't tell you whether the zip will close. That's between you and the zip.

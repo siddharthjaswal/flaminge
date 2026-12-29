@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { createLook } from "@/app/actions";
 import { CATEGORIES, type Category } from "@/lib/categories";
-import type { Garment } from "@/lib/data";
+import type { Garment } from "@/lib/closet";
 import { alertBox, primaryButton } from "./button";
 import { recallOutfit, rememberOutfit, type Picks, type Style } from "./last-outfit";
 import { Photo } from "./photo";
