@@ -18,4 +18,6 @@ LAST=$(find "$DEST" -mindepth 1 -maxdepth 1 -type d -name '20??-??-??' ! -path "
 rsync -a ${LAST:+--link-dest="$LAST/photos"} "$PHOTO_DIR/" "$TODAY.part/photos/"
 rm -rf "$TODAY"; mv "$TODAY.part" "$TODAY"
 find "$DEST" -mindepth 1 -maxdepth 1 -type d -name '20??-??-??' | sort | head -n -"$DAYS" | xargs -r rm -rf
+# Each release saves the database first. Those copies must not outlive the nightly ones.
+find "$ROOT/shared/backups" -maxdepth 1 -name 'pre-*.sql.gz' -mtime +$((DAYS - 1)) -delete
 echo "[backup] $(date "+%F %T") ok: $(find "$TODAY/photos" -type f | wc -l) photo files, $(du -sh "$TODAY/db.sql.gz" | cut -f1) database"

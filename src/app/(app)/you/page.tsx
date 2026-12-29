@@ -109,12 +109,20 @@ async function You() {
         </section>
       )}
 
+      <section className="mt-12">
+        <h2 className="text-xl font-extrabold">Privacy</h2>
+        <p className="mt-2">What we keep, who can see it, and what goes to Google.</p>
+        <Link href="/privacy" className={`${quietButton} inline-flex items-center`}>
+          Read how it works
+        </Link>
+      </section>
+
       {(email || body || garments.length > 0) && (
         <section className="mt-12">
           <h2 className="text-xl font-extrabold">Delete everything</h2>
           <p className="mt-2 mb-2">
-            Removes your account, photo, clothes and looks straight away, and from our backups within 14 days. This
-            can&rsquo;t be undone.
+            Removes your account, photo, clothes and looks straight away, and from our backups within 14 days. Google
+            forgets what it was sent within 55 days. This can&rsquo;t be undone.
           </p>
           <DeleteEverything />
         </section>

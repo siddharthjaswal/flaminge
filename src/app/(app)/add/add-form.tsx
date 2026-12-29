@@ -211,7 +211,7 @@ function Form({ sharedUrl, kind, wanted }: Props) {
           }}
         />
         <p role="status" className="-mt-2 min-h-6">
-          {reading ? "Reading the photo to fill these in" : "Photos are read and cut out by an AI service."}
+          {reading ? "Reading the photo to fill these in" : "Google's AI checks photos, reads them and cuts out the piece."}
         </p>
       </div>
 
@@ -220,7 +220,7 @@ function Form({ sharedUrl, kind, wanted }: Props) {
           {error}
         </p>
         <button disabled={saving || (finding && !picked)} className={primaryButton}>
-          {saving ? "Adding" : wished ? "Add to wishlist" : "Add to closet"}
+          {saving ? "Checking and adding" : wished ? "Add to wishlist" : "Add to closet"}
         </button>
       </div>
     </form>

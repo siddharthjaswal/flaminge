@@ -35,15 +35,31 @@ export async function drawCutout(prompt: string, jpegs: Buffer[], ratio: Ratio) 
   return Buffer.from(data, "base64");
 }
 
+/** Someone is looking at a button while these run. The library keeps retrying for minutes, so stop waiting here. */
+const PATIENCE_MS = 25_000;
+function inTime<T>(work: Promise<T>): Promise<T> {
+  let timer: NodeJS.Timeout;
+  const giveUp = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("Gemini took too long")), PATIENCE_MS);
+  });
+  return Promise.race([work, giveUp]).finally(() => clearTimeout(timer));
+}
+
 /** Answers in JSON, from words alone or about some photos. Well under a cent. */
-export async function askJson(prompt: string, jpegs: Buffer[], schema: object, model = env.geminiTextModel): Promise<unknown> {
-  const interaction = await ai().interactions.create({
+export async function askJson(
+  prompt: string,
+  jpegs: Buffer[],
+  schema: object,
+  model = env.geminiTextModel,
+): Promise<unknown> {
+  const work = ai().interactions.create({
     model,
     store: false,
     input: parts(prompt, jpegs),
     response_format: { type: "text", mime_type: "application/json", schema },
-    // These are small questions, and someone is waiting.
+    // These are small questions, so a little thought is enough.
     generation_config: { thinking_level: "low" },
   });
+  const interaction = await inTime(work);
   return JSON.parse(interaction.output_text ?? "");
 }

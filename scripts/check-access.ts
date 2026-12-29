@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
-import { claimRead, closetOf, sharedLook } from "../src/lib/closet.ts";
+import { claimCheck, claimRead, closetOf, sharedLook } from "../src/lib/closet.ts";
 import { db } from "../src/lib/db/index.ts";
 import { friendInvite, garment, render, renderGarment, renderTally, user } from "../src/lib/db/schema.ts";
 import { env } from "../src/lib/env.ts";
@@ -259,6 +259,8 @@ try {
   assert.equal(await b.closet.claimPicture({ perDay: 100, ever: 8, perPerson: null }), "ever", "The overall limit was ignored");
   assert.equal(await b.closet.claimPicture({ perDay: 100, ever: 9, perPerson: null }), null);
 
+  assert.equal(await claimCheck(1), true);
+  assert.equal(await claimCheck(1), false, "The checking limit was ignored");
   assert.equal(await claimRead(1), true);
   assert.equal(await claimRead(1), false, "The reading limit was ignored");
   assert.equal(await b.closet.claimPicture({ perDay: 100, ever: 10, perPerson: null }), null, "Reading photos used up the picture budget");

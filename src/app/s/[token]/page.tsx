@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { primaryButton, screenTitle } from "@/components/button";
-import { Loading, Logo } from "@/components/logo";
+import { Contact } from "@/components/contact";
+import { Loading } from "@/components/logo";
+import { PublicHeader } from "@/components/public-header";
 import { BackdropSwitch, Scene } from "@/components/scene";
 import { APP_NAME } from "@/lib/app";
 import { sharedLook } from "@/lib/closet";
@@ -38,15 +40,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default function SharedLookPage({ params }: Props) {
   return (
     <>
-      <header className="mx-auto w-full max-w-5xl px-5 pt-[max(1rem,env(safe-area-inset-top))] lg:px-8">
-        <Link
-          href="/welcome"
-          className="logo-text inline-flex items-center gap-2.5 font-display text-(length:--logo-size) leading-tight text-title"
-        >
-          <Logo className="size-10" />
-          {APP_NAME}
-        </Link>
-      </header>
+      <PublicHeader />
       <main className="mx-auto mt-4 flex w-full max-w-5xl flex-1 flex-col px-5 pb-10 lg:mt-8 lg:px-8">
         <Suspense fallback={<Loading label="Opening the look" />}>
           <SharedLook params={params} />
@@ -96,6 +90,10 @@ async function SharedLook({ params }: Pick<Props, "params">) {
         <Link href="/welcome" className={`${primaryButton} mt-8`}>
           See your own clothes on you
         </Link>
+        <p className="mt-6 text-sm">
+          Is this a picture of you that you didn&rsquo;t agree to? Contact <Contact subject="Report a shared look" /> and
+          include the link.
+        </p>
       </div>
     </div>
   );

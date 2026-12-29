@@ -153,7 +153,7 @@ function Sticker({ lookId, name, kinds }: Pick<Props, "lookId" | "name" | "kinds
         </button>
       </div>
       <p role="status" className="mt-1 min-h-6">
-        {note ?? "Some chat apps show it as a picture. Save it to turn it into a sticker there."}
+        {note ?? "It arrives as a sticker in WhatsApp. Some other apps show it as a picture."}
       </p>
     </section>
   );

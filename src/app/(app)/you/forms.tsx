@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { deleteEverything, saveBodyPhoto, signOut, type FormState } from "@/app/actions";
 import { alertBox, primaryButton, quietButton } from "@/components/button";
@@ -44,8 +45,11 @@ function PhotoForm() {
       <label className="flex cursor-pointer gap-3">
         <input type="checkbox" name="consent" required className="mt-1 size-5 shrink-0 accent-accent" />
         <span>
-          This is me and I&rsquo;m 18 or over. I agree to my photo being stored privately and sent to an AI service to
-          cut me out and create my looks.
+          This is me and I&rsquo;m 18 or over. I agree to my photo being stored privately and sent to Google&rsquo;s AI
+          to check it, cut me out and create my looks.{" "}
+          <Link href="/privacy" className="underline decoration-1 underline-offset-4">
+            How we look after it
+          </Link>
         </span>
       </label>
       {(unreadable || state?.error) && (
@@ -54,7 +58,7 @@ function PhotoForm() {
         </p>
       )}
       <button disabled={pending} className={primaryButton}>
-        {pending ? "Saving" : "Save photo"}
+        {pending ? "Checking your photo" : "Save photo"}
       </button>
     </form>
   );

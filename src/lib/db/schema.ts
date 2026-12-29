@@ -248,6 +248,8 @@ export const renderTally = pgTable("render_tally", {
   n: integer("n").notNull(),
   /** Photos read for colour, brand and so on, about $0.0005 each. */
   reads: integer("reads").notNull().default(0),
+  /** Photos checked before they were saved, about $0.0005 each. */
+  checks: integer("checks").notNull().default(0),
 });
 
 /** AI pictures each person has had. Goes when the account does; the shared count above doesn't. */

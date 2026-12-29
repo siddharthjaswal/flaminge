@@ -1,0 +1,130 @@
+import type { Metadata } from "next";
+import { Suspense, type ReactNode } from "react";
+import { screenTitle } from "@/components/button";
+import { Contact } from "@/components/contact";
+import { PublicHeader } from "@/components/public-header";
+import { APP_NAME } from "@/lib/app";
+
+export const metadata: Metadata = { title: "Privacy" };
+
+/**
+ * Everything here has to be true of the code and the server. When one of these changes, so does this page:
+ * what goes to Google (src/lib/gemini.ts), what friends see (src/lib/closet.ts), how long backups are kept
+ * (deploy/backup.sh), and where the server is.
+ */
+export default function PrivacyPage() {
+  return (
+    <>
+      <PublicHeader />
+      <main className="mx-auto mt-8 w-full max-w-2xl flex-1 px-5 pb-16 lg:mt-12">
+        <h1 className={screenTitle}>Your privacy</h1>
+        <p className="mt-2">Last changed on 29 December 2026.</p>
+
+        <ul className="mt-6 flex flex-col gap-3 bg-panel p-5 text-lg">
+          <li>Your photos are private. Only you can see them, unless you share a look.</li>
+          <li>To cut out and dress photos, we send them to Google&rsquo;s AI. That&rsquo;s the only place they go.</li>
+          <li>There are no adverts and no tracking, and we don&rsquo;t sell anything about you.</li>
+          <li>You can delete everything yourself, at any time, on the You tab.</li>
+        </ul>
+
+        <Part title="What we keep">
+          <ul className={list}>
+            <li>Your name and email address, from your Google account. We don&rsquo;t keep your Google picture.
+              Google&rsquo;s proof that it&rsquo;s you is stored scrambled.</li>
+            <li>The photo of you, and the version with its background removed.</li>
+            <li>Photos of your clothes and wishes, with their names, colours, brands, sizes and shop links.</li>
+            <li>The looks and outfit ideas made for you, and anything you typed about an occasion.</li>
+            <li>Who you share closets with, and which looks you have shared.</li>
+            <li>When you signed in and the kind of browser you used, so you stay signed in.</li>
+          </ul>
+          <p>
+            Photos often carry hidden details, such as where they were taken. We remove those before saving. Our server
+            also notes the internet address of each visit, to keep it safe, and deletes those notes after about 14 days.
+          </p>
+        </Part>
+
+        <Part title="What goes to Google">
+          <p>
+            We use Google&rsquo;s Gemini AI to check photos are suitable, read the colour and brand of clothes, cut
+            things out, and make looks. It gets the photos needed for each of those. For outfit ideas it gets the names
+            of your clothes and what you said about the occasion. We don&rsquo;t send your name or email with any of it.
+          </p>
+          <p>
+            Google&rsquo;s terms for the paid service we use say it doesn&rsquo;t use this to improve its products. It
+            does keep it for 55 days to look for misuse, and its staff can look at anything flagged. Google may handle it
+            in any country where it has facilities.
+          </p>
+          <p>Google also signs you in. When you paste a shop link, our server opens that page, not your phone.</p>
+        </Part>
+
+        <Part title="Who can see what">
+          <ul className={list}>
+            <li>
+              <strong className="font-semibold">Everyone else:</strong> nothing, unless you make a link to a look. Then
+              anyone with that link sees the picture and what you&rsquo;re wearing, but not your name. You can switch
+              the link off.
+            </li>
+            <li>
+              <strong className="font-semibold">People you share closets with:</strong> your first name, clothes and
+              wishlist. A piece that hasn&rsquo;t been cut out shows the photo you took of it. Never photos of you, or
+              your looks.
+            </li>
+            <li>
+              <strong className="font-semibold">Whoever runs {APP_NAME}:</strong> could open the server&rsquo;s files,
+              and does so only to fix a problem or if the law requires it.
+            </li>
+          </ul>
+          <p>A sticker you send, or a look someone has saved, is out of our hands after that.</p>
+        </Part>
+
+        <Part title="Where it is and how long we keep it">
+          <p>
+            Everything is on our own server in Helsinki, Finland. We keep it until you delete it. Deleting works straight
+            away in the app. Our backups forget it within 14 days, and Google within 55 days of when it was sent.
+          </p>
+        </Part>
+
+        <Part title="Only for adults, and only your own photos">
+          <p>
+            You must be 18 or over, and the photo has to be of you. An AI checks each new photo and refuses ones with
+            children, nudity, swimwear or more than one person. Refused photos aren&rsquo;t saved. It can make mistakes,
+            so tell us if it got yours wrong.
+          </p>
+        </Part>
+
+        <Part title="Cookies">
+          <p>
+            One to keep you signed in, and one that lasts a few minutes while Google signs you in. Your theme and backdrop are remembered in your browser and never
+            sent to us.
+          </p>
+        </Part>
+
+        <Part title="Your rights, and how to reach us">
+          <p>
+            You can ask for a copy of what we hold, ask us to correct or delete it, or object to how we use it. If
+            you&rsquo;re unhappy with our answer, you can complain to the data protection authority where you live.
+          </p>
+          <p>
+            For any of this, or to report a look that shouldn&rsquo;t be here, contact{" "}
+            <Suspense fallback="us">
+              <Contact subject={`${APP_NAME} privacy`} />
+            </Suspense>
+            . {APP_NAME} is in a small, invite-only test. If what we do with your data changes, we&rsquo;ll change this
+            page first.
+          </p>
+        </Part>
+      </main>
+    </>
+  );
+}
+
+const list = "flex list-disc flex-col gap-2 pl-5";
+
+function Part({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="mt-10 flex flex-col gap-3 text-lg">
+      <h2 className="text-2xl font-semibold">{title}</h2>
+      {children}
+    </section>
+  );
+}

@@ -1,0 +1,1 @@
+ALTER TABLE "render_tally" ADD COLUMN "checks" integer DEFAULT 0 NOT NULL;

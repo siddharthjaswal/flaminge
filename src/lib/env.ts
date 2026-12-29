@@ -32,6 +32,10 @@ export const env = {
   get openSignup() {
     return process.env.OPEN_SIGNUP === "1";
   },
+  /** Shown on the privacy page and on shared looks. */
+  get contactEmail() {
+    return process.env.CONTACT_EMAIL || null;
+  },
   get geminiApiKey() {
     return process.env.GEMINI_API_KEY || null;
   },
@@ -61,6 +65,10 @@ export const env = {
   },
   get readsPerDay() {
     return Number(process.env.READS_PER_DAY || 300);
+  },
+  /** Safety checks on new photos. Kept apart from reading them, so one can't use up the other. */
+  get checksPerDay() {
+    return Number(process.env.CHECKS_PER_DAY || 700);
   },
   get maxGarments() {
     return Number(process.env.MAX_GARMENTS || 200);

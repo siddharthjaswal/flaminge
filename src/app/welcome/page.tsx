@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Figure } from "@/components/figure";
@@ -79,8 +80,10 @@ export default function WelcomePage({ searchParams }: PageProps<"/welcome">) {
             </li>
           ))}
         </ul>
-        <p className="mt-10">Coming next: outfit ideas from your own closet, for the weather and the occasion.</p>
-        <p className="mt-2">The clothes and people on this page are drawings.</p>
+        <p className="mt-10">The clothes and people on this page are drawings.</p>
+        <Link href="/privacy" className="mt-2 inline-flex min-h-11 items-center underline decoration-1 underline-offset-4">
+          Your privacy
+        </Link>
       </section>
     </main>
   );

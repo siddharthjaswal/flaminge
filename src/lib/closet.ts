@@ -714,13 +714,15 @@ export async function sharedLook(token: string) {
   };
 }
 
-/** Counts one photo reading. These cost next to nothing, so one daily limit is enough. */
-export async function claimRead(perDay: number) {
+/** Counts one small AI question: reading a photo, or checking one is suitable. Each kind has its own daily limit. */
+async function claimSmall(kind: "reads" | "checks", perDay: number) {
   const day = new Date().toISOString().slice(0, 10);
   const [row] = await db()
     .insert(renderTally)
-    .values({ day, n: 0, reads: 1 })
-    .onConflictDoUpdate({ target: renderTally.day, set: { reads: sql`${renderTally.reads} + 1` } })
+    .values({ day, n: 0, [kind]: 1 })
+    .onConflictDoUpdate({ target: renderTally.day, set: { [kind]: sql`${renderTally[kind]} + 1` } })
     .returning();
-  return row.reads <= perDay;
+  return row[kind] <= perDay;
 }
+export const claimRead = (perDay: number) => claimSmall("reads", perDay);
+export const claimCheck = (perDay: number) => claimSmall("checks", perDay);

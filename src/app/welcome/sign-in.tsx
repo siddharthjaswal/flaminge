@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { signInWithGoogle } from "@/app/actions";
 import { alertBox } from "@/components/button";
@@ -20,7 +21,10 @@ export function SignIn({ next, problem, mock }: Props) {
       <p className="mt-2 text-center text-sm">
         {mock
           ? "Preview: this signs you in as a guest, without contacting Google."
-          : "Invite only for now. We only use your name and email to keep your closet yours."}
+          : "Invite only for now. We only use your name and email to keep your closet yours."}{" "}
+        <Link href="/privacy" className="underline decoration-1 underline-offset-4">
+          Privacy
+        </Link>
       </p>
     </form>
   );

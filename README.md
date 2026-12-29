@@ -134,6 +134,7 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 - **Shared looks:** off until someone makes a link. The page at `/s/…` needs no account, shows the look and what's in it, never says who it is, and stops working the moment sharing is switched off.
 - **Shared closets:** a one-time link, good for 7 days, joins two closets once the other person agrees. Friends see clothes and wishes. Photos of people, looks and the original photo behind a cut-out are never served to them, and `pnpm test:access` checks that.
 - **Data:** screens and actions only get a closet that belongs to the signed-in person. Lint stops them reaching the database directly, and the database refuses looks made of someone else's clothes.
+- **Photo checks:** every new photo is checked by AI before it's saved (`src/lib/screen.ts`): adults only, one person, no nudity, underwear or swimwear, and clothes that are clothes. If the check can't run, the photo isn't saved. It can't tell whether the person is really you.
 - **Photos:** kept in `PHOTO_DIR`, one folder per person, with a small thumbnail beside each. The app checks who's asking before it hands one over, and the browser keeps a copy so it loads once.
 - **Changing tables:** edit `src/lib/db/schema.ts`, then run `pnpm db:generate` and `pnpm db:migrate`.
 - **Try-ons:** run after the response is sent, and the look page checks until they finish.
@@ -182,7 +183,7 @@ pnpm test:access   # proves nobody can peek in your closet
 
 Gorgeous, yes. Finished, no. Before letting real people in:
 
-- [ ] Write a privacy policy, and screen uploads for photos of children and of other people.
+- [ ] Have a lawyer check the privacy page (`src/app/privacy`), and set `CONTACT_EMAIL` so people can reach you.
 - [ ] Move try-ons from `after()` to a job queue, so a server restart can't drop one.
 - [ ] Set a budget alert with the AI provider too, in case the app's own limits ever fail.
 - [ ] Give it a domain. A plain server address has no HTTPS, so photos and passwords travel in the open.

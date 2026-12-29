@@ -7,6 +7,7 @@ import { after } from "next/server";
 import { endSession, requireSession, signInAsGuest, startGoogleSignIn } from "@/lib/auth";
 import { isCategory, type Category } from "@/lib/categories";
 import {
+  claimCheck,
   claimRead,
   type Closet,
   type CutoutTarget,
@@ -25,6 +26,7 @@ import { nextPath } from "@/lib/next-path";
 import { coversYou, outfitProblem } from "@/lib/outfit";
 import { thinkOfOutfits } from "@/lib/ideas";
 import { isOccasion, isWeather, type Ask } from "@/lib/occasions";
+import { screenClothes, screenPerson } from "@/lib/screen";
 import { suggestPieces } from "@/lib/suggest";
 import { tryOnProvider } from "@/lib/tryon";
 import type { TryOnProvider } from "@/lib/tryon/types";
@@ -55,6 +57,22 @@ async function readPhoto(formData: FormData) {
   const file = formData.get("photo");
   if (!(file instanceof File) || !file.size) return null;
   return normaliseImage(Buffer.from(await file.arrayBuffer())).catch(() => null);
+}
+
+/**
+ * Refuses photos that don't belong here, before they are saved. If the check can't run, the photo isn't
+ * saved either. Without an AI key there is nothing to check with, and nothing is ever sent to an AI.
+ */
+async function refusePhoto(photo: Buffer, screen: (photo: Buffer) => Promise<string | null>): Promise<FormState> {
+  if (!env.geminiApiKey) return null;
+  if (!(await claimCheck(env.checksPerDay))) return { error: "We can't check any more photos today. Try again tomorrow." };
+  try {
+    const reason = await screen(photo);
+    return reason ? { error: reason } : null;
+  } catch (error) {
+    console.error("Photo check failed:", error);
+    return { error: "We couldn't check this photo just now. Try again in a minute." };
+  }
 }
 
 function readDetails(formData: FormData): GarmentDetails | FormState {
@@ -89,6 +107,8 @@ export async function addGarment(formData: FormData): Promise<FormState> {
   const { closet } = await requireSession();
   const full = await closetFull(closet);
   if (full) return full;
+  const refused = await refusePhoto(image, screenClothes);
+  if (refused) return refused;
   const wished = formData.get("wished") === "yes";
   const price = String(formData.get("price") ?? "").slice(0, 30) || null;
   const garmentId = await closet.addGarment({ ...details, wished, price: wished ? price : null }, image);
@@ -123,7 +143,11 @@ export async function addWish(_: FormState, formData: FormData): Promise<FormSta
   });
   if (!product?.image) redirect(byHand);
   const { image, ...known } = product;
-  const seen = env.geminiApiKey && (await claimRead(env.readsPerDay)) ? await describeGarment(image).catch(() => null) : null;
+  const [refused, seen] = await Promise.all([
+    refusePhoto(image, screenClothes),
+    env.geminiApiKey && (await claimRead(env.readsPerDay)) ? describeGarment(image).catch(() => null) : null,
+  ]);
+  if (refused) return refused;
   const category = guessCategory(known.name ?? "") ?? seen?.category;
   if (!category) redirect(byHand);
   await closet.addGarment(
@@ -282,6 +306,8 @@ export async function saveBodyPhoto(_: FormState, formData: FormData): Promise<F
   const image = await readPhoto(formData);
   if (!image) return { error: "That photo couldn't be read. Try a JPEG or PNG." };
   const { closet } = await requireSession();
+  const refused = await refusePhoto(image, screenPerson);
+  if (refused) return refused;
   await closet.setBodyPhoto(image);
   await cutOut(closet, ["body"]);
   redirect("/");
