@@ -59,7 +59,7 @@ They live in India or the USA and want something to wear for: ${occasionName(ask
 The weather is ${FEELS[ask.weather]}.
 ${already.length ? `They have already seen these, so don't repeat them: ${already.join("; ")}.\n` : ""}
 Put together ${HOW_MANY} outfits, best first, using only pieces from the list. Give fewer if the closet can't make ${HOW_MANY} good ones.
-Each outfit has either one one-piece, or one top and one bottom. Add one pair of shoes if they own any that suit. Add one outerwear piece only if the weather or the occasion calls for it. Never two of the same kind.
+Each outfit has either one one-piece, or one top and one bottom. Add one pair of shoes if they own any that suit. Add one outerwear piece only if the weather or the occasion calls for it. Never two of the same kind. If they own accessories that suit, add one or two, never more.
 Match how dressy the occasion is, and make the colours work together. Make the outfits clearly different from each other.
 name: two to four words in sentence case, about the mood, not a list of the pieces and never the word "compromise".
 why: one plain sentence under 16 words on why it works for this occasion, speaking to them as "you". If it's a compromise because the closet has nothing dressy enough, say so. No flattery.

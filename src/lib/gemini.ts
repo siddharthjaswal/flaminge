@@ -22,6 +22,9 @@ export type Purpose =
   | "Cut-outs"
   | "Cut-outs, four at once"
   | "Views and poses"
+  | "Group looks"
+  | "Reading selfies"
+  | "Clothes from selfies"
   | "Checking photos"
   | "Reading photos"
   | "Checking cut-outs"
@@ -46,7 +49,7 @@ async function ask(purpose: Purpose, asked: Asked) {
 
 // `store: false` everywhere: don't keep people's photos on Google's side for later retrieval.
 
-/** One picture with a see-through background. About $0.034, or $0.050 at 2K. */
+/** One picture with a see-through background. About $0.046 with what it reads and thinks, or $0.065 at 2K. */
 export async function drawCutout(
   purpose: Purpose,
   prompt: string,

@@ -104,7 +104,14 @@ export const guestSignup = pgTable(
 
 // ---- The closet. ----
 
-export const garmentCategory = pgEnum("garment_category", ["top", "bottom", "one_piece", "outerwear", "shoes"]);
+export const garmentCategory = pgEnum("garment_category", [
+  "top",
+  "bottom",
+  "one_piece",
+  "outerwear",
+  "shoes",
+  "accessory",
+]);
 export const renderStatus = pgEnum("render_status", ["queued", "running", "done", "failed"]);
 
 export const garment = pgTable(
@@ -157,6 +164,8 @@ export const render = pgTable(
     /** Anyone with a link containing this can see the look. Null means nobody but its owner can. */
     shareToken: text("share_token").unique(),
     favourite: boolean("favourite").notNull().default(false),
+    /** Who in the app can see it. "besties" includes a partner. The share link is separate. */
+    audience: text("audience", { enum: ["me", "besties", "friends"] }).notNull().default("me"),
     error: text("error"),
     attempts: integer("attempts").notNull().default(1),
     createdAt: at("created_at").notNull().defaultNow(),
@@ -213,7 +222,7 @@ export const idea = pgTable(
 
 // ---- Sharing closets. ----
 
-export const friendKind = pgEnum("friend_kind", ["partner", "friend"]);
+export const friendKind = pgEnum("friend_kind", ["partner", "friend", "bestie"]);
 
 /** A link one person sends another. Only a hash is kept, so a copy of the database opens nobody's closet. */
 export const friendInvite = pgTable(
@@ -227,7 +236,10 @@ export const friendInvite = pgTable(
   (t) => [index("friend_invite_user_idx").on(t.userId)],
 );
 
-/** Two rows per pair, one each way. They are always added and removed together. */
+/**
+ * Two rows per pair, one each way. They are always added and removed together. Each row's `kind` is what
+ * `userId` calls the other one, and it decides which of `userId`'s looks the other may see.
+ */
 export const friendship = pgTable(
   "friendship",
   {
@@ -268,10 +280,54 @@ export const lookView = pgTable(
   ],
 );
 
+/** Someone who was shown a look and loved it. */
+export const lookLove = pgTable(
+  "look_love",
+  {
+    renderId: uuid("render_id")
+      .notNull()
+      .references(() => render.id, { onDelete: "cascade" }),
+    userId: owner(),
+    at: at("at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.renderId, t.userId] })],
+);
+
+/** Two or three people in one picture. The picture is kept with the person who started it. */
+export const together = pgTable(
+  "together",
+  {
+    id: id(),
+    userId: owner(),
+    occasion: text("occasion").notNull(),
+    /** Null while people are still choosing what to wear. */
+    status: renderStatus("status"),
+    photoId: uuid("photo_id"),
+    attempts: integer("attempts").notNull().default(0),
+    startedAt: at("started_at").notNull().defaultNow(),
+    createdAt: at("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("together_user_idx").on(t.userId)],
+);
+
+/** Being asked isn't agreeing: nobody's photo is used until `readyAt` is set by that person. */
+export const togetherMember = pgTable(
+  "together_member",
+  {
+    togetherId: uuid("together_id")
+      .notNull()
+      .references(() => together.id, { onDelete: "cascade" }),
+    userId: owner(),
+    garmentIds: uuid("garment_ids").array().notNull().default(sql`'{}'`),
+    readyAt: at("ready_at"),
+  },
+  (t) => [primaryKey({ columns: [t.togetherId, t.userId] }), index("together_member_user_idx").on(t.userId)],
+);
+
 /** AI use each day, across everyone. Kept apart from accounts, so deleting one never frees up budget. */
 export const renderTally = pgTable("render_tally", {
   day: date("day").primaryKey(),
-  /** Pictures: try-ons and cut-outs, about $0.034 each. */
+  /** Pictures: try-ons and cut-outs, about $0.046 each. */
   n: integer("n").notNull(),
   /** Photos read for colour, brand and so on, about $0.0005 each. */
   reads: integer("reads").notNull().default(0),

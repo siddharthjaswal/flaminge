@@ -32,7 +32,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
     <td width="33%" valign="top">
       <img src=".github/readme/icon-hanger.svg" width="44" alt=""><br>
       <b>Hangs up your clothes</b><br>
-      Snap a photo, any angle, any messy bed, or throw in twelve at once. AI cuts out the cloth, irons it flat and hangs it up. Finally, something in your life is organised.
+      Snap a photo, any angle, any messy bed, or throw in twelve at once. Or hand over a mirror selfie, and it takes the clothes off your back. Shades, watches and bags too. AI cuts out the cloth, irons it flat and hangs it up. Finally, something in your life is organised.
     </td>
     <td width="33%" valign="top">
       <img src=".github/readme/icon-link.svg" width="44" alt=""><br>
@@ -54,7 +54,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
     <td valign="top">
       <img src=".github/readme/icon-lock.svg" width="44" alt=""><br>
       <b>Keeps its mouth shut</b><br>
-      Photos are private and location data is stripped out. Share your closet with a partner or friend if you both agree: they see the clothes, never you. One button deletes the lot.
+      Photos are private and location data is stripped out. Share closets with a bestie, partner or friend if you both agree, and choose who sees each look. Pose together for the same occasion, but only if everyone says yes. One button deletes the lot.
     </td>
     <td valign="top">
       <img src=".github/readme/icon-moon.svg" width="44" alt=""><br>
@@ -120,6 +120,8 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 | Shop link imports | `src/lib/import` |
 | What your closet is missing | `src/lib/suggest.ts` |
 | Outfit ideas by occasion | `src/lib/ideas.ts` |
+| Clothes from a selfie | `src/lib/selfie.ts` |
+| Looks together | `src/lib/draw-together.ts` |
 | Side, back and posed views | `src/lib/draw-views.ts` |
 | Stickers and link previews | `src/lib/sticker.ts` |
 | Every theme's colours, fonts and shapes | `src/app/themes.css` |
@@ -135,18 +137,20 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 
 - **The name:** the project is `flaminge`. The name people see is Flamingle, set in `src/lib/app.ts`.
 - **Sign-in:** signed-out visitors see `/welcome`. With Google keys in the settings it's real Google sign-in, for people on the invite list only (`INVITES_FILE`). Without keys the button starts a guest account tied to that browser, so you can try the app anywhere.
-- **Spending:** `RENDERS_PER_USER_PER_DAY`, `RENDERS_TOTAL_PER_DAY` and `RENDERS_EVER` cap the AI pictures: try-ons and cut-outs, about $0.034 each. `RENDERS_EVER` is a hard stop, and deleting an account doesn't reset it. `PICTURES_PER_PERSON` gives everyone a fair share.
+- **Spending:** `RENDERS_PER_USER_PER_DAY`, `RENDERS_TOTAL_PER_DAY` and `RENDERS_EVER` cap the AI pictures: try-ons and cut-outs, about $0.046 each. `RENDERS_EVER` is a hard stop, and deleting an account doesn't reset it. `PICTURES_PER_PERSON` gives everyone a fair share.
 - **Stats:** the people listed in `ADMIN_EMAILS` get a Stats tab: who signed up, how far they got, what broke, and what the AI cost. Everyone else gets a 404. It shows numbers, never photos or what's in a closet.
 - **Extra views:** one AI picture holds four figures, which are cut apart at the gaps between them. If two touch, it counts as failed and the picture is given back. AI makes up the back of clothes it has only seen from the front.
 - **Themes:** picked on the You tab and remembered in that browser. Vice and Minimal have a day and a night, which follow the phone unless someone chooses. To add one, copy a block in `src/app/themes.css` and list it in `src/lib/theme.ts`; a test checks that it's readable.
-- **Cut-outs:** one AI picture per piece and one per photo of you, each tried three times at most. Pieces added together share: three or four go on one bigger picture (about $0.05, counted as two), which is cut apart and checked against the photos. Any that came out wrong are made again alone, without using up the person's share. The original photo is kept, it's what try-ons use, and you can go back to it.
+- **Cut-outs:** one AI picture per piece and one per photo of you, each tried three times at most. Pieces added together share: three or four go on one bigger picture (about $0.065, counted as two), which is cut apart and checked against the photos. Any that came out wrong are made again alone, without using up the person's share. The original photo is kept, it's what try-ons use, and you can go back to it.
 - **Labels:** every piece has a type, such as "Oversized T-Shirt". Names, brands and sizes are put into one style when they're saved, so "OVERSIZED TEE" and "size medium" don't survive. AI may add the missing spaces to a brand but can't change its letters.
 - **Shop links:** the shop's photo is shown before anything is saved, and the type is guessed from its name (`src/lib/guess-category.ts`). Some shops block this, so the app asks for a screenshot instead.
 - **Ideas:** the stylist only answers with numbers from your own list of clothes, so it can't invent any. Anything that can't be worn, such as two tops, is dropped. Asking is free; trying one on uses a picture.
 - **Wishlist:** wishes are pieces with `wished` set. They keep the shop's photo, and get cut out when they're bought.
 - **Stickers:** from any look, or from an outfit idea before it's been tried on. Made on request as see-through 512 px squares with a white edge, under 100 KB, which is what WhatsApp and Telegram ask for. Sent from a phone's share menu, it arrives in WhatsApp as a sticker. Websites can't install whole sticker packs there.
 - **Shared looks:** off until someone makes a link. The page at `/s/…` needs no account, shows the look and what's in it, never says who it is, and stops working the moment sharing is switched off.
-- **Shared closets:** a one-time link, good for 7 days, joins two closets once the other person agrees. Friends see clothes and wishes. Photos of people, looks and the original photo behind a cut-out are never served to them, and `pnpm test:access` checks that.
+- **Shared closets:** a one-time link, good for 7 days, joins two closets once the other person agrees. Friends see clothes and wishes. Photos of people and the original photo behind a cut-out are never served to them. Looks start private, and each one can be shown to besties or all friends; `pnpm test:access` checks that.
+- **Looks together:** two or three people who share closets. Each picks their own outfit and says yes before anyone's photo is used. One picture, paid for by whoever started it. When anyone leaves, stops sharing or deletes their account, it's deleted for everyone.
+- **Selfies:** read and drawn from memory, never written to disk. Only the drawn clothes are saved.
 - **Data:** screens and actions only get a closet that belongs to the signed-in person. Lint stops them reaching the database directly, and the database refuses looks made of someone else's clothes.
 - **Photo checks:** every new photo is checked by AI before it's saved (`src/lib/screen.ts`): adults only, one person, no nudity, underwear or swimwear, and clothes that are clothes. If the check can't run, the photo isn't saved. It can't tell whether the person is really you.
 - **Photos:** kept in `PHOTO_DIR`, one folder per person, with a small thumbnail beside each. The app checks who's asking before it hands one over, and the browser keeps a copy so it loads once.

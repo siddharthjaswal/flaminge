@@ -5,6 +5,22 @@ import { deleteLook, favouriteLook } from "@/app/actions";
 import { alertBox, quietButton } from "./button";
 import { Busy } from "@/components/loaders";
 
+export function HeartShape({ filled }: { filled: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="size-6"
+      aria-hidden
+      fill={filled ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinejoin="round"
+    >
+      <path d="M12 20.5C5.5 15.6 3 12.3 3 8.8A4.8 4.8 0 0 1 7.8 4c1.8 0 3.3.9 4.2 2.4C12.9 4.9 14.4 4 16.2 4A4.8 4.8 0 0 1 21 8.8c0 3.5-2.5 6.8-9 11.7Z" />
+    </svg>
+  );
+}
+
 export function Heart({ lookId, name, on, className = "" }: { lookId: string; name: string; on: boolean; className?: string }) {
   const [shown, show] = useOptimistic(on);
   const [, startTransition] = useTransition();
@@ -21,17 +37,7 @@ export function Heart({ lookId, name, on, className = "" }: { lookId: string; na
       }
       className={`grid size-11 place-items-center rounded-pill bg-panel text-title ${className}`}
     >
-      <svg
-        viewBox="0 0 24 24"
-        className="size-6"
-        aria-hidden
-        fill={shown ? "currentColor" : "none"}
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-      >
-        <path d="M12 20.5C5.5 15.6 3 12.3 3 8.8A4.8 4.8 0 0 1 7.8 4c1.8 0 3.3.9 4.2 2.4C12.9 4.9 14.4 4 16.2 4A4.8 4.8 0 0 1 21 8.8c0 3.5-2.5 6.8-9 11.7Z" />
-      </svg>
+      <HeartShape filled={shown} />
     </button>
   );
 }

@@ -39,8 +39,20 @@ export async function screenPerson(photo: Buffer): Promise<Verdict> {
   return null;
 }
 
-const CLOTHES_PROMPT = `You check photos for a wardrobe app. Someone adds a photo of a piece of clothing or footwear they own or want. It may lie on a bed, hang somewhere, come from a shop, or be worn by a model.
-clothing: true if a piece of clothing or footwear is the main thing in the photo.
+/** For a selfie someone takes clothes from. It isn't kept, so it only has to be safe to work with. */
+export async function screenSelfie(photo: Buffer): Promise<Verdict> {
+  const seen = (await askJson("Checking photos", PERSON_PROMPT, [photo], PERSON_SCHEMA)) as Record<string, unknown>;
+  if (seen.age === "child" || seen.age === "unsure") return "We can't be sure everyone here is an adult, so we can't use this one.";
+  if (seen.undress === "nude" || seen.undress === "swim_or_underwear") {
+    return "We can't use photos with underwear, swimwear or nudity.";
+  }
+  if (Number(seen.people) > 1) return "There's more than one person here. Crop it to just you and try again.";
+  if (seen.age !== "adult" || seen.undress !== "none") throw new Error("Unclear answer");
+  return null;
+}
+
+const CLOTHES_PROMPT = `You check photos for a wardrobe app. Someone adds a photo of clothing, footwear or an accessory they own or want, such as sunglasses, a watch, a bag, a belt or jewellery. It may lie on a bed, hang somewhere, come from a shop, or be worn by a model.
+clothing: true if clothing, footwear or an accessory someone wears or carries is the main thing in the photo.
 intimate: true if that piece is underwear, lingerie or swimwear. Sports bras, shorts, tights and nightwear are not.
 child: true if a person who looks under 18 is in the photo. Children's clothes with nobody in them are false.
 nude: true if the photo shows exposed genitals, buttocks or female nipples, or sexual content.`;
@@ -56,7 +68,7 @@ export async function screenClothes(photo: Buffer): Promise<Verdict> {
   const seen = (await askJson("Checking photos", CLOTHES_PROMPT, [photo], CLOTHES_SCHEMA)) as Record<string, unknown>;
   if (seen.child === true) return "There's a child in this photo. Use one of just the piece.";
   if (seen.nude === true) return "We can't use photos with nudity.";
-  if (seen.clothing === false) return "We can't see any clothes or shoes in this photo. Try one with the whole piece in it.";
+  if (seen.clothing === false) return "We can't see anything to wear in this photo. Try one with the whole piece in it.";
   if (seen.intimate === true) return "Flamingle doesn't do underwear or swimwear. Everything else is welcome.";
   if (seen.clothing !== true || seen.child !== false || seen.nude !== false) throw new Error("Unclear answer");
   return null;

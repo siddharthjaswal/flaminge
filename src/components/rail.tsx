@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { onShelf } from "@/lib/categories";
 import type { Garment } from "@/lib/closet";
 import { Cloth } from "./cloth";
 import { Hanger } from "./hanger";
@@ -30,7 +31,7 @@ export function Rail({ label, garments, emptyHanger, selected, onSelect }: Props
   ];
 
   // Shoes stand on a shelf. Everything else hangs.
-  const shelf = garments[0]?.category === "shoes";
+  const shelf = Boolean(garments[0] && onShelf(garments[0].category));
 
   const picksByCentre = (el: HTMLElement) => getComputedStyle(el).scrollSnapType !== "none";
 

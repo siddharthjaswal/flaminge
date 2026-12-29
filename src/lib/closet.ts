@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
+import sharp from "sharp";
 import { and, count, desc, eq, gt, gte, inArray, isNull, lt, ne, not, or, sql } from "drizzle-orm";
 import type { Category } from "./categories.ts";
 import type { WornBy } from "./clothing-types.ts";
@@ -11,27 +12,39 @@ import {
   garment,
   idea,
   ideaAsk,
+  lookLove,
   lookView,
   pictureUse,
   render,
   renderGarment,
   renderTally,
   suggestion,
+  together,
+  togetherMember,
   user,
   type Suggestion,
 } from "./db/schema.ts";
 import type { Missing, NewIdea } from "./ideas.ts";
+import { lookName } from "./look-name.ts";
 import type { Ask } from "./occasions.ts";
 import { VIEW_KINDS, VIEWS, type ViewKind } from "./views.ts";
 import { deleteAllPhotos, deletePhoto, photoUrl, readPhoto, saveCutout, savePhoto, type PhotoSize } from "./photos.ts";
 
+/** Try-ons are made from JPEGs. Pale grey, so a white tee doesn't vanish into it. */
+const flatten = (webp: Buffer) => sharp(webp).flatten({ background: "#dcd8d2" }).jpeg({ quality: 92 }).toBuffer();
+
 /** A render still unfinished after this long has died with its server. */
 const STALE_MS = 5 * 60 * 1000;
 
-const HEAD_TO_TOE: Category[] = ["outerwear", "top", "one_piece", "bottom", "shoes"];
+const HEAD_TO_TOE: Category[] = ["outerwear", "top", "one_piece", "bottom", "shoes", "accessory"];
 /** After this many tries at a cut-out, the photo stays as it is. */
 const MAX_CUTOUTS = 3;
 const MAX_VIEWS = 3;
+/** More faces than this in one picture and they start to blend. */
+export const MOST_TOGETHER = 3;
+const MAX_TOGETHERS = 20;
+const MAX_ATTEMPTS_TOGETHER = 3;
+const friendUrl = (friendId: string, photoId: string, size: PhotoSize) => `/people/${friendId}/photos/${photoId}/${size}`;
 
 export type CutoutState = "none" | "working" | "done" | "failed";
 export type GarmentDetails = {
@@ -69,6 +82,35 @@ export type ShopsFor = (typeof suggestion.$inferSelect)["shopsFor"];
 export type FriendKind = (typeof friendship.$inferSelect)["kind"];
 export type Friend = { id: string; name: string; kind: FriendKind };
 export type Body = { imageUrl: string; isCutout: boolean; cutout: CutoutState; since: Date };
+/** Who in the app can see a look. A partner counts as a bestie. */
+export type Audience = (typeof render.$inferSelect)["audience"];
+/** A look someone else chose to show this person. */
+export type FriendLook = {
+  id: string;
+  friendId: string;
+  friendName: string;
+  name: string;
+  imageUrl: string;
+  thumbUrl: string;
+  isCutout: boolean;
+  madeAt: Date;
+  loved: boolean;
+};
+export type Together = {
+  id: string;
+  occasion: string;
+  /** "gathering" until everyone has picked an outfit and agreed. */
+  state: "gathering" | "ready" | "working" | "done" | "failed";
+  isMine: boolean;
+  /** First name of whoever started it. */
+  starter: string;
+  canMake: boolean;
+  startedAt: Date;
+  imageUrl: string | null;
+  members: { id: string; name: string; isMe: boolean; ready: boolean }[];
+  /** What this person picked. */
+  mine: string[];
+};
 export type Look = {
   id: string;
   state: "working" | "done" | "failed";
@@ -78,6 +120,7 @@ export type Look = {
   imageUrl: string | null;
   isCutout: boolean;
   favourite: boolean;
+  audience: Audience;
   madeAt: Date;
   /** Later than `madeAt` when it had to be tried again. */
   startedAt: Date;
@@ -170,6 +213,30 @@ export function closetOf(userId: string) {
   const deletePictures = (row: { photoId: string; cutoutId: string | null }) =>
     Promise.all([row.photoId, row.cutoutId].map((id) => id && deletePhoto(userId, id)));
 
+  /** For queries that join the owner's row for the person looking: whether the look's audience takes them in. */
+  const audienceIncludes = or(
+    eq(render.audience, "friends"),
+    and(eq(render.audience, "besties"), inArray(friendship.kind, ["bestie", "partner"])),
+  );
+
+  type TogetherRow = typeof together.$inferSelect;
+  /** The ones this person is in, or only those someone else is in too. */
+  async function sharedTogethers(otherId?: string): Promise<TogetherRow[]> {
+    const rows = await db()
+      .select({ look: together })
+      .from(together)
+      .innerJoin(togetherMember, eq(togetherMember.togetherId, together.id))
+      .where(inArray(togetherMember.userId, otherId ? [userId, otherId] : [userId]))
+      .groupBy(together.id)
+      .having(sql`count(*) = ${otherId ? 2 : 1}`);
+    return rows.map((row) => row.look);
+  }
+  async function deleteTogethers(looks: TogetherRow[]) {
+    if (!looks.length) return;
+    await db().delete(together).where(inArray(together.id, looks.map((l) => l.id)));
+    await Promise.all(looks.map((l) => l.photoId && deletePhoto(l.userId, l.photoId)));
+  }
+
   // Both tables have the same photo and cut-out columns, and those are all this touches.
   const cutoutPlace = (target: CutoutTarget) =>
     target === "body"
@@ -216,6 +283,19 @@ export function closetOf(userId: string) {
         return row.id;
       } catch (error) {
         await deletePhoto(userId, photoId);
+        throw error;
+      }
+    },
+
+    /** A piece that only exists as a cut-out, because the photo it came from isn't kept. */
+    async addDrawnGarment(details: Pick<GarmentDetails, "name" | "category" | "type" | "wornBy" | "colour">, webp: Buffer) {
+      const [photoId, cutoutId] = await Promise.all([savePhoto(userId, await flatten(webp)), saveCutout(userId, webp)]);
+      try {
+        await db()
+          .insert(garment)
+          .values({ ...details, userId, photoId, cutoutId, cutoutStatus: "done", cutoutStartedAt: new Date(), cutoutAttempts: 1 });
+      } catch (error) {
+        await Promise.all([photoId, cutoutId].map((id) => deletePhoto(userId, id)));
         throw error;
       }
     },
@@ -446,6 +526,7 @@ export function closetOf(userId: string) {
         imageUrl: r.photoId && photoUrl(r.photoId, r.isCutout ? "cutout" : "full"),
         isCutout: r.isCutout,
         favourite: r.favourite,
+        audience: r.audience,
         madeAt: r.createdAt,
         startedAt: r.startedAt,
         shareToken: r.shareToken,
@@ -454,6 +535,75 @@ export function closetOf(userId: string) {
           .map((w) => toGarment(w.garment))
           .sort((x, y) => HEAD_TO_TOE.indexOf(x.category) - HEAD_TO_TOE.indexOf(y.category)),
       }));
+    },
+
+    async setAudience(id: string, audience: Audience) {
+      await db()
+        .update(render)
+        .set({ audience })
+        .where(and(mine.render, eq(render.id, id)));
+    },
+
+    /** First names of who loved a look of theirs, as long as they can still see it. */
+    async lovedBy(id: string) {
+      const rows = await db()
+        .select({ name: user.name })
+        .from(lookLove)
+        .innerJoin(render, and(eq(render.id, lookLove.renderId), mine.render))
+        .innerJoin(friendship, and(eq(friendship.userId, userId), eq(friendship.friendId, lookLove.userId)))
+        .innerJoin(user, eq(user.id, lookLove.userId))
+        .where(and(eq(lookLove.renderId, id), audienceIncludes))
+        .orderBy(lookLove.at);
+      return rows.map((row) => firstName(row.name));
+    },
+
+    /** Looks others chose to show this person, newest first. The owner's own row for them decides, not theirs. */
+    async friendLooks(friendId?: string): Promise<FriendLook[]> {
+      const rows = await db()
+        .select({ look: render, owner: user.name, loved: lookLove.userId })
+        .from(render)
+        .innerJoin(friendship, and(eq(friendship.userId, render.userId), eq(friendship.friendId, userId)))
+        .innerJoin(user, eq(user.id, render.userId))
+        .leftJoin(lookLove, and(eq(lookLove.renderId, render.id), eq(lookLove.userId, userId)))
+        .where(and(friendId ? eq(render.userId, friendId) : undefined, eq(render.status, "done"), audienceIncludes))
+        .orderBy(desc(render.createdAt))
+        .limit(60);
+      if (!rows.length) return [];
+      const worn = await db()
+        .select({ renderId: renderGarment.renderId, name: garment.name, category: garment.category })
+        .from(renderGarment)
+        .innerJoin(garment, eq(garment.id, renderGarment.garmentId))
+        .where(inArray(renderGarment.renderId, rows.map((r) => r.look.id)));
+      return rows.flatMap(({ look, owner, loved }) => {
+        if (!look.photoId) return [];
+        const url = (size: PhotoSize) => friendUrl(look.userId, look.photoId!, size);
+        const pieces = worn
+          .filter((w) => w.renderId === look.id)
+          .sort((x, y) => HEAD_TO_TOE.indexOf(x.category) - HEAD_TO_TOE.indexOf(y.category));
+        return {
+          id: look.id,
+          friendId: look.userId,
+          friendName: firstName(owner),
+          name: lookName(pieces),
+          imageUrl: url(look.isCutout ? "cutout" : "full"),
+          thumbUrl: url("thumb"),
+          isCutout: look.isCutout,
+          madeAt: look.createdAt,
+          loved: Boolean(loved),
+        };
+      });
+    },
+
+    /** Only for looks this person can see. */
+    async loveLook(id: string, loved: boolean) {
+      if (!loved) {
+        await db()
+          .delete(lookLove)
+          .where(and(eq(lookLove.renderId, id), eq(lookLove.userId, userId)));
+        return;
+      }
+      if ((await this.friendLooks()).some((look) => look.id === id))
+        await db().insert(lookLove).values({ renderId: id, userId }).onConflictDoNothing();
     },
 
     async favouriteLook(id: string, favourite: boolean) {
@@ -789,8 +939,17 @@ export function closetOf(userId: string) {
       return rows.map((row) => ({ ...row, name: firstName(row.name) }));
     },
 
-    /** Ends it for both, straight away. */
+    /** What this person calls them, which decides which of this person's looks they can see. Theirs is up to them. */
+    async setFriendKind(friendId: string, kind: FriendKind) {
+      await db()
+        .update(friendship)
+        .set({ kind })
+        .where(and(eq(friendship.userId, userId), eq(friendship.friendId, friendId)));
+    },
+
+    /** Ends it for both, straight away, along with any pictures they are in together. */
     async unfriend(friendId: string) {
+      await deleteTogethers(await sharedTogethers(friendId));
       await db()
         .delete(friendship)
         .where(
@@ -810,7 +969,7 @@ export function closetOf(userId: string) {
         .from(garment)
         .where(eq(garment.userId, friendId))
         .orderBy(desc(garment.createdAt));
-      const url = (photoId: string, size: PhotoSize) => `/people/${friendId}/photos/${photoId}/${size}`;
+      const url = (photoId: string, size: PhotoSize) => friendUrl(friendId, photoId, size);
       return {
         ...friend,
         garments: rows.filter((g) => !g.wished).map((g) => toGarment(g, url)),
@@ -819,7 +978,7 @@ export function closetOf(userId: string) {
     },
 
     /**
-     * A friend's picture, only if it's of one of their clothes. Once a piece has been cut out, its
+     * A friend's picture, only if it's of one of their clothes, or a look they chose to show. Once a piece has been cut out, its
      * original photo stays private: it can show their home, or them.
      */
     async friendPhoto(friendId: string, photoId: string, size: PhotoSize) {
@@ -835,7 +994,180 @@ export function closetOf(userId: string) {
           ),
         )
         .limit(1);
-      return allowed ? readPhoto(friendId, photoId, size) : null;
+      if (allowed) return readPhoto(friendId, photoId, size);
+      const [shown] = await db()
+        .select({ id: render.id })
+        .from(render)
+        .innerJoin(friendship, and(eq(friendship.userId, render.userId), eq(friendship.friendId, userId)))
+        .where(
+          and(eq(render.userId, friendId), eq(render.photoId, photoId), eq(render.status, "done"), audienceIncludes),
+        )
+        .limit(1);
+      return shown ? readPhoto(friendId, photoId, size) : null;
+    },
+
+    // ---- Looks together. Everyone in one has to agree, and anyone in one can end it. ----
+
+    /** Asks up to two people this person shares closets with. Null when it can't: a stranger, too many, or too many open. */
+    async startTogether(occasion: string, friendIds: string[]) {
+      const known = (await this.friends()).map((f) => f.id);
+      const others = [...new Set(friendIds)];
+      if (!others.length || others.length > MOST_TOGETHER - 1 || !others.every((id) => known.includes(id))) return null;
+      const [open] = await db().select({ n: count() }).from(together).where(eq(together.userId, userId));
+      if (open.n >= MAX_TOGETHERS) return null;
+      return db().transaction(async (tx) => {
+        const [row] = await tx.insert(together).values({ userId, occasion }).returning();
+        await tx.insert(togetherMember).values([userId, ...others].map((id) => ({ togetherId: row.id, userId: id })));
+        return row.id;
+      });
+    },
+
+    /** The ones this person is in, newest first. */
+    async togethers(id?: string): Promise<Together[]> {
+      const rows = await db()
+        .select({ look: together, me: togetherMember })
+        .from(together)
+        .innerJoin(togetherMember, and(eq(togetherMember.togetherId, together.id), eq(togetherMember.userId, userId)))
+        .where(id ? eq(together.id, id) : undefined)
+        .orderBy(desc(together.createdAt));
+      if (!rows.length) return [];
+      const members = await db()
+        .select({ togetherId: togetherMember.togetherId, id: user.id, name: user.name, readyAt: togetherMember.readyAt })
+        .from(togetherMember)
+        .innerJoin(user, eq(user.id, togetherMember.userId))
+        .where(inArray(togetherMember.togetherId, rows.map((r) => r.look.id)));
+      return rows.map(({ look, me }) => {
+        const all = members.filter((m) => m.togetherId === look.id);
+        const everyone = all.length > 1 && all.every((m) => m.readyAt);
+        const working = Boolean(look.status) && !["done", "failed"].includes(look.status!);
+        const stale = working && Date.now() - look.startedAt.getTime() > STALE_MS;
+        const state = working && !stale ? "working" : look.photoId ? "done" : look.status ? "failed" : everyone ? "ready" : "gathering";
+        return {
+          id: look.id,
+          occasion: look.occasion,
+          state,
+          isMine: look.userId === userId,
+          starter: firstName(all.find((m) => m.id === look.userId)?.name ?? ""),
+          canMake: look.userId === userId && everyone && state !== "working" && look.attempts < MAX_ATTEMPTS_TOGETHER,
+          startedAt: look.startedAt,
+          // The photo's id is part of the address, so a new picture isn't mistaken for the old one.
+          imageUrl: look.photoId && `/together/${look.id}/picture?v=${look.photoId}`,
+          members: all
+            .map((m) => ({ id: m.id, name: firstName(m.name), isMe: m.id === userId, ready: Boolean(m.readyAt) }))
+            .sort((x, y) => Number(y.isMe) - Number(x.isMe) || x.name.localeCompare(y.name)),
+          mine: me.garmentIds,
+        };
+      });
+    },
+
+    /** Picks what to wear and agrees to be in the picture. Only ever for yourself, and only with your own clothes. */
+    async joinTogether(id: string, garmentIds: string[]) {
+      const own = garmentIds.length ? await garmentsWhere(garmentIds) : [];
+      if (!own.length || own.length !== garmentIds.length) return false;
+      const [row] = await db()
+        .update(togetherMember)
+        .set({ garmentIds, readyAt: new Date() })
+        .where(and(eq(togetherMember.togetherId, id), eq(togetherMember.userId, userId)))
+        .returning();
+      return Boolean(row);
+    },
+
+    /** Takes this person out. The picture goes too, since they are in it. */
+    async leaveTogether(id: string) {
+      const [mineIn] = await db()
+        .select({ look: together })
+        .from(together)
+        .innerJoin(togetherMember, and(eq(togetherMember.togetherId, together.id), eq(togetherMember.userId, userId)))
+        .where(eq(together.id, id));
+      if (mineIn) await deleteTogethers([mineIn.look]);
+    },
+
+    /** Everyone's photo and chosen clothes, once all have agreed. Null when it's not this person's to start, or not time yet. */
+    async startTogetherPicture(id: string) {
+      const [look] = await this.togethers(id);
+      if (!look?.canMake) return null;
+      const [started] = await db()
+        .update(together)
+        .set({ status: "running", startedAt: new Date(), attempts: sql`${together.attempts} + 1` })
+        .where(
+          and(
+            eq(together.id, id),
+            eq(together.userId, userId),
+            lt(together.attempts, MAX_ATTEMPTS_TOGETHER),
+            or(
+              isNull(together.status),
+              inArray(together.status, ["done", "failed"]),
+              lt(together.startedAt, new Date(Date.now() - STALE_MS)),
+            ),
+          ),
+        )
+        .returning();
+      if (!started) return null;
+      const members = await db().select().from(togetherMember).where(eq(togetherMember.togetherId, id));
+      return Promise.all(
+        members.map(async (member) => {
+          const [[body], pieces] = await Promise.all([
+            db().select().from(bodyPhoto).where(eq(bodyPhoto.userId, member.userId)),
+            member.garmentIds.length
+              ? db()
+                  .select()
+                  .from(garment)
+                  .where(and(eq(garment.userId, member.userId), inArray(garment.id, member.garmentIds)))
+              : [],
+          ]);
+          const person = body && (await readPhoto(member.userId, body.photoId, "full"));
+          if (!member.readyAt || !person || !pieces.length) throw new Error("Someone's photo or clothes are gone");
+          const garments = await Promise.all(
+            pieces.map(async (g) => {
+              const image = await readPhoto(member.userId, g.photoId, "full");
+              if (!image) throw new Error("A piece is gone");
+              return { image, name: g.name, category: g.category, type: g.type, wornBy: g.wornBy };
+            }),
+          );
+          return { person, garments };
+        }),
+      );
+    },
+
+    async finishTogether(id: string, picture: Buffer) {
+      const photoId = await saveCutout(userId, picture);
+      const [before] = await db().select().from(together).where(and(eq(together.id, id), eq(together.userId, userId)));
+      const [row] = await db()
+        .update(together)
+        .set({ status: "done", photoId })
+        .where(and(eq(together.id, id), eq(together.userId, userId)))
+        .returning();
+      // Someone left while it was being made, which ends it for everyone.
+      const unwanted = row ? before?.photoId : photoId;
+      if (unwanted) await deletePhoto(userId, unwanted);
+    },
+
+    async failTogether(id: string) {
+      await db()
+        .update(together)
+        .set({ status: "failed" })
+        .where(and(eq(together.id, id), eq(together.userId, userId)));
+    },
+
+    /** Undoes the start when the budget is used up, so it doesn't count as a try. */
+    async cancelTogether(id: string) {
+      await db()
+        .update(together)
+        .set({
+          status: sql`case when ${together.photoId} is null then null else 'done'::render_status end`,
+          attempts: sql`${together.attempts} - 1`,
+        })
+        .where(and(eq(together.id, id), eq(together.userId, userId)));
+    },
+
+    /** For the people in it and nobody else. */
+    async togetherPicture(id: string) {
+      const [row] = await db()
+        .select({ ownerId: together.userId, photoId: together.photoId })
+        .from(together)
+        .innerJoin(togetherMember, and(eq(togetherMember.togetherId, together.id), eq(togetherMember.userId, userId)))
+        .where(eq(together.id, id));
+      return row?.photoId ? readPhoto(row.ownerId, row.photoId, "cutout") : null;
     },
 
     async picturesUsed() {
@@ -886,6 +1218,8 @@ export function closetOf(userId: string) {
 
     /** Removes the account and everything in it. The database clears every table that points at the user. */
     async deleteEverything() {
+      // Pictures with others in them are kept in someone else's folder, so they need finding first.
+      await deleteTogethers(await sharedTogethers());
       await db().delete(user).where(eq(user.id, userId));
       await deleteAllPhotos(userId);
     },

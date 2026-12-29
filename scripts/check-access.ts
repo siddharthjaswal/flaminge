@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
+import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
@@ -12,6 +13,7 @@ import { friendInvite, garment, problem, render, renderGarment, renderTally, use
 import { env } from "../src/lib/env.ts";
 import { noteVisit, overview, report } from "../src/lib/monitor.ts";
 import { readPhoto } from "../src/lib/photos.ts";
+import { finishJob, readJob, startJob } from "../src/lib/selfie-jobs.ts";
 
 assert.match(env.databaseUrl, /@(127\.0\.0\.1|localhost)[:/]/, "Only run this against the local database");
 
@@ -254,6 +256,16 @@ try {
   assert.ok(await readPhoto(b.id, wishPhotoOf(await b.closet.wishes()), "thumb"), "A late picture wiped B's other photos");
   assert.equal((await b.closet.looks()).length, 1);
 
+  // Selfies: only the drawn piece is kept, and it belongs to one person. A job's answer is only for whoever started it.
+  const piecesBefore = (await e.closet.garments()).length;
+  await e.closet.addDrawnGarment({ name: "Mustard Shirt", category: "top", type: "shirt", wornBy: "women", colour: "Mustard" }, webp);
+  assert.equal((await e.closet.garments()).length, piecesBefore + 1);
+  assert.equal((await b.closet.garments()).some((g) => g.name === "Mustard Shirt"), false);
+  const job = startJob(e.id);
+  finishJob(job, ["Mustard Shirt"], []);
+  assert.equal(readJob(b.id, job), null, "Someone else can read a selfie's result");
+  assert.equal(readJob(e.id, job)?.state, "done");
+
   // The Stats page counts things, and never says what they are or shows them.
   await noteVisit(b.id);
   await report("Access check", new Error("Failed query: insert\nparams: B's secret"), b.id);
@@ -321,6 +333,92 @@ try {
   for (let i = 0; i < 11; i++) many.push(await b.closet.inviteFriend("friend"));
   assert.equal(many.filter(Boolean).length, 10);
   await Promise.all([e, f].map((p) => p.closet.deleteEverything()));
+
+  // Showing looks. Nobody sees one until its owner says so, and the owner's word for someone is what counts.
+  const [p, q, r] = await Promise.all([person(), person(), person()]);
+  const befriend = async (x: typeof p, y: typeof p, kind: "friend" | "bestie" | "partner") =>
+    y.closet.acceptInvite((await x.closet.inviteFriend(kind))!);
+  await befriend(p, q, "bestie");
+  await befriend(p, r, "friend");
+  const topOf = (x: typeof p) => x.closet.addGarment({ name: "Top", category: "top" }, jpeg);
+  const [topP, topQ, topR] = await Promise.all([p, q, r].map(topOf));
+  const openLook = (await p.closet.startRender("shown", "sample", [topP]))!;
+  await p.closet.finishRender(openLook, webp, true);
+  const shownPhoto = (await p.closet.looks(openLook))[0].imageUrl!.split("/")[2];
+  const sees = async (x: typeof p) => {
+    const inList = (await x.closet.friendLooks(p.id)).length === 1;
+    assert.equal(Boolean(await x.closet.friendPhoto(p.id, shownPhoto, "cutout")), inList, "The list and the picture disagree");
+    return inList;
+  };
+  assert.deepEqual([await sees(q), await sees(r), await sees(b)], [false, false, false], "A new look isn't private");
+  await q.closet.setAudience(openLook, "friends");
+  assert.equal(await sees(q), false, "Someone showed themselves another person's look");
+  await p.closet.setAudience(openLook, "besties");
+  assert.deepEqual([await sees(q), await sees(r), await sees(b)], [true, false, false]);
+  await r.closet.setFriendKind(p.id, "bestie");
+  assert.equal(await sees(r), false, "Calling someone a bestie let them in");
+  await r.closet.loveLook(openLook, true);
+  await q.closet.loveLook(openLook, true);
+  assert.equal((await p.closet.lovedBy(openLook)).length, 1, "Someone loved a look they can't see");
+  assert.deepEqual(await q.closet.lovedBy(openLook), [], "Someone else can read who loved it");
+  await p.closet.setAudience(openLook, "friends");
+  assert.deepEqual([await sees(q), await sees(r), await sees(b)], [true, true, false]);
+  await p.closet.setBodyPhoto(jpeg);
+  const { bodyPhotoId: bodyP } = await p.closet.outfit([topP]);
+  assert.equal(await q.closet.friendPhoto(p.id, bodyP!, "full"), null, "Showing a look gave away their own photo");
+
+  // Looks together. Only with people who share, only with a yes from each, and only for those in it.
+  assert.equal(await p.closet.startTogether("party", [b.id]), null, "A stranger was added");
+  assert.equal(await p.closet.startTogether("party", []), null);
+  const group = (await p.closet.startTogether("party", [q.id, r.id]))!;
+  assert.deepEqual(await b.closet.togethers(group), []);
+  assert.equal(await b.closet.joinTogether(group, [topQ]), false, "A stranger joined");
+  assert.equal(await q.closet.joinTogether(group, [topP]), false, "Someone picked another person's clothes");
+  await Promise.all([q, r].map((x) => x.closet.setBodyPhoto(jpeg)));
+  assert.ok(await p.closet.joinTogether(group, [topP]));
+  assert.ok(await q.closet.joinTogether(group, [topQ]));
+  assert.equal(await p.closet.startTogetherPicture(group), null, "A picture was started before everyone agreed");
+  assert.ok(await r.closet.joinTogether(group, [topR]));
+  assert.equal(await q.closet.startTogetherPicture(group), null, "Someone who didn't start it spent the picture");
+  const goes = await Promise.all([1, 2, 3].map(() => p.closet.startTogetherPicture(group)));
+  assert.equal(goes.filter(Boolean).length, 1, "A double tap paid twice");
+  assert.equal(goes.find(Boolean)!.length, 3);
+  await p.closet.finishTogether(group, webp);
+  for (const x of [p, q, r]) assert.ok(await x.closet.togetherPicture(group));
+  assert.equal(await b.closet.togetherPicture(group), null, "A stranger saw the group picture");
+  const groupPhoto = (await p.closet.togethers(group))[0].imageUrl!.split("v=")[1];
+  assert.equal(await q.closet.friendPhoto(p.id, groupPhoto, "cutout"), null);
+  await b.closet.leaveTogether(group);
+  assert.ok(await p.closet.togetherPicture(group), "A stranger deleted the group picture");
+  await q.closet.leaveTogether(group);
+  assert.equal(await p.closet.togetherPicture(group), null, "Someone left but their picture stayed");
+  assert.equal(await readPhoto(p.id, groupPhoto, "cutout"), null, "The group picture was left on the server");
+  // Leaving while it's being made, stopping sharing, and deleting an account all end it too.
+  const makeGroup = async () => {
+    const id = (await p.closet.startTogether("work", [q.id]))!;
+    await p.closet.joinTogether(id, [topP]);
+    await q.closet.joinTogether(id, [topQ]);
+    assert.ok(await p.closet.startTogetherPicture(id));
+    return id;
+  };
+  const filesOfP = async () => (await readdir(folder(p.id))).length;
+  const before = await filesOfP();
+  const left = await makeGroup();
+  await q.closet.leaveTogether(left);
+  await p.closet.finishTogether(left, webp);
+  assert.equal(await filesOfP(), before, "A picture arrived after someone left");
+  const ended = await makeGroup();
+  await p.closet.finishTogether(ended, webp);
+  await q.closet.unfriend(p.id);
+  assert.equal(await p.closet.togetherPicture(ended), null, "The group picture outlived the friendship");
+  assert.equal(await sees(q), false, "A look outlived the friendship");
+  await befriend(p, q, "partner");
+  const last = await makeGroup();
+  await p.closet.finishTogether(last, webp);
+  await q.closet.deleteEverything();
+  assert.deepEqual(await p.closet.togethers(last), []);
+  assert.equal(await filesOfP(), before, "Deleting an account left its face in someone else's folder");
+  await Promise.all([p, r].map((x) => x.closet.deleteEverything()));
 
   // The spending limits hold even when everyone taps at once, and across days.
   await db().delete(renderTally);

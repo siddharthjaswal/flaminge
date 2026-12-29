@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
 import { addGarment, describePhoto, readShopLink } from "@/app/actions";
 import { alertBox, primaryButton, quietButton, screenTitle } from "@/components/button";
@@ -161,7 +162,7 @@ function Form({ sharedUrl, kind, wanted, usualSizes }: Props) {
 
       <div className="lg:col-start-1 lg:row-span-3 lg:row-start-1">
         <div
-          className={`${picked || finding ? "h-[31dvh]" : "h-56"} max-h-96 lg:h-[calc(100dvh-10.5rem)] lg:max-h-[44rem] lg:min-h-96`}
+          className={`${picked || finding ? "h-[31dvh]" : "h-68"} max-h-96 lg:h-[calc(100dvh-10.5rem)] lg:max-h-[44rem] lg:min-h-96`}
         >
           <Stage
             preview={picked?.preview ?? null}
@@ -172,6 +173,9 @@ function Form({ sharedUrl, kind, wanted, usualSizes }: Props) {
             <p className="max-w-72 text-balance">
               Any angle, up to 12 at once. We&rsquo;ll cut out the cloth, straighten it and hang it up.
             </p>
+            <Link href="/add/selfie" className={quietButton}>
+              Or take them from a selfie
+            </Link>
           </Stage>
         </div>
         {picked && (

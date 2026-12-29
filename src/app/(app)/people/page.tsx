@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { screenTitle } from "@/components/button";
+import { quietButton, screenTitle } from "@/components/button";
 import { Loading } from "@/components/logo";
 import { requireSession } from "@/lib/auth";
+import { KIND_NAME } from "@/lib/friend-kinds";
 import { Invite } from "./invite";
 import { WhatIsShared } from "./what-is-shared";
 
-export const metadata: Metadata = { title: "Shared closets" };
+export const metadata: Metadata = { title: "Your people" };
 
 export default function PeoplePage() {
   return (
@@ -25,9 +26,9 @@ async function People() {
   return (
     <>
       <div>
-        <h1 className={screenTitle}>Shared closets</h1>
+        <h1 className={screenTitle}>Your people</h1>
         <p className="mt-2 text-lg text-balance">
-          Share with your partner or a friend. You see their clothes, and they see yours.
+          Share closets with a bestie, your partner or a friend. Looks stay yours until you choose to show one.
         </p>
         {friends.length > 0 && (
           <ul className="mt-6 flex flex-col gap-2">
@@ -36,7 +37,7 @@ async function People() {
                 <Link href={`/people/${id}`} className="flex items-center justify-between gap-4 bg-panel px-4 py-4">
                   <span className="min-w-0">
                     <span className="block truncate text-lg font-semibold">{name}</span>
-                    <span className="block text-sm">{kind === "partner" ? "Partner" : "Friend"}</span>
+                    <span className="block text-sm">{KIND_NAME[kind]}</span>
                   </span>
                   <span aria-hidden className="font-semibold underline decoration-1 underline-offset-4">
                     Open closet
@@ -45,6 +46,11 @@ async function People() {
               </li>
             ))}
           </ul>
+        )}
+        {friends.length > 0 && (
+          <Link href="/together" className={`${quietButton} mt-3 inline-flex items-center`}>
+            Make a look together
+          </Link>
         )}
       </div>
       <div>

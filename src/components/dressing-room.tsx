@@ -5,7 +5,9 @@ import { useState, useTransition } from "react";
 import { createLook, cutOutEverything } from "@/app/actions";
 import { CATEGORIES, type Category } from "@/lib/categories";
 import type { Body, Garment, Wish } from "@/lib/closet";
+import { toggle } from "@/lib/outfit";
 import { alertBox, primaryButton, quietButton } from "./button";
+import { Extras } from "./extras";
 import { Hanger } from "./hanger";
 import { KeepChecking } from "./keep-checking";
 import { recallOutfit, rememberOutfit, type Picks, type Style } from "./last-outfit";
@@ -53,6 +55,9 @@ export function DressingRoom({ garments, body, worn, trying, start, uncut, left 
       ...Object.fromEntries(start.map((g) => [g.category, g.id])),
     },
   );
+  const [extras, setExtras] = useState<string[]>(
+    remembered?.extras ?? [trying, ...start].flatMap((g) => (g?.category === "accessory" ? g.id : [])),
+  );
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -60,13 +65,17 @@ export function DressingRoom({ garments, body, worn, trying, start, uncut, left 
     style === "separates" ? ["top", "bottom", "outerwear", "shoes"] : ["one_piece", "outerwear", "shoes"];
   const kinds = order.map((value) => CATEGORIES.find((c) => c.value === value)!);
   const rails = kinds.filter((c) => of(c.value).length);
-  const missing = kinds.filter((c) => !of(c.value).length);
-  const chosen = rails.flatMap(({ value }) => garments.filter((g) => g.id === picks[value]));
+  const accessories = CATEGORIES.find((c) => c.value === "accessory")!;
+  const missing = [...kinds, accessories].filter((c) => !of(c.value).length);
+  const chosen = [
+    ...rails.flatMap(({ value }) => garments.filter((g) => g.id === picks[value])),
+    ...garments.filter((g) => extras.includes(g.id)),
+  ];
   const look = worn.find((w) => w.garmentIds.length === chosen.length && chosen.every((g) => w.garmentIds.includes(g.id)));
   const making = body?.cutout === "working" || garments.some((g) => g.cutout === "working");
 
   function tryOn() {
-    rememberOutfit({ closet, style, picks });
+    rememberOutfit({ closet, style, picks, extras });
     startTransition(async () => {
       const result = await createLook(chosen.map((g) => g.id));
       setError(result?.error ?? null);
@@ -122,6 +131,9 @@ export function DressingRoom({ garments, body, worn, trying, start, uncut, left 
               onSelect={(id) => setPicks((p) => (p[value] === id ? p : { ...p, [value]: id }))}
             />
           ))}
+          {of("accessory").length > 0 && (
+            <Extras garments={of("accessory")} chosen={extras} onToggle={(id) => setExtras(toggle(garments, extras, id))} />
+          )}
           {missing.length > 0 && <EmptyHangers kinds={missing} />}
         </div>
         {chosen.length > 0 && (

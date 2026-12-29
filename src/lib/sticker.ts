@@ -76,14 +76,24 @@ export async function personSticker(cutout: Buffer, kind: "half" | "full", forma
 
 /** Left, top, width and height of each piece, as shares of the sticker. */
 type Spot = [number, number, number, number];
-const SPOTS: Record<Category, Spot> = {
+const SPOTS: Record<Exclude<Category, "accessory">, Spot> = {
   top: [0, 0, 0.55, 0.56],
   outerwear: [0.52, 0, 0.48, 0.47],
   bottom: [0.54, 0.14, 0.46, 0.86],
   one_piece: [0, 0, 0.6, 1],
   shoes: [0.06, 0.66, 0.42, 0.34],
 };
-function spot(category: Category, worn: Category[]): Spot {
+/** In the gaps between the clothes. */
+const EXTRAS: Spot[] = [
+  [0.02, 0.575, 0.2, 0.1],
+  [0.24, 0.575, 0.2, 0.1],
+  [0.44, 0.88, 0.12, 0.12],
+];
+function spot(category: Category, worn: Category[], nth: number): Spot {
+  if (category === "accessory") {
+    if (!worn.includes("one_piece")) return EXTRAS[nth] ?? EXTRAS[0];
+    return [0.62 + 0.19 * (nth % 2), 0.5 + 0.09 * Math.floor(nth / 2), 0.17, 0.12];
+  }
   if (category === "bottom" && worn.includes("outerwear")) return [0.56, 0.45, 0.4, 0.55];
   if (category === "shoes" && worn.includes("one_piece")) return [0.6, 0.68, 0.38, 0.32];
   return SPOTS[category];
@@ -93,8 +103,9 @@ function spot(category: Category, worn: Category[]): Spot {
 export async function clothesSticker(pieces: { category: Category; cutout: Buffer }[], format: StickerFormat) {
   const worn = pieces.map((p) => p.category);
   const layers = await Promise.all(
-    pieces.map(async ({ category, cutout }) => {
-      const [x, y, w, h] = spot(category, worn).map((share) => share * ROOM);
+    pieces.map(async ({ category, cutout }, i) => {
+      const nth = worn.slice(0, i).filter((c) => c === category).length;
+      const [x, y, w, h] = spot(category, worn, nth).map((share) => share * ROOM);
       const { data, info } = await sharp(cutout)
         .resize(Math.round(w), Math.round(h), { fit: "inside" })
         .png()

@@ -14,6 +14,7 @@ import type { Look } from "@/lib/closet";
 import { env } from "@/lib/env";
 import { lookName } from "@/lib/look-name";
 import { isUuid } from "@/lib/uuid";
+import { AudiencePicker } from "./audience";
 import { ShareLook } from "./share";
 import { TryAgain } from "./status";
 import { LookStage, ShowingProvider } from "./views";
@@ -65,7 +66,11 @@ async function LookDetail({ params }: Pick<PageProps<"/looks/[id]">, "params">) 
 
   const name = lookName(look.garments);
   // Without an AI key there's nothing to draw them with.
-  const views = look.isCutout && env.geminiApiKey ? await closet.lookViews(look.id) : [];
+  const [views, friends, lovedBy] = await Promise.all([
+    look.isCutout && env.geminiApiKey ? closet.lookViews(look.id) : [],
+    closet.friends(),
+    closet.lovedBy(look.id),
+  ]);
   return (
     <ShowingProvider>
       {views.some((v) => v.state === "working") && <KeepChecking />}
@@ -95,6 +100,12 @@ async function LookDetail({ params }: Pick<PageProps<"/looks/[id]">, "params">) 
               : "Made with AI. It shows the style, not how the size will fit."}
           </p>
           <Pieces look={look} />
+          <AudiencePicker
+            lookId={look.id}
+            audience={look.audience}
+            hasFriends={friends.length > 0}
+            lovedBy={lovedBy}
+          />
           <div className="mt-8 flex flex-col gap-3">
             <Link href="/" className={primaryButton}>
               Try another outfit

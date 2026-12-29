@@ -87,11 +87,49 @@ export const TYPES: Type[] = [
   { id: "formal-shoes", label: "Formal Shoes", category: "shoes", also: /\b(formal|dress|derby|oxford|brogue) shoes?\b|\b(derbys?|oxfords|brogues)\b/i },
   { id: "boots", label: "Boots", category: "shoes", also: /\bboots?\b/i },
   { id: "sandals", label: "Sandals", category: "shoes", also: /\bsandals?\b/i },
-  { id: "slides", label: "Slides", category: "shoes", also: /\b(slides|slippers?|flip-?flops?)\b/i },
+  { id: "slippers", label: "Slippers", category: "shoes", also: /\b(slippers?|chappals?)\b/i },
+  { id: "flip-flops", label: "Flip-Flops", category: "shoes", also: /\bflip[- ]?flops?\b/i },
+  { id: "slides", label: "Slides", category: "shoes", also: /\b(slides|sliders)\b/i },
+  { id: "clogs", label: "Clogs", category: "shoes", also: /\b(clogs?|crocs?)\b/i },
+  { id: "high-tops", label: "High-Tops", category: "shoes", also: /\bhigh[- ]?tops?\b/i },
+  { id: "chelsea-boots", label: "Chelsea Boots", category: "shoes" },
+  { id: "ankle-boots", label: "Ankle Boots", category: "shoes" },
+  { id: "knee-boots", label: "Knee-High Boots", category: "shoes", only: "women", also: /\bknee[- ]?high( boots?)?\b/i },
+  { id: "espadrilles", label: "Espadrilles", category: "shoes", also: /\bespadrilles?\b/i },
+  { id: "mules", label: "Mules", category: "shoes", also: /\bmules?\b/i },
+  { id: "wedges", label: "Wedges", category: "shoes", only: "women", also: /\bwedges?\b/i },
+  { id: "peshawari", label: "Peshawari Sandals", category: "shoes", also: /\bpeshawaris?( sandals?| chappals?)?\b/i },
   { id: "heels", label: "Heels", category: "shoes", only: "women", also: /\b(heels?|pumps|stilettos?)\b/i },
   { id: "flats", label: "Flats", category: "shoes", only: "women", also: /\b(flats|ballerinas?)\b/i },
   { id: "juttis", label: "Juttis", category: "shoes", also: /\b(juttis?|mojaris?)\b/i },
-  { id: "kolhapuris", label: "Kolhapuris", category: "shoes", also: /\bkolhapuris?\b/i },
+  { id: "kolhapuris", label: "Kolhapuris", category: "shoes", also: /\bkolhapuris?( sandals?| chappals?)?\b/i },
+
+  { id: "sunglasses", label: "Sunglasses", category: "accessory", also: /\b(sun ?glasses|shades|aviators?|wayfarers?)\b/i },
+  { id: "glasses", label: "Glasses", category: "accessory", also: /\b(eye ?glasses|spectacles|specs)\b/i },
+  { id: "watch", label: "Watch", category: "accessory", also: /\b(wrist ?watch|smart ?watch|watch)(es)?\b/i },
+  { id: "handbag", label: "Handbag", category: "accessory", also: /\b(hand ?bags?|shoulder bags?|bags?)\b/i },
+  { id: "tote-bag", label: "Tote Bag", category: "accessory", also: /\btotes?( bags?)?\b/i },
+  { id: "crossbody-bag", label: "Crossbody Bag", category: "accessory", also: /\b(cross-?body|sling)( bags?)?\b/i },
+  { id: "clutch", label: "Clutch", category: "accessory", also: /\b(clutch(es)?|potlis?)( bags?)?\b/i },
+  { id: "backpack", label: "Backpack", category: "accessory", also: /\b(back ?packs?|ruck ?sacks?)\b/i },
+  { id: "belt", label: "Belt", category: "accessory", also: /\bbelts?\b/i },
+  { id: "cap", label: "Cap", category: "accessory", also: /\b(caps?|snapbacks?)\b/i },
+  { id: "hat", label: "Hat", category: "accessory", also: /\b(hats?|fedoras?)\b/i },
+  { id: "beanie", label: "Beanie", category: "accessory" },
+  { id: "pagri", label: "Pagri", category: "accessory", only: "men", also: /\b(pagris?|turbans?|safas?)\b/i },
+  { id: "scarf", label: "Scarf", category: "accessory", also: /\b(scarf|scarves|mufflers?)\b/i },
+  { id: "shawl", label: "Shawl", category: "accessory", also: /\b(shawls?|stoles?|pashminas?)\b/i },
+  { id: "tie", label: "Tie", category: "accessory", also: /\b(neck ?ties?|ties?)$/i },
+  { id: "bow-tie", label: "Bow Tie", category: "accessory", also: /\bbow[- ]?ties?\b/i },
+  { id: "pocket-square", label: "Pocket Square", category: "accessory" },
+  { id: "necklace", label: "Necklace", category: "accessory", also: /\b(necklaces?|chains?|pendants?|chokers?)\b/i },
+  { id: "earrings", label: "Earrings", category: "accessory", also: /\b(ear ?rings?|jhumkas?|hoops|studs)\b/i },
+  { id: "bracelet", label: "Bracelet", category: "accessory", also: /\b(bracelets?|kadas?)\b/i },
+  { id: "bangles", label: "Bangles", category: "accessory", only: "women", also: /\bbangles?\b/i },
+  { id: "ring", label: "Ring", category: "accessory", also: /\brings?\b/i },
+  { id: "maang-tikka", label: "Maang Tikka", category: "accessory", only: "women", also: /\b(maang )?tikkas?\b/i },
+  { id: "anklet", label: "Anklet", category: "accessory", only: "women", also: /\b(anklets?|payals?)\b/i },
+  { id: "gloves", label: "Gloves", category: "accessory", also: /\bgloves?\b/i },
 ];
 
 /** Looked at, and none of the above. */
@@ -132,7 +170,7 @@ export type Kind = { category: Category; type: string | null; wornBy: WornBy | n
 
 /** What to call it in an instruction to the AI, such as "men's oversized t-shirt". */
 export function inWords({ category, type, wornBy }: Kind) {
-  const kind = typeOf(type)?.label.toLowerCase() ?? { top: "top", bottom: "bottom", one_piece: "one-piece", outerwear: "outer layer", shoes: "shoes" }[category];
+  const kind = typeOf(type)?.label.toLowerCase() ?? { top: "top", bottom: "bottom", one_piece: "one-piece", outerwear: "outer layer", shoes: "footwear", accessory: "accessory" }[category];
   return wornBy && wornBy !== "unisex" ? `${wornBy}'s ${kind}` : kind;
 }
 
@@ -144,5 +182,6 @@ export const SIZES: Record<Category, string[]> = {
   outerwear: LETTERS,
   one_piece: [...LETTERS, "One Size"],
   bottom: [...count(26, 40, 2), ...LETTERS],
+  accessory: ["One Size", "S", "M", "L"],
   shoes: [...count(3, 12).map((n) => `UK ${n}`), ...count(5, 13).map((n) => `US ${n}`)],
 };

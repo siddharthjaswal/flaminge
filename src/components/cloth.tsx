@@ -1,3 +1,4 @@
+import { onShelf } from "@/lib/categories";
 import type { Garment } from "@/lib/closet";
 import { Hanger } from "./hanger";
 import { Working } from "./loaders";
@@ -9,7 +10,7 @@ type Props = { garment: Garment; onRail?: boolean; /** On screen from the start,
  *  Goes inside `.rails`, which sets the sizes. */
 export function Cloth({ garment: { category, imageUrl, isCutout, cutout, wished }, onRail, eager }: Props) {
   const steaming = cutout === "working" && !isCutout;
-  if (category === "shoes") {
+  if (onShelf(category)) {
     return (
       <span className="relative flex h-(--shoe) items-end justify-center">
         <Photo

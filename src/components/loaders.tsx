@@ -21,7 +21,7 @@ export const Busy = ({ children }: { children: ReactNode }) => (
 export function HangerRail({ children, className = "" }: { children?: ReactNode; className?: string }) {
   return (
     <div role="status" className={`appear flex flex-col items-center gap-4 text-center ${className}`}>
-      <div aria-hidden className="relative flex w-60 justify-center gap-3 pt-2">
+      <div aria-hidden className="relative flex w-60 max-w-full justify-center gap-3 pt-2">
         <div className="absolute inset-x-0 top-[0.8rem] h-0.75 rounded-pill bg-rail" />
         {[0, 1, 2].map((i) => (
           <Hanger key={i} onRail className="wave relative w-14" />

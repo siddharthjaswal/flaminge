@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { primaryButton, screenTitle } from "@/components/button";
+import { FriendLooks } from "@/components/friend-looks";
 import { Hanger } from "@/components/hanger";
 import { Heart } from "@/components/look-buttons";
 import { KeepChecking } from "@/components/keep-checking";
@@ -9,6 +10,7 @@ import { HangerRail } from "@/components/loaders";
 import { Loading } from "@/components/logo";
 import { Photo } from "@/components/photo";
 import { BackdropSwitch, Scene } from "@/components/scene";
+import { TogetherInvites } from "@/components/together-invites";
 import { requireSession } from "@/lib/auth";
 import type { Look } from "@/lib/closet";
 import { lookName } from "@/lib/look-name";
@@ -27,12 +29,65 @@ export default function LooksPage({ searchParams }: PageProps<"/looks">) {
 
 async function Looks({ searchParams }: Pick<PageProps<"/looks">, "searchParams">) {
   const { closet } = await requireSession();
-  const onlyFavourites = (await searchParams).show === "favourites";
-  const looks = await closet.looks(undefined, onlyFavourites);
+  const { show } = await searchParams;
+  const onlyFavourites = show === "favourites";
+  const [looks, friends, togethers] = await Promise.all([
+    closet.looks(undefined, onlyFavourites),
+    closet.friends(),
+    closet.togethers(),
+  ]);
+  const tabs = (
+    <>
+      <nav aria-label="Which looks" className="mt-4 -mx-5 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:px-0">
+        <Show href="/looks" current={!onlyFavourites && show !== "friends"}>
+          Yours
+        </Show>
+        {(onlyFavourites || looks.some((look) => look.favourite)) && (
+          <Show href="/looks?show=favourites" current={onlyFavourites}>
+            Favourites
+          </Show>
+        )}
+        {friends.length > 0 && (
+          <>
+            <Show href="/looks?show=friends" current={show === "friends"}>
+              From friends
+            </Show>
+            <Show href="/together" current={false}>
+              Together
+            </Show>
+          </>
+        )}
+      </nav>
+      <TogetherInvites togethers={togethers} className="mt-4 max-w-2xl" />
+    </>
+  );
+  const hasTabs = friends.length > 0 || onlyFavourites || looks.some((look) => look.favourite);
+
+  if (show === "friends") {
+    const theirs = await closet.friendLooks();
+    return (
+      <>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className={screenTitle}>Looks from friends</h1>
+          {theirs.some((look) => look.isCutout) && <BackdropSwitch className="w-full sm:w-80" />}
+        </div>
+        {tabs}
+        {theirs.length ? (
+          <FriendLooks looks={theirs} showName />
+        ) : (
+          <p className="mt-6 max-w-md text-lg">
+            Nobody has shown you a look yet. Open one of yours and choose who can see it, to get things going.
+          </p>
+        )}
+      </>
+    );
+  }
+
   if (!looks.length && !onlyFavourites) {
     return (
       <div className="max-w-md">
         <h1 className={screenTitle}>Your looks</h1>
+        {hasTabs && tabs}
         <p className="mt-4 mb-8 text-lg">Outfits you try on are kept here, so you can compare them later.</p>
         <Link href="/" className={primaryButton}>
           Go to your closet
@@ -47,16 +102,7 @@ async function Looks({ searchParams }: Pick<PageProps<"/looks">, "searchParams">
         <h1 className={screenTitle}>Your looks</h1>
         {looks.some((look) => look.isCutout) && <BackdropSwitch className="w-full sm:w-80" />}
       </div>
-      {(onlyFavourites || looks.some((look) => look.favourite)) && (
-        <nav aria-label="Which looks" className="mt-4 flex gap-2">
-          <Show href="/looks" current={!onlyFavourites}>
-            All
-          </Show>
-          <Show href="/looks?show=favourites" current={onlyFavourites}>
-            Favourites
-          </Show>
-        </nav>
-      )}
+      {hasTabs && tabs}
       {!looks.length && <p className="mt-6 text-lg">No favourites yet. Tap the heart on a look to keep it here.</p>}
       <ul className="mt-6 grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-6 lg:gap-y-10">
         {looks.map((look, i) => (
@@ -83,7 +129,7 @@ function Show({ href, current, children }: { href: string; current: boolean; chi
     <Link
       href={href}
       aria-current={current ? "page" : undefined}
-      className="flex min-h-11 items-center rounded-pill bg-panel px-4 aria-[current=page]:bg-pick aria-[current=page]:font-semibold aria-[current=page]:text-on-pick"
+      className="flex min-h-11 shrink-0 items-center rounded-pill bg-panel px-4 aria-[current=page]:bg-pick aria-[current=page]:font-semibold aria-[current=page]:text-on-pick"
     >
       {children}
     </Link>
@@ -94,7 +140,9 @@ const DAY = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", t
 
 function LookCard({ look, big }: { look: Look; big: boolean }) {
   const name = lookName(look.garments);
-  const frame = big ? "aspect-[4/5] w-full lg:aspect-auto lg:h-[calc(100dvh-16.5rem)] lg:min-h-120" : "aspect-[3/4] w-full";
+  const frame = big
+    ? "aspect-[4/5] w-full lg:aspect-auto lg:h-[calc(100dvh-16.5rem)] lg:min-h-120"
+    : "aspect-[3/4] w-full";
   const src = big ? look.imageUrl : look.thumbUrl;
   return (
     <Link href={`/looks/${look.id}`} className="group block">

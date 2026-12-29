@@ -46,7 +46,7 @@ export function DetailFields({ values, onChange }: Props) {
     <>
       <fieldset>
         <legend className="mb-2 font-semibold">What is it?</legend>
-        <div className="grid grid-cols-5 gap-1.5 lg:gap-2">
+        <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6 lg:grid-cols-3 lg:gap-2 xl:grid-cols-6">
           {CATEGORIES.map(({ value, label }) => (
             <label
               key={value}

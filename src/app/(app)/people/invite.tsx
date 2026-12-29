@@ -16,7 +16,7 @@ export function Invite() {
 }
 
 function InviteForm() {
-  const [kind, setKind] = useState<FriendKind>("partner");
+  const [kind, setKind] = useState<FriendKind>("bestie");
   const [link, setLink] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -84,6 +84,7 @@ function InviteForm() {
             value={kind}
             onChange={setKind}
             options={[
+              ["bestie", "Bestie"],
               ["partner", "Partner"],
               ["friend", "Friend"],
             ]}

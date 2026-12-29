@@ -2,14 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { screenTitle } from "@/components/button";
+import { quietButton, screenTitle } from "@/components/button";
 import { Cloth } from "@/components/cloth";
+import { FriendLooks } from "@/components/friend-looks";
 import { Loading } from "@/components/logo";
 import { Photo } from "@/components/photo";
 import { requireSession } from "@/lib/auth";
-import { CATEGORIES } from "@/lib/categories";
+import { CATEGORIES, onShelf } from "@/lib/categories";
 import type { Garment } from "@/lib/closet";
 import { isUuid } from "@/lib/uuid";
+import { FriendKindPicker } from "./friend-kind";
 import { StopSharing } from "./stop-sharing";
 
 export const metadata: Metadata = { title: "Shared closet" };
@@ -27,7 +29,7 @@ export default function FriendPage({ params }: PageProps<"/people/[id]">) {
 async function FriendCloset({ params }: Pick<PageProps<"/people/[id]">, "params">) {
   const { id } = await params;
   const { closet } = await requireSession();
-  const friend = isUuid(id) ? await closet.friendCloset(id) : null;
+  const [friend, looks] = isUuid(id) ? await Promise.all([closet.friendCloset(id), closet.friendLooks(id)]) : [null, []];
   if (!friend) notFound();
   const { name, kind, garments, wishes } = friend;
   const rails = CATEGORIES.map((c) => ({ ...c, pieces: garments.filter((g) => g.category === c.value) })).filter(
@@ -42,6 +44,19 @@ async function FriendCloset({ params }: Pick<PageProps<"/people/[id]">, "params"
           Back to yours
         </Link>
       </header>
+
+      <p className="px-5 lg:px-0">
+        <Link href={`/together/new?with=${id}`} className={`${quietButton} inline-flex items-center`}>
+          Make a look together
+        </Link>
+      </p>
+
+      {looks.length > 0 && (
+        <section className="mt-6 mb-12 px-5 lg:px-0">
+          <h2 className="text-3xl font-semibold">{name}&rsquo;s looks</h2>
+          <FriendLooks looks={looks} />
+        </section>
+      )}
 
       {rails.length ? (
         <div className="mt-6 flex flex-col gap-6">
@@ -83,7 +98,8 @@ async function FriendCloset({ params }: Pick<PageProps<"/people/[id]">, "params"
         )}
       </section>
 
-      <div className="mt-14 px-5 lg:px-0">
+      <div className="mt-14 flex flex-col items-start gap-8 px-5 lg:px-0">
+        <FriendKindPicker id={id} name={name} kind={kind} />
         <StopSharing id={id} name={name} />
       </div>
     </>
@@ -92,7 +108,7 @@ async function FriendCloset({ params }: Pick<PageProps<"/people/[id]">, "params"
 
 /** A rail to look at, not to pick from. */
 function HangingRow({ label, pieces }: { label: string; pieces: Garment[] }) {
-  const shelf = pieces[0].category === "shoes";
+  const shelf = onShelf(pieces[0].category);
   return (
     <section aria-label={label} className="rails">
       <h2 className="px-5 text-lg font-semibold lg:px-0">{label}</h2>

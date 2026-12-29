@@ -85,6 +85,20 @@
       "when": 1798566260438,
       "tag": "0011_clothing_types",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798567079581,
+      "tag": "0012_besties",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798567465438,
+      "tag": "0013_accessories",
+      "breakpoints": true
     }
   ]
 }

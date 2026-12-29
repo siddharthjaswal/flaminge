@@ -2,7 +2,7 @@ import { currentSession } from "@/lib/auth";
 import { isPhotoSize, PHOTO_TYPE } from "@/lib/photos";
 import { isUuid } from "@/lib/uuid";
 
-/** Serves pictures of a friend's clothes. Never photos of the friend, and only while you share closets. */
+/** Serves pictures of a friend's clothes, and looks they chose to show. Only while you share closets. */
 export async function GET(_request: Request, { params }: RouteContext<"/people/[id]/photos/[photo]/[size]">) {
   const { id, photo, size } = await params;
   const session = await currentSession();

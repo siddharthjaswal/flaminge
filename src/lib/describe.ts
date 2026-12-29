@@ -26,7 +26,7 @@ const kinds = CATEGORIES.map(
   ({ value }) => `${value}: ${TYPES.filter((t) => t.category === value).map((t) => t.id).join(", ")}`,
 ).join("\n");
 
-const prompt = (hints: Hints, mostlyFor: MostlyFor) => `Describe the main garment in this photo for a wardrobe app.
+const prompt = (hints: Hints, mostlyFor: MostlyFor) => `Describe the main garment, footwear or accessory in this photo for a wardrobe app.
 type: the closest match from this list, or "${OTHER}" if none is right. Look at the cut: an oversized t-shirt has dropped shoulders and a wide, boxy body; a polo has a soft collar and two or three buttons; a shirt opens all the way down.
 ${kinds}
 category: the group that type is in. If the type is "${OTHER}", the group it belongs to.

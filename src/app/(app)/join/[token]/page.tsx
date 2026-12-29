@@ -44,7 +44,7 @@ async function Invitation({ params }: Pick<PageProps<"/join/[token]">, "params">
     <>
       <h1 className={`${screenTitle} text-balance`}>{invite.name} wants to share closets with you</h1>
       <p className="mt-3 text-lg">
-        {invite.kind === "partner" ? "As partners." : "As friends."} Say yes only if you know them.
+        {{ partner: "As partners.", bestie: "As besties.", friend: "As friends." }[invite.kind]} Say yes only if you know them.
       </p>
       <WhatIsShared className="my-8" />
       <Accept token={token} />

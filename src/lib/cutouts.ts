@@ -1,5 +1,5 @@
 import "server-only";
-import { CATEGORIES, type Category } from "./categories";
+import { CATEGORIES, onShelf, type Category } from "./categories";
 import { inWords, typeOf, type Kind } from "./clothing-types";
 import { askJson, drawCutout } from "./gemini";
 import { normaliseImage } from "./images";
@@ -9,6 +9,8 @@ const HANGS: Record<Category, string> = {
   bottom: "It hangs from the waistband, which is level at the top, with the legs or skirt falling straight down.",
   one_piece: "It hangs from the shoulders and falls to its full length, with the inside back of the neck visible.",
   outerwear: "It hangs from the shoulders, sleeves falling naturally at the sides, with the inside back of the neck visible.",
+  accessory:
+    "Show it on its own the way a shop would, front-on, upright and whole. It isn't being worn, and nothing holds it.",
   shoes: "Show the pair side by side, toes towards the viewer and turned slightly to one side, standing level.",
 };
 
@@ -26,7 +28,7 @@ export function cutOutGarment(photo: Buffer, kind: Kind) {
   return drawCutout(
     "Cut-outs",
     `Turn this photo into a product cut-out for a digital wardrobe. The garment is ${whichPiece(kind)}.
-Show only that garment, seen straight from the front and perfectly upright, as if worn by an invisible person. ${hangs(kind)}
+Show only that piece, seen straight from the front and perfectly upright${onShelf(kind.category) ? "" : ", as if worn by an invisible person"}. ${hangs(kind)}
 Correct the camera angle so its proportions are true, smooth out creases from lying down or folding, and give it gentle natural volume with soft folds so it looks like real cloth.
 Keep its real colour, fabric, pattern, print, logo, buttons, collar, sleeve length and hem exactly. Don't add or invent details. If part of it is out of the frame, complete it simply.
 No person, mannequin, hanger, other objects, shadow or text. The whole garment is inside the frame with a small margin. The background is fully transparent.`,
@@ -47,7 +49,7 @@ export function cutOutSheet(pieces: (Kind & { photo: Buffer })[]) {
     "Cut-outs, four at once",
     `Turn these photos into product cut-outs for a digital wardrobe, in one picture laid out as a grid of two by two. Each image shows one garment:
 ${list.join("\n")}
-${empty.join("")}Show only the garments, each seen straight from the front and perfectly upright, as if worn by an invisible person. Each one is whole, fills its own quarter and keeps a wide empty margin around it, so none touches or crosses into another quarter.
+${empty.join("")}Show only the garments, each seen straight from the front and perfectly upright. Clothes look as if worn by an invisible person. Footwear and accessories stand or lie on their own. Each one is whole, fills its own quarter and keeps a wide empty margin around it, so none touches or crosses into another quarter.
 Correct the camera angle so proportions are true, smooth out creases from lying down or folding, and give each gentle natural volume with soft folds so it looks like real cloth.
 Keep each garment's real colour, fabric, pattern, print, logo, buttons, collar, sleeve length and hem exactly. Don't add or invent details, and don't mix details between garments. If part of one is out of the frame, complete it simply.
 No people, mannequins, hangers, other objects, lines, shadows or text. The background is fully transparent.`,
@@ -76,6 +78,10 @@ clean: true if image 2 shows one whole garment, or one pair of shoes, and nothin
   )) as Record<string, unknown>;
   return same === true && clean === true;
 }
+
+/** Said only when there are any, so other try-ons aren't distracted by it. */
+export const WEAR_EXTRAS =
+  "Accessories go where they are worn, at their true size: sunglasses on the face, a watch on the wrist, a belt at the waist, a bag in the hand or on the shoulder, jewellery in its place. If sunglasses are worn, everything else about the face stays the same.";
 
 /** Used for try-ons too, so you look the same in your photo and in your looks. */
 export const RELIGHT =

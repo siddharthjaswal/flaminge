@@ -2,7 +2,7 @@ import type { Category } from "@/lib/categories";
 
 export type Style = "separates" | "one_piece";
 export type Picks = Partial<Record<Category, string | null>>;
-type Outfit = { closet: string; style: Style; picks: Picks };
+type Outfit = { closet: string; style: Style; picks: Picks; extras: string[] };
 
 // Kept for this visit only. The closet page is rebuilt after each try-on, which clears its state.
 let last: Outfit | null = null;

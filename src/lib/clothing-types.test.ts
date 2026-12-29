@@ -14,6 +14,14 @@ test("tells close kinds apart from a shop's own wording", () => {
     ["Oxford Shirt", "shirt"],
     ["Trucker Jacket in Denim", "denim-jacket"],
     ["Cotton Kurta Set with Dupatta", "kurta-set"],
+    ["Rubber Chappal", "slippers"],
+    ["Classic Crocs", "clogs"],
+    ["Kolhapuri Chappal", "kolhapuris"],
+    ["Aviator Shades", "sunglasses"],
+    ["Leather Sling Bag", "crossbody-bag"],
+    ["Belted Trench Coat", "trench-coat"],
+    ["Bag", "handbag"],
+    ["Tie-Dye T-Shirt", "t-shirt"],
     ["Gift card", null],
   ] as const)
     assert.equal(guessType(name)?.id ?? null, id, name);

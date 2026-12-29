@@ -21,7 +21,7 @@ export default function PrivacyPage() {
         <p className="mt-2">Last changed on 29 December 2026.</p>
 
         <ul className="mt-6 flex flex-col gap-3 bg-panel p-5 text-lg">
-          <li>Your photos are private. Only you can see them, unless you share a look.</li>
+          <li>Your photos are private. Only you can see them, unless you show someone a look or join a look together.</li>
           <li>To cut out and dress photos, we send them to Google&rsquo;s AI. That&rsquo;s the only place they go.</li>
           <li>There are no adverts, nobody follows you around the web, and we don&rsquo;t sell anything about you.</li>
           <li>You can delete everything yourself, at any time, on the You tab.</li>
@@ -34,7 +34,7 @@ export default function PrivacyPage() {
             <li>The photo of you, and the version with its background removed.</li>
             <li>Photos of your clothes and wishes, with their names, colours, brands, sizes and shop links.</li>
             <li>The looks and outfit ideas made for you, and anything you typed about an occasion.</li>
-            <li>Who you share closets with, and which looks you have shared.</li>
+            <li>Who you share closets with, who can see each look, which looks you loved, and any looks together.</li>
             <li>When you signed in and the kind of browser you used, so you stay signed in.</li>
             <li>Which days you opened the app, and any errors you ran into. We delete these after 90 days.</li>
           </ul>
@@ -49,6 +49,10 @@ export default function PrivacyPage() {
             We use Google&rsquo;s Gemini AI to check photos are suitable, read the colour and brand of clothes, cut
             things out, and make looks. It gets the photos needed for each of those. For outfit ideas it gets the names
             of your clothes and what you said about the occasion. We don&rsquo;t send your name or email with any of it.
+          </p>
+          <p>
+            When you take clothes from a selfie, Google gets the selfie. We don&rsquo;t save it: we keep only the pictures
+            of the clothes. For a look together, Google gets the photo and chosen clothes of each person who said yes.
           </p>
           <p>
             Google&rsquo;s terms for the paid service we use say it doesn&rsquo;t use this to improve its products. It
@@ -68,7 +72,11 @@ export default function PrivacyPage() {
             <li>
               <strong className="font-semibold">People you share closets with:</strong> your first name, clothes and
               wishlist. A piece that hasn&rsquo;t been cut out shows the photo you took of it. Never photos of you, or
-              your looks.
+              your looks, unless you choose to show them a look. You choose for each look, and can take it back.
+            </li>
+            <li>
+              <strong className="font-semibold">People in a look together:</strong> the picture with all of you in it.
+              Nobody is added without saying yes, and anyone in it can delete it for everyone.
             </li>
             <li>
               <strong className="font-semibold">Whoever runs {APP_NAME}:</strong> sees your name, email, when you
@@ -77,7 +85,7 @@ export default function PrivacyPage() {
               requires it.
             </li>
           </ul>
-          <p>A sticker you send, or a look someone has saved, is out of our hands after that.</p>
+          <p>A sticker you or someone in a look together sends, or a look someone has saved, is out of our hands after that.</p>
         </Part>
 
         <Part title="Where it is and how long we keep it">

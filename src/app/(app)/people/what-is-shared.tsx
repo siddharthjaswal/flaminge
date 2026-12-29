@@ -8,7 +8,10 @@ export function WhatIsShared({ className = "" }: { className?: string }) {
       </div>
       <div>
         <dt className="font-semibold">Stays private</dt>
-        <dd>Photos of you, and every look you try on.</dd>
+        <dd>
+          Photos of you, and every look you try on, unless you choose to show that look to besties or friends. You choose
+          for each look, and can change your mind.
+        </dd>
       </div>
       <div>
         <dt className="font-semibold">Changing your mind</dt>

@@ -49,7 +49,7 @@ Suggest exactly ${HOW_MANY} pieces to buy next: the ones that would make the mos
 1. First fill a gap that stops them getting dressed: nothing for the bottom half, no tops, or no shoes.
 2. Then the versatile basics they lack, the kind that go with nearly everything: blue jeans, black chinos, a white shirt, white sneakers, a denim jacket.
 3. Only then something with more character.
-Each piece must be clearly different from the others and from what they own, in kind or in colour. Don't repeat a kind of clothing unless the closet is short of it. Suggest Indian wear only if they own some.
+Each piece must be clearly different from the others and from what they own, in kind or in colour. Don't repeat a kind of clothing unless the closet is short of it. Suggest Indian wear only if they own some. Suggest at most one accessory, and only once they have enough clothes to wear it with.
 name: two to four plain words including the colour, in sentence case, no brand, such as "Black slim chinos".
 why: one plain sentence under 14 words about what it adds. Say which of their pieces it goes with. It must be true of the list above, so never say they need shoes if they own shoes. Vary how the sentences start, and don't start with "You need". No flattery.
 goes_with: the numbers of up to three pieces they own that it would be worn with at the same time.`,

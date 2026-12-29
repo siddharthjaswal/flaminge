@@ -4,6 +4,9 @@ import { aiCost } from "./ai-cost.ts";
 
 test("a picture costs what Google charges for it", () => {
   assert.equal(aiCost("gemini-nano-banana-3", { total_input_tokens: 0, total_output_tokens: 1120 }), 33_600);
+  // The photos it looks at and the thinking it does cost extra, but not at the price of a picture.
+  const tryOn = { total_input_tokens: 4800, total_output_tokens: 1120, total_thought_tokens: 800 };
+  assert.equal(aiCost("gemini-nano-banana-3", tryOn), 33_600 + 7_200 + 6_000);
 });
 
 test("the stylist's price doubles in 2027", () => {

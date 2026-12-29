@@ -9,6 +9,7 @@ import { isCategory } from "@/lib/categories";
 import {
   claimCheck,
   claimRead,
+  type Audience,
   type Closet,
   type CutoutTarget,
   type FriendKind,
@@ -18,6 +19,7 @@ import {
 import { cutOutGarment, cutOutPerson, cutOutSheet, isSameGarment, PER_SHEET } from "@/lib/cutouts";
 import { isTypeId, isWornBy, OTHER, typeOf, type Kind } from "@/lib/clothing-types";
 import { describeGarment, type Details, type Hints, type MostlyFor } from "@/lib/describe";
+import { drawTogether } from "@/lib/draw-together";
 import { drawViews } from "@/lib/draw-views";
 import { env } from "@/lib/env";
 import { normaliseImage, splitSheet, trimCutout } from "@/lib/images";
@@ -29,7 +31,9 @@ import { nextPath } from "@/lib/next-path";
 import { coversYou, outfitProblem } from "@/lib/outfit";
 import { thinkOfOutfits } from "@/lib/ideas";
 import { isOccasion, isWeather, type Ask } from "@/lib/occasions";
-import { screenClothes, screenPerson } from "@/lib/screen";
+import { screenClothes, screenPerson, screenSelfie } from "@/lib/screen";
+import { drawFromSelfie, readSelfie, type SelfiePiece } from "@/lib/selfie";
+import { finishJob, readJob, startJob, type SelfieJob } from "@/lib/selfie-jobs";
 import { suggestPieces } from "@/lib/suggest";
 import { respell, saysLittle, tidyBrand, tidySize, titleCase } from "@/lib/tidy";
 import { tryOnProvider } from "@/lib/tryon";
@@ -343,6 +347,108 @@ export async function tidySome(): Promise<Tidied> {
   if (pieces.length && !tidied.length) return { error: "That didn't work just now. Try again in a minute." };
   refresh();
   return { renamed: tidied.filter((c) => c.from !== c.to), left: await closet.untidyCount() };
+}
+
+/** Checks a selfie and says what's worn in it. Nothing is saved. */
+export async function openSelfie(formData: FormData): Promise<{ error: string } | { pieces: SelfiePiece[] }> {
+  const { closet } = await requireSession();
+  if (!env.geminiApiKey) return { error: "This needs an AI key, and this copy of the app doesn't have one." };
+  const photo = await readPhoto(formData);
+  if (!photo) return { error: "This photo couldn't be read. Try a JPEG or PNG." };
+  if (!(await claimCheck(env.checksPerDay))) return { error: "We can't check any more photos today. Try again tomorrow." };
+  const [owned, mostlyFor] = await Promise.all([closet.garments(), closet.mostlyFor()]);
+  // What turned up in the selfies before this one counts as theirs too.
+  const found = formData.getAll("found").slice(0, 60).map((name) => String(name).slice(0, 120));
+  try {
+    return await readSelfie(photo, [...found, ...owned.map((g) => g.name)], mostlyFor);
+  } catch (error) {
+    await report("Reading a selfie", error, closet.userId);
+    return { error: "We couldn't check this photo just now. Try again in a minute." };
+  }
+}
+
+/** Draws the chosen pieces and hangs them up. Takes half a minute, so it answers with a job to ask about. */
+export async function takeFromSelfie(formData: FormData): Promise<{ error: string } | { job: string }> {
+  const { closet } = await requireSession();
+  if (!env.geminiApiKey) return { error: "This needs an AI key, and this copy of the app doesn't have one." };
+  const photo = await readPhoto(formData);
+  if (!photo) return { error: "This photo couldn't be read. Try a JPEG or PNG." };
+  const pieces = chosenPieces(formData.get("pieces"));
+  if (!pieces.length) return { error: "Choose at least one piece." };
+  const full = await closetFull(closet, pieces.length);
+  if (full) return full;
+  // It was checked when it was opened, but that answer went through the browser, so it can't be trusted here.
+  const refused = await refusePhoto(photo, screenSelfie);
+  if (refused) return refused;
+
+  const groups: SelfiePiece[][] = [];
+  while (pieces.length) groups.push(pieces.splice(0, PER_SHEET));
+  const paid: { group: SelfiePiece[]; cost: number }[] = [];
+  for (const group of groups) {
+    const cost = group.length === 1 ? 1 : 2;
+    const limited = await claimPicture(closet, cost);
+    if (limited && !paid.length) return { error: limited };
+    if (limited) break;
+    paid.push({ group, cost });
+  }
+  const job = startJob(closet.userId);
+  after(async () => {
+    const added: string[] = [];
+    const missed: string[] = groups.slice(paid.length).flat().map((p) => p.name);
+    await Promise.all(
+      paid.map(async ({ group, cost }) => {
+        const drawn = await drawFromSelfie(photo, group).catch(async (error) => {
+          await report("Clothes from a selfie", error, closet.userId);
+          return [];
+        });
+        let made = 0;
+        for (const [i, { name, category, type, wornBy, colour }] of group.entries()) {
+          const picture = drawn[i];
+          if (picture) {
+            await closet.addDrawnGarment({ name, category, type, wornBy, colour }, picture);
+            added.push(name);
+            made++;
+          } else missed.push(name);
+        }
+        if (!made) await closet.refundPicture(cost);
+        else if (cost === 2 && made <= group.length / 2) await closet.refundPicture();
+      }),
+    ).catch((error) => report("Clothes from a selfie", error, closet.userId));
+    finishJob(job, added, missed);
+  });
+  return { job };
+}
+
+export async function checkSelfie(job: string): Promise<SelfieJob | null> {
+  const { closet } = await requireSession();
+  const found = readJob(closet.userId, String(job));
+  if (found?.state === "done") refresh();
+  return found;
+}
+
+/** The list comes back from the browser, so every word of it is read afresh. */
+function chosenPieces(json: FormDataEntryValue | null): SelfiePiece[] {
+  let list: unknown;
+  try {
+    list = JSON.parse(String(json));
+  } catch {
+    return [];
+  }
+  return (Array.isArray(list) ? list : []).slice(0, 2 * PER_SHEET).flatMap((piece): SelfiePiece[] => {
+    const { name, type, wornBy, colour } = (piece ?? {}) as Record<string, unknown>;
+    const known = typeof type === "string" ? typeOf(type) : null;
+    if (!known || typeof name !== "string" || !name.trim()) return [];
+    return [
+      {
+        name: titleCase(name).slice(0, 120),
+        category: known.category,
+        type: known.id,
+        wornBy: isWornBy(wornBy) ? wornBy : null,
+        colour: typeof colour === "string" ? titleCase(colour).slice(0, 40) || null : null,
+        have: false,
+      },
+    ];
+  });
 }
 
 export async function deleteGarment(id: string) {
@@ -708,8 +814,94 @@ export async function stopSharingLook(id: string) {
 }
 
 /** Makes a one-time link that joins two closets once the other person agrees. */
+const isFriendKind = (kind: unknown): kind is FriendKind => ["partner", "bestie", "friend"].includes(kind as string);
+
+export async function setFriendKind(friendId: string, kind: FriendKind) {
+  const { closet } = await requireSession();
+  if (isUuid(friendId) && isFriendKind(kind)) await closet.setFriendKind(friendId, kind);
+  refresh();
+}
+
+export async function setAudience(lookId: string, audience: Audience) {
+  const { closet } = await requireSession();
+  if (isUuid(lookId) && ["me", "besties", "friends"].includes(audience)) await closet.setAudience(lookId, audience);
+  refresh();
+}
+
+export async function loveLook(lookId: string, loved: boolean) {
+  const { closet } = await requireSession();
+  if (isUuid(lookId)) await closet.loveLook(lookId, loved === true);
+  refresh();
+}
+
+export async function startTogether(_: FormState, formData: FormData): Promise<FormState> {
+  const { closet } = await requireSession();
+  const occasion = formData.get("occasion");
+  const friends = formData.getAll("friend").map(String).filter(isUuid);
+  if (!isOccasion(occasion)) return { error: "Choose the occasion." };
+  if (!friends.length) return { error: "Choose who's in it with you." };
+  const id = await closet.startTogether(occasion, friends);
+  if (!id) return { error: "That didn't work. It's you and up to two people you share closets with." };
+  redirect(`/together/${id}`);
+}
+
+/** Says yes to being in the picture, in these clothes. */
+export async function joinTogether(id: string, garmentIds: string[]): Promise<FormState> {
+  const { closet } = await requireSession();
+  if (!isUuid(id)) return { error: "This one has ended." };
+  const { bodyPhotoId, garments } = await closet.outfit(garmentIds.filter(isUuid).slice(0, 10));
+  if (!bodyPhotoId) return { error: "Add a photo of yourself first." };
+  const problem = outfitProblem(garments.map((g) => g.category));
+  if (problem) return { error: problem };
+  if (!(await closet.joinTogether(id, garments.map((g) => g.id)))) return { error: "This one has ended." };
+  refresh();
+  return null;
+}
+
+export async function leaveTogether(id: string) {
+  const { closet } = await requireSession();
+  if (isUuid(id)) await closet.leaveTogether(id);
+  redirect("/together");
+}
+
+/** The person who started it pays, and only once everyone has said yes. */
+export async function makeTogether(id: string): Promise<FormState> {
+  const { closet } = await requireSession();
+  if (!env.geminiApiKey) return { error: "This needs an AI key, and this copy of the app doesn't have one." };
+  const [look] = isUuid(id) ? await closet.togethers(id) : [];
+  if (!look || !isOccasion(look.occasion)) return { error: "This one has ended." };
+  const { occasion } = look;
+  let people: Awaited<ReturnType<Closet["startTogetherPicture"]>>;
+  try {
+    people = await closet.startTogetherPicture(id);
+  } catch (error) {
+    await report("Group look", error, closet.userId);
+    await closet.cancelTogether(id);
+    return { error: "Someone's photo or clothes have changed. Ask everyone to pick their outfit again." };
+  }
+  if (people) {
+    const limited = await claimPicture(closet);
+    if (limited) {
+      await closet.cancelTogether(id);
+      return { error: limited };
+    }
+    const dressed = people;
+    after(async () => {
+      try {
+        await closet.finishTogether(id, await drawTogether(occasion, dressed));
+      } catch (error) {
+        await report("Group look", error, closet.userId);
+        await closet.failTogether(id);
+        await closet.refundPicture();
+      }
+    });
+  }
+  refresh();
+  return null;
+}
+
 export async function inviteFriend(kind: FriendKind): Promise<{ error: string } | { link: string }> {
-  if (kind !== "partner" && kind !== "friend") return { error: "Choose partner or friend." };
+  if (!isFriendKind(kind)) return { error: "Choose who they are." };
   const { closet } = await requireSession();
   const token = await closet.inviteFriend(kind);
   if (!token) return { error: "You have ten links waiting to be used. They run out after 7 days." };
