@@ -21,7 +21,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/readme/closet-night.webp">
-    <img src=".github/readme/closet-day.webp" width="100%" alt="The closet on a wide screen: your photo and chosen outfit on the left, rails of tops and bottoms on pink hangers on the right.">
+    <img src=".github/readme/closet-day.webp" width="100%" alt="The closet on a wide screen: you in front of a mirror wearing the outfit you picked, beside rails of tops and bottoms on pink hangers.">
   </picture>
 </p>
 
@@ -42,7 +42,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
     <td width="33%" valign="top">
       <img src=".github/readme/icon-mirror.svg" width="44" alt=""><br>
       <b>Tries it on for you</b><br>
-      Add a Gemini key and AI dresses your own photo. No queue, no curtain, no lighting that hates you.
+      Add a Gemini key and AI dresses your own photo, then stands you in a closet or a sunset. No queue, no curtain, no lighting that hates you.
     </td>
   </tr>
   <tr>
@@ -65,14 +65,14 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
 </table>
 
 <p align="center">
-  <img src=".github/readme/phone-welcome.webp" width="31%" alt="Intro page on a phone, with a sample closet to play with and a Continue with Google button.">
+  <img src=".github/readme/phone-add.webp" width="31%" alt="Adding a kurta from a photo of it lying crumpled on an unmade bed.">
   &nbsp;
-  <img src=".github/readme/phone-add.webp" width="31%" alt="Adding an ivory kurta: the photo hangs on a rail above five clothing types.">
+  <img src=".github/readme/phone-closet.webp" width="31%" alt="The same kurta in the closet: flat, front-on and on a hanger, and worn with jeans in the mirror above.">
   &nbsp;
-  <img src=".github/readme/phone-closet.webp" width="31%" alt="The closet at night: a clay shirt and indigo jeans picked on two rails.">
+  <img src=".github/readme/phone-looks.webp" width="31%" alt="Saved looks at night: a teal shirt and cream trousers in front of a neon sunset.">
 </p>
 
-<p align="center"><sub>Real screenshots, sample clothes. The models are drawings and have never once complained about the lighting.</sub></p>
+<p align="center"><sub>Real screenshots, sample clothes. Yes, that's the same kurta. The model was made by AI and has never once complained about the lighting.</sub></p>
 
 ## Get dressed
 
