@@ -11,7 +11,7 @@ module.exports = {
       interpreter: "node",
       node_args: `--env-file=${root}/shared/.env`,
       env: { NODE_ENV: "production", PORT: "3301", HOSTNAME: "127.0.0.1" },
-      max_memory_restart: "500M",
+      max_memory_restart: "600M",
       // Lets a try-on that's under way finish before a reload.
       kill_timeout: 20000,
       time: true,

@@ -17,12 +17,15 @@ healthy() {
 
 if [[ $ARG == --rollback ]]; then
   LIVE=$(readlink -f "$ROOT/current")
-  PREVIOUS=$(ls -1dt "$ROOT"/releases/release-* | grep -vxF "$LIVE" | sed -n 1p)
+  # The one just before the live release, by age.
+  PREVIOUS=$(ls -1dt "$ROOT"/releases/release-* | grep -xF -A1 "$LIVE" | sed -n 2p)
   [[ -n $PREVIOUS ]] || { echo "There is no earlier release."; exit 1; }
   ln -sfn "$PREVIOUS" "$ROOT/current"
   reload
-  healthy && log "back on $(basename "$PREVIOUS")" || { log "$(basename "$PREVIOUS") isn't healthy either"; exit 1; }
-  exit 0
+  if healthy; then log "back on $(basename "$PREVIOUS")"; exit 0; fi
+  ln -sfn "$LIVE" "$ROOT/current"; reload
+  log "$(basename "$PREVIOUS") isn't healthy, so $(basename "$LIVE") stays"
+  exit 1
 fi
 
 [[ -f $ROOT/shared/.env ]] || { echo "Run deploy/init.sh first."; exit 1; }
@@ -47,9 +50,12 @@ if healthy; then
   exit 0
 fi
 log "the health check failed"
+pm2 logs flaminge-web --nostream --lines 15 2>/dev/null | tail -n 15 || true
 if [[ -n $HAD ]]; then
   ln -sfn "$HAD" "$ROOT/current"; reload; log "put $(basename "$HAD") back"
 else
   pm2 delete flaminge-web >/dev/null; pm2 save >/dev/null; rm -f "$ROOT/current"; log "stopped it again"
 fi
+# A release that never worked must not be offered as a rollback later.
+rm -rf "$NEW"
 exit 1
