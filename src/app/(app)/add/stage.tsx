@@ -9,11 +9,11 @@ type Props = {
   busy: string | null;
   /** Shown under the empty hanger. */
   children: ReactNode;
-  onFile: (file: File) => void;
+  onFiles: (files: File[]) => void;
 };
 
 /** Shows the piece the way it will hang in the closet. Photos can be dropped anywhere on it. */
-export function Stage({ preview, busy, children, onFile }: Props) {
+export function Stage({ preview, busy, children, onFiles }: Props) {
   const [over, setOver] = useState(false);
   return (
     <div
@@ -27,8 +27,8 @@ export function Stage({ preview, busy, children, onFile }: Props) {
       onDrop={(e) => {
         e.preventDefault();
         setOver(false);
-        const file = [...e.dataTransfer.files].find((f) => f.type.startsWith("image/"));
-        if (file) onFile(file);
+        const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith("image/"));
+        if (files.length) onFiles(files);
       }}
       className={`relative flex h-full flex-col items-center overflow-hidden bg-panel px-4 pt-6 pb-5 ${over ? "outline-3 -outline-offset-3 outline-title" : ""}`}
     >

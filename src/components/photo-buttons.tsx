@@ -7,7 +7,9 @@ const outlined =
   "flex min-h-12 cursor-pointer items-center justify-center rounded-pill border border-ink px-4 font-semibold whitespace-nowrap lg:px-6 has-focus-visible:outline-3 has-focus-visible:outline-offset-2";
 
 type Props = {
-  onFile: (file: File) => void;
+  /** One photo, or several when `many` lets people choose more than one. */
+  onFiles: (files: File[]) => void;
+  many?: boolean;
   /** Seconds to step back before a computer's camera takes the photo. */
   countdown?: number;
 };
@@ -16,7 +18,7 @@ type Props = {
  * "Take photo" and "Choose photo". They are separate because many Android phones only offer the gallery
  * when a page asks for any image. Phones open their own camera app; computers get a small camera window.
  */
-export function PhotoButtons({ onFile, countdown = 0 }: Props) {
+export function PhotoButtons({ onFiles, many = false, countdown = 0 }: Props) {
   const [camera, setCamera] = useState(false);
   const input = (label: string, capture: boolean) => (
     <label className={`${outlined} ${capture ? "hidden pointer-coarse:flex" : ""}`}>
@@ -24,10 +26,11 @@ export function PhotoButtons({ onFile, countdown = 0 }: Props) {
         type="file"
         accept="image/*"
         capture={capture ? "environment" : undefined}
+        multiple={many && !capture}
         className="sr-only"
         onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) onFile(file);
+          const files = [...(e.target.files ?? [])];
+          if (files.length) onFiles(files);
           e.target.value = "";
         }}
       />
@@ -40,14 +43,14 @@ export function PhotoButtons({ onFile, countdown = 0 }: Props) {
       <button type="button" onClick={() => setCamera(true)} className={`${outlined} pointer-coarse:hidden`}>
         Take photo
       </button>
-      {input("Choose photo", false)}
+      {input(many ? "Choose photos" : "Choose photo", false)}
       {camera && (
         <Camera
           countdown={countdown}
           onClose={() => setCamera(false)}
           onFile={(file) => {
             setCamera(false);
-            onFile(file);
+            onFiles([file]);
           }}
         />
       )}
@@ -55,7 +58,9 @@ export function PhotoButtons({ onFile, countdown = 0 }: Props) {
   );
 }
 
-function Camera({ countdown, onClose, onFile }: Props & { countdown: number; onClose: () => void }) {
+type CameraProps = { countdown: number; onClose: () => void; onFile: (file: File) => void };
+
+function Camera({ countdown, onClose, onFile }: CameraProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const [state, setState] = useState<"starting" | "ready" | "blocked">("starting");

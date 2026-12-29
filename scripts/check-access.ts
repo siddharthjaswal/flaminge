@@ -287,7 +287,19 @@ try {
   assert.equal(await d.closet.picturesUsed(), 0, "A refund went below zero or to the wrong person");
   assert.equal(await d.closet.claimPicture(share), null, "Someone else's use counted against them");
   assert.equal((await db().select().from(renderTally))[0].n, 6, "The shared count is off");
-  await Promise.all([c, d].map((p) => p.closet.deleteEverything()));
+
+  // Several at once count in full or not at all, and making our own mistakes good costs them nothing.
+  await db().delete(renderTally);
+  const g = await person();
+  assert.equal(await g.closet.claimPicture({ ...share, perPerson: 3 }, 2), null);
+  assert.equal(await g.closet.claimPicture({ ...share, perPerson: 3 }, 2), "person", "Two were let in with room for one");
+  assert.equal(await g.closet.picturesUsed(), 2);
+  assert.equal(await g.closet.claimPicture({ ...share, perPerson: 2 }, 1, true), null);
+  assert.equal(await g.closet.picturesUsed(), 2, "They paid for our mistake");
+  assert.equal((await db().select().from(renderTally))[0].n, 3, "Our mistake wasn't counted in the shared budget");
+  assert.equal(await g.closet.claimPicture({ ...share, ever: 4 }, 2), "ever", "A pair overshot the overall limit");
+  assert.equal(await g.closet.claimPicture({ ...share, ever: 3 }, 1, true), "ever", "Our own mistakes broke the hard stop");
+  await Promise.all([c, d, g].map((p) => p.closet.deleteEverything()));
 
   console.log("Access rules and spending limits hold.");
 } finally {

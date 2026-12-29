@@ -9,7 +9,9 @@ import { Segmented } from "@/components/segmented";
 import type { Category } from "@/lib/categories";
 import { guessCategory } from "@/lib/guess-category";
 import { shrinkPhoto } from "@/lib/shrink-photo";
+import { Several } from "./several";
 import { Stage } from "./stage";
+import { useSeveral } from "./use-several";
 
 type Picked = { file: File; preview: string };
 /** Who filled a field in. A later answer only replaces one that is no more certain than itself. */
@@ -24,6 +26,7 @@ export function AddForm(props: Props) {
 }
 
 function Form({ sharedUrl, kind, wanted }: Props) {
+  const several = useSeveral();
   const [wished, setWished] = useState(wanted);
   const [price, setPrice] = useState("");
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -62,7 +65,14 @@ function Form({ sharedUrl, kind, wanted }: Props) {
     });
   }
 
-  async function pickFile(file: File) {
+  /** One photo gets the full form. More than one goes to the list, along with the one already here. */
+  async function pickFiles(files: File[]) {
+    if (files.length > 1 || several.pieces.length) {
+      several.add(picked ? [picked.file, ...files] : files);
+      setPicked(null);
+      return;
+    }
+    const [file] = files;
     try {
       pick(await shrinkPhoto(file));
     } catch {
@@ -106,8 +116,8 @@ function Form({ sharedUrl, kind, wanted }: Props) {
 
   // Lets people paste a copied picture anywhere on the page.
   const paste = useEffectEvent((event: ClipboardEvent) => {
-    const file = [...(event.clipboardData?.files ?? [])].find((f) => f.type.startsWith("image/"));
-    if (file) pickFile(file);
+    const files = [...(event.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/"));
+    if (files.length) pickFiles(files);
   });
   useEffect(() => {
     const listener = (event: ClipboardEvent) => paste(event);
@@ -115,6 +125,7 @@ function Form({ sharedUrl, kind, wanted }: Props) {
     return () => window.removeEventListener("paste", listener);
   }, []);
 
+  if (several.pieces.length) return <Several several={several} wished={wished} onWished={setWished} />;
   return (
     <form
       noValidate
@@ -133,11 +144,11 @@ function Form({ sharedUrl, kind, wanted }: Props) {
           <Stage
             preview={picked?.preview ?? null}
             busy={finding && !picked ? "Looking for the photo" : null}
-            onFile={pickFile}
+            onFiles={pickFiles}
           >
-            <PhotoButtons onFile={pickFile} />
+            <PhotoButtons many onFiles={pickFiles} />
             <p className="max-w-72 text-balance">
-              Any angle will do. We&rsquo;ll cut out the cloth, straighten it and hang it up.
+              Any angle, up to 12 at once. We&rsquo;ll cut out the cloth, straighten it and hang it up.
             </p>
           </Stage>
         </div>

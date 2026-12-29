@@ -1,6 +1,7 @@
 import "server-only";
 import { CATEGORIES, type Category } from "./categories";
-import { drawCutout } from "./gemini";
+import { askJson, drawCutout } from "./gemini";
+import { normaliseImage } from "./images";
 
 const HANGS: Record<Category, string> = {
   top: "It hangs from the shoulders, sleeves falling naturally at the sides, with the inside back of the neck visible.",
@@ -22,6 +23,49 @@ No person, mannequin, hanger, other objects, shadow or text. The whole garment i
     [photo],
     "1:1",
   );
+}
+
+/** A 2K picture has room for four pieces, each as sharp as one made alone. */
+export const PER_SHEET = 4;
+const PLACES = ["top left", "top right", "bottom left", "bottom right"];
+
+/** Three or four pieces in one picture, laid out two by two. `splitSheet` takes them apart again. */
+export function cutOutSheet(pieces: { photo: Buffer; category: Category }[]) {
+  const list = pieces.map(({ category }, i) => {
+    const what = CATEGORIES.find((c) => c.value === category)!;
+    return `Image ${i + 1}, ${PLACES[i]}: the main ${what.label.toLowerCase()} in the photo (${what.example.toLowerCase()} or similar). ${HANGS[category]}`;
+  });
+  const empty = PLACES.slice(pieces.length).map((place) => `Leave the ${place} quarter empty. `);
+  return drawCutout(
+    `Turn these photos into product cut-outs for a digital wardrobe, in one picture laid out as a grid of two by two. Each image shows one garment:
+${list.join("\n")}
+${empty.join("")}Show only the garments, each seen straight from the front and perfectly upright, as if worn by an invisible person. Each one is whole, fills its own quarter and keeps a wide empty margin around it, so none touches or crosses into another quarter.
+Correct the camera angle so proportions are true, smooth out creases from lying down or folding, and give each gentle natural volume with soft folds so it looks like real cloth.
+Keep each garment's real colour, fabric, pattern, print, logo, buttons, collar, sleeve length and hem exactly. Don't add or invent details, and don't mix details between garments. If part of one is out of the frame, complete it simply.
+No people, mannequins, hangers, other objects, lines, shadows or text. The background is fully transparent.`,
+    pieces.map((p) => p.photo),
+    "1:1",
+    "2K",
+  );
+}
+
+/**
+ * Whether a cut-out from a sheet really shows the garment in this photo. The model can swap two around or
+ * mix them up. Asked about one pair at a time, because it loses count when it sees them all at once.
+ */
+export async function isSameGarment(photo: Buffer, cutout: Buffer) {
+  const { same, clean } = (await askJson(
+    `Image 1 is a photo of a garment. Image 2 is meant to be a clean cut-out of that same garment.
+same: true if both show the same garment, with the same type, colour, pattern, print, collar and sleeve length. Creases, angle, lighting, folding and what's around it don't matter. False if it's a different garment.
+clean: true if image 2 shows one whole garment, or one pair of shoes, and nothing else. False if it's chopped off, or there's a person, a hanger or part of another garment.`,
+    [photo, await normaliseImage(cutout)],
+    {
+      type: "object",
+      properties: { same: { type: "boolean" }, clean: { type: "boolean" } },
+      required: ["same", "clean"],
+    },
+  )) as Record<string, unknown>;
+  return same === true && clean === true;
 }
 
 /** Used for try-ons too, so you look the same in your photo and in your looks. */

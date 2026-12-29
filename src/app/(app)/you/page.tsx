@@ -90,8 +90,8 @@ async function You() {
             {left} of {env.picturesPerPerson} left
           </p>
           <p className="mt-1">
-            Each new piece, each photo of you and each new look uses one. Opening a saved look is free, and one that
-            doesn&rsquo;t work is given back.
+            Each new piece, each photo of you and each new look uses one. Add clothes together and four pieces use only
+            two. Opening a saved look is free, and one that doesn&rsquo;t work is given back.
           </p>
         </section>
       )}

@@ -664,35 +664,37 @@ export function closetOf(userId: string) {
     },
 
     /**
-     * Counts one AI picture against the shared budget and this person's share, or says which is used up.
+     * Counts AI pictures against the shared budget and this person's share, or says which is used up.
+     * `onUs` leaves their share alone, for making something again that we got wrong.
      * The lock makes simultaneous requests take turns, so no limit can be overshot.
      */
-    async claimPicture(limits: { perDay: number; ever: number; perPerson: number | null }) {
+    async claimPicture(limits: { perDay: number; ever: number; perPerson: number | null }, n = 1, onUs = false) {
       return db().transaction(async (tx) => {
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext('flamingle render tally'))`);
         const today = new Date().toISOString().slice(0, 10);
         const rows = await tx.select().from(renderTally);
-        if (rows.reduce((sum, row) => sum + row.n, 0) >= limits.ever) return "ever" as const;
+        if (rows.reduce((sum, row) => sum + row.n, 0) + n > limits.ever) return "ever" as const;
         const [mineSoFar] = await tx.select().from(pictureUse).where(eq(pictureUse.userId, userId));
-        if (limits.perPerson !== null && (mineSoFar?.n ?? 0) >= limits.perPerson) return "person" as const;
-        if ((rows.find((row) => row.day === today)?.n ?? 0) >= limits.perDay) return "today" as const;
+        if (!onUs && limits.perPerson !== null && (mineSoFar?.n ?? 0) + n > limits.perPerson) return "person" as const;
+        if ((rows.find((row) => row.day === today)?.n ?? 0) + n > limits.perDay) return "today" as const;
         await tx
           .insert(renderTally)
-          .values({ day: today, n: 1 })
-          .onConflictDoUpdate({ target: renderTally.day, set: { n: sql`${renderTally.n} + 1` } });
+          .values({ day: today, n })
+          .onConflictDoUpdate({ target: renderTally.day, set: { n: sql`${renderTally.n} + ${n}` } });
+        if (onUs) return null;
         await tx
           .insert(pictureUse)
-          .values({ userId, n: 1 })
-          .onConflictDoUpdate({ target: pictureUse.userId, set: { n: sql`${pictureUse.n} + 1` } });
+          .values({ userId, n })
+          .onConflictDoUpdate({ target: pictureUse.userId, set: { n: sql`${pictureUse.n} + ${n}` } });
         return null;
       });
     },
 
-    /** Gives a picture back when it didn't work. The shared count keeps it, since we may still have paid. */
-    async refundPicture() {
+    /** Gives pictures back when they didn't work. The shared count keeps them, since we may still have paid. */
+    async refundPicture(n = 1) {
       await db()
         .update(pictureUse)
-        .set({ n: sql`greatest(${pictureUse.n} - 1, 0)` })
+        .set({ n: sql`greatest(${pictureUse.n} - ${n}, 0)` })
         .where(eq(pictureUse.userId, userId));
     },
 

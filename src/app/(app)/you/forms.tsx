@@ -39,7 +39,7 @@ function PhotoForm() {
       <p>Stand facing the camera, head to toe, in fitted clothes and good light.</p>
       <div className={`flex flex-col gap-4 bg-panel p-4 ${preview ? "" : "py-12"}`}>
         {preview && <Photo src={preview} alt="The photo you chose" className="max-h-[50dvh] w-full object-contain" />}
-        <PhotoButtons onFile={choose} countdown={10} />
+        <PhotoButtons onFiles={([file]) => choose(file)} countdown={10} />
       </div>
       <p>We cut you out of the background and even out the light, so any backdrop suits you.</p>
       <label className="flex cursor-pointer gap-3">

@@ -1,5 +1,6 @@
 import "server-only";
 import sharp from "sharp";
+import { quarters } from "./sheet";
 
 const LIMIT = { limitInputPixels: 50_000_000 };
 
@@ -50,4 +51,14 @@ export async function trimCutout(input: Buffer) {
     .extract({ left, top, width: right - left + 1, height: bottom - top + 1 })
     .webp({ quality: 90, alphaQuality: 95 })
     .toBuffer();
+}
+
+/** Cuts a see-through two-by-two sheet into its four pieces, each trimmed. A quarter with nothing usable is null. */
+export async function splitSheet(input: Buffer): Promise<(Buffer | null)[]> {
+  const image = sharp(input, LIMIT);
+  if (!(await image.metadata()).hasAlpha) return [];
+  const { data, info } = await image.clone().extractChannel("alpha").raw().toBuffer({ resolveWithObject: true });
+  const boxes = quarters(data, info.width, info.height, SOLID);
+  if (!boxes) return [];
+  return Promise.all(boxes.map(async (box) => trimCutout(await image.clone().extract(box).png().toBuffer())));
 }

@@ -16,8 +16,8 @@ const parts = (prompt: string, jpegs: Buffer[]) => [
 
 // `store: false` everywhere: don't keep people's photos on Google's side for later retrieval.
 
-/** One picture with a see-through background. About $0.034. */
-export async function drawCutout(prompt: string, jpegs: Buffer[], ratio: Ratio) {
+/** One picture with a see-through background. About $0.034, or $0.050 at 2K. */
+export async function drawCutout(prompt: string, jpegs: Buffer[], ratio: Ratio, size: "1K" | "2K" = "1K") {
   const interaction = await ai().interactions.create({
     model: env.geminiImageModel,
     store: false,
@@ -26,7 +26,7 @@ export async function drawCutout(prompt: string, jpegs: Buffer[], ratio: Ratio) 
       type: "image",
       mime_type: "image/png",
       aspect_ratio: ratio,
-      image_size: "1K",
+      image_size: size,
       background: "transparent",
     } as { type: "image" }, // The SDK's types don't know about `background` yet.
   });

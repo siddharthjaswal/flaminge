@@ -15,10 +15,10 @@ import {
   type GarmentDetails,
   type ShopsFor,
 } from "@/lib/closet";
-import { cutOutGarment, cutOutPerson } from "@/lib/cutouts";
+import { cutOutGarment, cutOutPerson, cutOutSheet, isSameGarment, PER_SHEET } from "@/lib/cutouts";
 import { describeGarment, type Details } from "@/lib/describe";
 import { env } from "@/lib/env";
-import { normaliseImage, trimCutout } from "@/lib/images";
+import { normaliseImage, splitSheet, trimCutout } from "@/lib/images";
 import { readProductPage } from "@/lib/import/product-page";
 import { parsePublicUrl, safeFetch } from "@/lib/import/safe-fetch";
 import { guessCategory } from "@/lib/guess-category";
@@ -53,8 +53,8 @@ export async function signOut() {
   redirect("/welcome");
 }
 
-async function readPhoto(formData: FormData) {
-  const file = formData.get("photo");
+const readPhoto = (formData: FormData) => openPhoto(formData.get("photo"));
+async function openPhoto(file: FormDataEntryValue | null) {
   if (!(file instanceof File) || !file.size) return null;
   return normaliseImage(Buffer.from(await file.arrayBuffer())).catch(() => null);
 }
@@ -118,8 +118,44 @@ export async function addGarment(formData: FormData): Promise<FormState> {
   redirect("/");
 }
 
-async function closetFull(closet: Closet): Promise<FormState> {
-  if ((await closet.garmentCount()) < env.maxGarments) return null;
+/**
+ * Adds a few pieces at once and cuts them out together, which is cheaper. Says what went wrong with each,
+ * in order, or null for the ones that are in.
+ */
+export async function addSeveral(formData: FormData): Promise<FormState[]> {
+  const { closet } = await requireSession();
+  const pieces = severalPhotos(formData);
+  const details = pieces.map((_, i) => {
+    const own = new FormData();
+    for (const key of ["name", "category", "colour", "brand", "size"]) own.set(key, formData.get(`${key}${i}`) ?? "");
+    return readDetails(own);
+  });
+  const full = await closetFull(closet, pieces.length);
+  if (full) return pieces.map(() => full);
+
+  const wished = formData.get("wished") === "yes";
+  const added: CutoutTarget[] = [];
+  const results = await Promise.all(
+    pieces.map(async (file, i): Promise<FormState> => {
+      const known = details[i];
+      if (!known || "error" in known) return known;
+      const image = await openPhoto(file);
+      if (!image) return { error: "This photo couldn't be read. Try a JPEG or PNG." };
+      const refused = await refusePhoto(image, screenClothes);
+      if (refused) return refused;
+      added.push({ garmentId: await closet.addGarment({ ...known, wished }, image) });
+      return null;
+    }),
+  );
+  if (!wished) await cutOut(closet, added);
+  return results;
+}
+
+/** Uploads come a few at a time, so one request stays small and can't ask for more than one sheet's worth. */
+const severalPhotos = (formData: FormData) => formData.getAll("photo").slice(0, PER_SHEET);
+
+async function closetFull(closet: Closet, adding = 1): Promise<FormState> {
+  if ((await closet.garmentCount()) + adding <= env.maxGarments) return null;
   return { error: `Your closet is full at ${env.maxGarments} pieces. Remove something you never wear.` };
 }
 
@@ -186,7 +222,18 @@ export async function updateGarment(id: string, _: FormState, formData: FormData
 export async function describePhoto(formData: FormData): Promise<Details | null> {
   await requireSession();
   if (!env.geminiApiKey) return null;
-  const image = await readPhoto(formData);
+  return describe(formData.get("photo"));
+}
+
+/** The same for a few photos at once, in order. */
+export async function describeSeveral(formData: FormData): Promise<(Details | null)[]> {
+  await requireSession();
+  const photos = severalPhotos(formData);
+  return env.geminiApiKey ? Promise.all(photos.map(describe)) : photos.map(() => null);
+}
+
+async function describe(file: FormDataEntryValue | null) {
+  const image = await openPhoto(file);
   if (!image || !(await claimRead(env.readsPerDay))) return null;
   return describeGarment(image).catch((error) => {
     console.warn("Reading a photo failed:", error);
@@ -260,25 +307,35 @@ export async function showPhotoInstead(garmentId: string) {
 /** Starts cut-outs that finish after the response is sent. Without an AI key, photos simply stay as they are. */
 async function cutOut(closet: Closet, targets: CutoutTarget[]): Promise<FormState> {
   if (!env.geminiApiKey) return null;
-  const jobs: { target: CutoutTarget; photoId: string }[] = [];
-  let problem: FormState = null;
+  const started: CutoutJob[] = [];
   for (const target of targets) {
     const photoId = await closet.startCutout(target);
-    if (!photoId) continue;
-    const limited = await claimPicture(closet);
-    if (limited) {
-      await closet.cancelCutout(target, photoId);
-      problem = { error: limited };
-      break;
+    if (photoId) started.push({ target, photoId });
+  }
+
+  const work: (() => Promise<void>)[] = [];
+  let problem: FormState = null;
+  for (const group of groupForSheets(started)) {
+    // A sheet costs one and a half pictures, so it counts as two.
+    if (group.length > 1 && !(await claimPicture(closet, 2))) {
+      work.push(() => runSheet(closet, group));
+      continue;
     }
-    jobs.push({ target, photoId });
+    for (const job of group) {
+      const limited = await claimPicture(closet);
+      if (!limited) work.push(() => runCutout(closet, job));
+      else {
+        await closet.cancelCutout(job.target, job.photoId);
+        problem = { error: limited };
+      }
+    }
   }
   after(async () => {
     // A few at a time, so a full closet doesn't trip Google's rate limit.
     const next = async (): Promise<void> => {
-      const job = jobs.shift();
-      if (!job) return;
-      await runCutout(closet, job.target, job.photoId);
+      const run = work.shift();
+      if (!run) return;
+      await run();
       return next();
     };
     await Promise.all([next(), next(), next()]);
@@ -286,18 +343,71 @@ async function cutOut(closet: Closet, targets: CutoutTarget[]): Promise<FormStat
   return problem;
 }
 
-async function runCutout(closet: Closet, target: CutoutTarget, photoId: string) {
+type CutoutJob = { target: CutoutTarget; photoId: string };
+
+/** Fours, and a three if that's what is left. One or two are no cheaper together, so they go alone. */
+function groupForSheets(jobs: CutoutJob[]) {
+  const pieces = jobs.filter((job) => job.target !== "body");
+  const groups = jobs.filter((job) => job.target === "body").map((job) => [job]);
+  while (pieces.length >= PER_SHEET - 1) groups.push(pieces.splice(0, PER_SHEET));
+  return [...groups, ...pieces.map((job) => [job])];
+}
+
+/** Several pieces in one picture. Any that didn't come out right are made again alone, at our expense. */
+async function runSheet(closet: Closet, jobs: CutoutJob[]) {
+  let failed = 0;
+  const made = await makeSheet(closet, jobs).catch((error) => {
+    console.error("Cut-out sheet failed:", error);
+    return [];
+  });
+  for (const [i, job] of jobs.entries()) {
+    const picture = made[i];
+    if (picture) await closet.finishCutout(job.target, job.photoId, picture);
+    else if (await claimPicture(closet, 1, true)) {
+      await closet.failCutout(job.target, job.photoId);
+      failed++;
+    } else if (!(await makeCutout(closet, job))) failed++;
+  }
+  // They paid two pictures for up to four pieces, so half a picture for each one missing.
+  await closet.refundPicture(failed === jobs.length ? 2 : Math.floor(failed / 2));
+}
+
+async function makeSheet(closet: Closet, jobs: CutoutJob[]) {
+  const pieces = await Promise.all(
+    jobs.map(async ({ target, photoId }) => {
+      const garment = target === "body" ? null : await closet.garment(target.garmentId);
+      if (!garment) throw new Error("A piece was removed in the meantime");
+      return { photo: await closet.photo(photoId), category: garment.category };
+    }),
+  );
+  const cells = await splitSheet(await cutOutSheet(pieces));
+  if (!cells.length) throw new Error("The sheet couldn't be taken apart");
+  return Promise.all(
+    pieces.map(async ({ photo }, i) => {
+      const cell = cells[i];
+      return cell && (await isSameGarment(photo, cell).catch(() => false)) ? cell : null;
+    }),
+  );
+}
+
+async function runCutout(closet: Closet, job: CutoutJob) {
+  if (!(await makeCutout(closet, job))) await closet.refundPicture();
+}
+
+/** One picture for one piece, or for the person. False when nothing came of it. */
+async function makeCutout(closet: Closet, { target, photoId }: CutoutJob) {
   try {
     const photo = await closet.photo(photoId);
     const garment = target === "body" ? null : await closet.garment(target.garmentId);
-    if (target !== "body" && !garment) return await closet.refundPicture(); // Removed in the meantime.
+    if (target !== "body" && !garment) return false; // Removed in the meantime.
     const picture = await trimCutout(await (garment ? cutOutGarment(photo, garment.category) : cutOutPerson(photo)));
     if (!picture) throw new Error("The background wasn't see-through");
     await closet.finishCutout(target, photoId, picture);
+    return true;
   } catch (error) {
     console.error("Cut-out failed:", error);
     await closet.failCutout(target, photoId);
-    await closet.refundPicture();
+    return false;
   }
 }
 
@@ -383,10 +493,10 @@ async function limitReached(closet: Closet, provider: TryOnProvider) {
   return claimPicture(closet);
 }
 
-/** Pays for one AI picture out of the budget, or says why it can't. */
-async function claimPicture(closet: Closet) {
+/** Pays for AI pictures out of the budget, or says why it can't. */
+async function claimPicture(closet: Closet, n = 1, onUs = false) {
   const { rendersTotalPerDay: perDay, rendersEver: ever, picturesPerPerson: perPerson } = env;
-  const limit = await closet.claimPicture({ perDay, ever, perPerson });
+  const limit = await closet.claimPicture({ perDay, ever, perPerson }, n, onUs);
   if (limit === "person") return `You've used all ${perPerson} of your AI pictures. Your closet and saved looks still work.`;
   if (limit === "ever") return "Flamingle has used up its picture budget for now. Your closet still works.";
   if (limit === "today") return "Flamingle has made all the pictures it can for today. Come back tomorrow.";
