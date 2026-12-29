@@ -48,13 +48,14 @@ test("product data wins over the social preview, and relative links resolve", ()
   const page = readProductPage(
     `<title>Shop</title><meta property="og:image" content="/social.jpg">
      <script type="application/ld+json">{broken</script>
-     <script type="application/ld+json">{"@graph":[{"@type":["Product"],"name":"Linen  shirt","brand":{"@type":"Brand","name":"Uniqlo"},"color":"Olive","image":[{"url":"/a.jpg"},"https://cdn.shop.com/b.jpg"]}]}</script>`,
+     <script type="application/ld+json">{"@graph":[{"@type":["Product"],"name":"Linen  shirt","brand":{"@type":"Brand","name":"Uniqlo"},"color":"Olive","offers":{"@type":"Offer","price":"1999.00","priceCurrency":"INR"},"image":[{"url":"/a.jpg"},"https://cdn.shop.com/b.jpg"]}]}</script>`,
     "https://shop.com/p/1",
   );
   assert.deepEqual(page, {
     name: "Linen shirt",
     brand: "Uniqlo",
     colour: "olive",
+    price: "₹1,999",
     images: ["https://shop.com/a.jpg", "https://cdn.shop.com/b.jpg", "https://shop.com/social.jpg"],
   });
 });
@@ -64,7 +65,7 @@ test("falls back to the social preview", () => {
     `<meta property="og:title" content="Chelsea boots | Shop US"><meta property="og:image" content="https://x.com/i.jpg">`,
     "https://x.com",
   );
-  assert.deepEqual(page, { name: "Chelsea boots", brand: null, colour: null, images: ["https://x.com/i.jpg"] });
+  assert.deepEqual(page, { name: "Chelsea boots", brand: null, colour: null, price: null, images: ["https://x.com/i.jpg"] });
 });
 
 test("a page selling several colours doesn't guess which one is yours", () => {
@@ -74,6 +75,18 @@ test("a page selling several colours doesn't guess which one is yours", () => {
   );
   assert.equal(page.brand, "Zara");
   assert.equal(page.colour, null);
+});
+
+test("reads prices with pennies, ranges and odd currencies", () => {
+  const price = (offers: string) =>
+    readProductPage(
+      `<script type="application/ld+json">{"@type":"Product","name":"Tee","offers":${offers}}</script>`,
+      "https://x.com",
+    ).price;
+  assert.equal(price('[{"price":49.5,"priceCurrency":"USD"}]'), "$49.50");
+  assert.equal(price('{"@type":"AggregateOffer","lowPrice":"1,299","priceCurrency":"INR"}'), "₹1,299");
+  assert.equal(price('{"price":"10","priceCurrency":"nonsense"}'), null);
+  assert.equal(price('{"price":"0","priceCurrency":"USD"}'), null);
 });
 
 test("finds the link inside shared text", () => {

@@ -3,13 +3,14 @@
 type Props<T extends string> = {
   legend: string;
   name: string;
-  value: T;
+  /** Null until something is picked, for questions with no fair default. */
+  value: T | null;
   options: readonly (readonly [T, string])[];
   onChange: (value: T) => void;
   className?: string;
 };
 
-/** A pill with two or three choices, one always picked. */
+/** A pill with two or three choices, one picked. */
 export function Segmented<T extends string>({ legend, name, value, options, onChange, className = "" }: Props<T>) {
   return (
     <fieldset className={`flex rounded-full bg-panel p-1 ${className}`}>

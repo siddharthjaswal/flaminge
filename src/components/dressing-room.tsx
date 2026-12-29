@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { createLook, cutOutEverything } from "@/app/actions";
 import { CATEGORIES, type Category } from "@/lib/categories";
-import type { Body, Garment } from "@/lib/closet";
+import type { Body, Garment, Wish } from "@/lib/closet";
 import { alertBox, primaryButton, quietButton } from "./button";
 import { Hanger } from "./hanger";
 import { KeepChecking } from "./keep-checking";
@@ -20,13 +20,15 @@ type Props = {
   garments: Garment[];
   body: Body | null;
   worn: Worn[];
+  /** A piece from the wishlist, being styled with what they own. */
+  trying: Wish | null;
   /** How many pictures still have their old background and could be cut out. */
   uncut: number;
   /** AI pictures this person can still have, or null when there's no limit. */
   left: number | null;
 };
 
-export function DressingRoom({ garments, body, worn, uncut, left }: Props) {
+export function DressingRoom({ garments, body, worn, trying, uncut, left }: Props) {
   const of = (category: Category) => garments.filter((g) => g.category === category);
   const hasSeparates = of("top").length + of("bottom").length > 0;
   const hasOnePieces = of("one_piece").length > 0;
@@ -34,10 +36,16 @@ export function DressingRoom({ garments, body, worn, uncut, left }: Props) {
   const closet = garments.map((g) => g.id).join();
   const [remembered] = useState(() => recallOutfit(closet));
   const [style, setStyle] = useState<Style>(
-    remembered?.style ?? (hasSeparates || !hasOnePieces ? "separates" : "one_piece"),
+    remembered?.style ??
+      (trying?.category === "one_piece" || (!hasSeparates && hasOnePieces) ? "one_piece" : "separates"),
   );
   const [picks, setPicks] = useState<Picks>(
-    remembered?.picks ?? { top: of("top")[0]?.id, bottom: of("bottom")[0]?.id, one_piece: of("one_piece")[0]?.id },
+    remembered?.picks ?? {
+      top: of("top")[0]?.id,
+      bottom: of("bottom")[0]?.id,
+      one_piece: of("one_piece")[0]?.id,
+      ...(trying && { [trying.category]: trying.id }),
+    },
   );
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -73,6 +81,16 @@ export function DressingRoom({ garments, body, worn, uncut, left }: Props) {
       </div>
 
       <div className="min-w-0">
+        {trying && (
+          <p className="mx-5 mt-4 flex items-center justify-between gap-6 bg-panel px-4 py-1 lg:mx-0 lg:mt-0 lg:mb-6">
+            <span className="min-w-0 truncate">
+              Styling <strong className="font-semibold">{trying.name}</strong>
+            </span>
+            <Link href="/wishlist" className={`${quietButton} inline-flex shrink-0 items-center`}>
+              Back to wishlist
+            </Link>
+          </p>
+        )}
         {uncut > 0 && left !== 0 && <CutOutOffer count={uncut} />}
         {hasSeparates && hasOnePieces && (
           <Segmented

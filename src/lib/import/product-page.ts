@@ -1,12 +1,25 @@
 import * as cheerio from "cheerio";
 
-export type ProductPage = { name: string | null; brand: string | null; colour: string | null; images: string[] };
-type Found = { name: string | null; brand: string | null; colours: Set<string>; images: string[] };
+export type ProductPage = {
+  name: string | null;
+  brand: string | null;
+  colour: string | null;
+  /** Ready to show, such as "₹1,999". */
+  price: string | null;
+  images: string[];
+};
+type Found = {
+  name: string | null;
+  brand: string | null;
+  colours: Set<string>;
+  price: string | null;
+  images: string[];
+};
 
 /** Finds the product name and photos: structured product data first, then the social preview image. */
 export function readProductPage(html: string, pageUrl: string): ProductPage {
   const $ = cheerio.load(html);
-  const found: Found = { name: null, brand: null, colours: new Set(), images: [] };
+  const found: Found = { name: null, brand: null, colours: new Set(), price: null, images: [] };
 
   $('script[type="application/ld+json"]').each((_, el) => {
     try {
@@ -45,12 +58,40 @@ export function readProductPage(html: string, pageUrl: string): ProductPage {
     brand: tidy(found.brand || meta("product:brand", "og:brand"), 60),
     // A page that sells several colours doesn't say which one you have. The photo does.
     colour: found.colours.size > 1 ? null : tidy([...found.colours][0] || meta("product:color", "og:color"), 40),
+    price:
+      found.price ??
+      money(
+        meta("product:price:amount", "og:price:amount"),
+        meta("product:price:currency", "og:price:currency"),
+      ),
     images: [...new Set(images)],
   };
 }
 
 const tidy = (value: string | null | undefined, max: number) =>
   value?.replace(/\s+/g, " ").trim().slice(0, max) || null;
+
+function money(amount: unknown, currency: unknown) {
+  const value = Number(String(amount ?? "").replace(/,/g, ""));
+  if (!(value > 0) || typeof currency !== "string") return null;
+  try {
+    const locale = currency.toUpperCase() === "INR" ? "en-IN" : "en-US";
+    const digits = Number.isInteger(value) ? 0 : 2;
+    return new Intl.NumberFormat(locale, { style: "currency", currency, minimumFractionDigits: digits }).format(value);
+  } catch {
+    return null; // Not a real currency code.
+  }
+}
+
+function offerPrice(offers: unknown) {
+  for (const offer of [offers].flat()) {
+    if (!offer || typeof offer !== "object") continue;
+    const { price, lowPrice, priceCurrency } = offer as Record<string, unknown>;
+    const found = money(price ?? lowPrice, priceCurrency);
+    if (found) return found;
+  }
+  return null;
+}
 
 /** Shops write these as plain text, or as an object with a name. */
 function label(value: unknown): string | null {
@@ -69,6 +110,7 @@ function collectProducts(node: unknown, found: Found, depth = 0) {
   if (types.includes("Product") || types.includes("ProductGroup")) {
     if (typeof record.name === "string") found.name ??= record.name;
     found.brand ??= label(record.brand);
+    found.price ??= offerPrice(record.offers);
     const colour = label(record.color);
     if (colour) found.colours.add(colour.toLowerCase());
     for (const image of [record.image].flat()) {

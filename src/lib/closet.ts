@@ -1,9 +1,22 @@
 import "server-only";
-import { and, count, desc, eq, gte, inArray, isNull, lt, not, or, sql } from "drizzle-orm";
+import { createHash, randomBytes } from "node:crypto";
+import { and, count, desc, eq, gt, gte, inArray, isNull, lt, ne, not, or, sql } from "drizzle-orm";
 import type { Category } from "./categories.ts";
 import { db } from "./db/index.ts";
-import { bodyPhoto, garment, pictureUse, render, renderGarment, renderTally, user } from "./db/schema.ts";
-import { deleteAllPhotos, deletePhoto, photoUrl, readPhoto, saveCutout, savePhoto } from "./photos.ts";
+import {
+  bodyPhoto,
+  friendInvite,
+  friendship,
+  garment,
+  pictureUse,
+  render,
+  renderGarment,
+  renderTally,
+  suggestion,
+  user,
+  type Suggestion,
+} from "./db/schema.ts";
+import { deleteAllPhotos, deletePhoto, photoUrl, readPhoto, saveCutout, savePhoto, type PhotoSize } from "./photos.ts";
 
 /** A render still unfinished after this long has died with its server. */
 const STALE_MS = 5 * 60 * 1000;
@@ -31,7 +44,14 @@ export type Garment = {
   /** True when the picture is just the cloth. False when it's a photo with a background. */
   isCutout: boolean;
   cutout: CutoutState;
+  /** On the wishlist, not owned yet. */
+  wished: boolean;
 };
+export type Wish = Garment & { brand: string | null; price: string | null; sourceUrl: string | null };
+export type { Suggestion };
+export type ShopsFor = (typeof suggestion.$inferSelect)["shopsFor"];
+export type FriendKind = (typeof friendship.$inferSelect)["kind"];
+export type Friend = { id: string; name: string; kind: FriendKind };
 export type Body = { imageUrl: string; isCutout: boolean; cutout: CutoutState; since: Date };
 export type Look = {
   id: string;
@@ -65,7 +85,7 @@ const isUncut = (row: CutoutRow & { cutoutAttempts: number }) =>
   !row.cutoutId &&
   (cutoutState(row) === "none" ? !row.cutoutAttempts : cutoutState(row) === "failed" && row.cutoutAttempts < MAX_CUTOUTS);
 
-const toGarment = (g: GarmentRow): Garment => ({
+const toGarment = (g: GarmentRow, url = photoUrl): Garment => ({
   id: g.id,
   name: g.name,
   category: g.category,
@@ -73,10 +93,22 @@ const toGarment = (g: GarmentRow): Garment => ({
     .filter(Boolean)
     .join(", ")
     .replace(/^./, (first) => first.toUpperCase()),
-  imageUrl: photoUrl(g.cutoutId ?? g.photoId, "thumb"),
+  imageUrl: url(g.cutoutId ?? g.photoId, "thumb"),
   isCutout: Boolean(g.cutoutId),
   cutout: cutoutState(g),
+  wished: g.wished,
 });
+const toWish = (g: GarmentRow, url = photoUrl): Wish => ({
+  ...toGarment(g, url),
+  brand: g.brand,
+  price: g.price,
+  sourceUrl: g.sourceUrl,
+});
+
+const INVITE_DAYS = 7;
+const MAX_INVITES = 10;
+const hash = (token: string) => createHash("sha256").update(token).digest("hex");
+const firstName = (name: string) => name.trim().split(/\s+/)[0] || "Someone";
 
 /**
  * The only way the app reaches clothes, photos and looks. Every query in here is limited to one person,
@@ -106,8 +138,23 @@ export function closetOf(userId: string) {
       : { table: garment, where: and(mine.garment, eq(garment.id, target.garmentId)) };
 
   return {
+    /** What this person owns. */
     async garments() {
-      return (await garmentsWhere()).map(toGarment);
+      return (await garmentsWhere()).filter((g) => !g.wished).map((g) => toGarment(g));
+    },
+
+    async wishes() {
+      return (await garmentsWhere()).filter((g) => g.wished).map((g) => toWish(g));
+    },
+
+    /** Moves a piece from the wishlist to the closet. False when it wasn't on the wishlist. */
+    async gotWish(id: string) {
+      const rows = await db()
+        .update(garment)
+        .set({ wished: false, createdAt: new Date() })
+        .where(and(mine.garment, eq(garment.id, id), eq(garment.wished, true)))
+        .returning({ id: garment.id });
+      return rows.length > 0;
     },
 
     async garmentCount() {
@@ -115,7 +162,11 @@ export function closetOf(userId: string) {
       return row.n;
     },
 
-    async addGarment(details: Partial<GarmentDetails> & Pick<GarmentDetails, "name" | "category">, jpeg: Buffer) {
+    async addGarment(
+      details: Partial<GarmentDetails> &
+        Pick<GarmentDetails, "name" | "category"> & { wished?: boolean; price?: string | null },
+      jpeg: Buffer,
+    ) {
       const photoId = await savePhoto(userId, jpeg);
       try {
         const [row] = await db()
@@ -165,7 +216,7 @@ export function closetOf(userId: string) {
       ]);
       return [
         ...(body && isUncut(body) ? (["body"] as const) : []),
-        ...pieces.filter(isUncut).map((g) => ({ garmentId: g.id })),
+        ...pieces.filter((g) => !g.wished && isUncut(g)).map((g) => ({ garmentId: g.id })),
       ];
     },
 
@@ -380,6 +431,130 @@ export function closetOf(userId: string) {
         .from(render)
         .where(and(mine.render, gte(render.startedAt, since)));
       return row.n;
+    },
+
+    async suggestions() {
+      const [row] = await db().select().from(suggestion).where(eq(suggestion.userId, userId));
+      return row ?? null;
+    },
+
+    async saveSuggestions(next: { shopsFor: ShopsFor; items: Suggestion[]; basedOn: string }) {
+      await db()
+        .insert(suggestion)
+        .values({ userId, ...next })
+        .onConflictDoUpdate({ target: suggestion.userId, set: next });
+    },
+
+    // ---- Sharing. Friends see clothes and wishes. Photos of the person and looks are never shared. ----
+
+    /** Makes a link's secret part. It works once. Null when too many are waiting to be used. */
+    async inviteFriend(kind: FriendKind) {
+      await db()
+        .delete(friendInvite)
+        .where(and(eq(friendInvite.userId, userId), lt(friendInvite.expiresAt, new Date())));
+      const [waiting] = await db().select({ n: count() }).from(friendInvite).where(eq(friendInvite.userId, userId));
+      if (waiting.n >= MAX_INVITES) return null;
+      const token = randomBytes(24).toString("base64url");
+      const expiresAt = new Date(Date.now() + INVITE_DAYS * 24 * 60 * 60 * 1000);
+      await db().insert(friendInvite).values({ tokenHash: hash(token), userId, kind, expiresAt });
+      return token;
+    },
+
+    /** Who sent this link. Null when it's used, expired or made up. */
+    async readInvite(token: string) {
+      const [row] = await db()
+        .select({ id: user.id, name: user.name, kind: friendInvite.kind })
+        .from(friendInvite)
+        .innerJoin(user, eq(user.id, friendInvite.userId))
+        .where(and(eq(friendInvite.tokenHash, hash(token)), gt(friendInvite.expiresAt, new Date())));
+      return row ? { name: firstName(row.name), kind: row.kind, isMine: row.id === userId } : null;
+    },
+
+    /** Joins the two closets, and uses up the link. */
+    async acceptInvite(token: string) {
+      return db().transaction(async (tx) => {
+        const [invite] = await tx
+          .delete(friendInvite)
+          .where(
+            and(
+              eq(friendInvite.tokenHash, hash(token)),
+              gt(friendInvite.expiresAt, new Date()),
+              ne(friendInvite.userId, userId),
+            ),
+          )
+          .returning();
+        if (!invite) return null;
+        const { userId: friendId, kind } = invite;
+        for (const pair of [
+          { userId, friendId, kind },
+          { userId: friendId, friendId: userId, kind },
+        ]) {
+          await tx
+            .insert(friendship)
+            .values(pair)
+            .onConflictDoUpdate({ target: [friendship.userId, friendship.friendId], set: { kind } });
+        }
+        return friendId;
+      });
+    },
+
+    async friends(): Promise<Friend[]> {
+      const rows = await db()
+        .select({ id: user.id, name: user.name, kind: friendship.kind })
+        .from(friendship)
+        .innerJoin(user, eq(user.id, friendship.friendId))
+        .where(eq(friendship.userId, userId))
+        .orderBy(friendship.kind, friendship.since);
+      return rows.map((row) => ({ ...row, name: firstName(row.name) }));
+    },
+
+    /** Ends it for both, straight away. */
+    async unfriend(friendId: string) {
+      await db()
+        .delete(friendship)
+        .where(
+          or(
+            and(eq(friendship.userId, userId), eq(friendship.friendId, friendId)),
+            and(eq(friendship.userId, friendId), eq(friendship.friendId, userId)),
+          ),
+        );
+    },
+
+    /** Null unless both people agreed to share. */
+    async friendCloset(friendId: string) {
+      const friend = (await this.friends()).find((f) => f.id === friendId);
+      if (!friend) return null;
+      const rows = await db()
+        .select()
+        .from(garment)
+        .where(eq(garment.userId, friendId))
+        .orderBy(desc(garment.createdAt));
+      const url = (photoId: string, size: PhotoSize) => `/people/${friendId}/photos/${photoId}/${size}`;
+      return {
+        ...friend,
+        garments: rows.filter((g) => !g.wished).map((g) => toGarment(g, url)),
+        wishes: rows.filter((g) => g.wished).map((g) => toWish(g, url)),
+      };
+    },
+
+    /**
+     * A friend's picture, only if it's of one of their clothes. Once a piece has been cut out, its
+     * original photo stays private: it can show their home, or them.
+     */
+    async friendPhoto(friendId: string, photoId: string, size: PhotoSize) {
+      const [allowed] = await db()
+        .select({ id: garment.id })
+        .from(friendship)
+        .innerJoin(garment, eq(garment.userId, friendship.friendId))
+        .where(
+          and(
+            eq(friendship.userId, userId),
+            eq(friendship.friendId, friendId),
+            or(eq(garment.cutoutId, photoId), and(isNull(garment.cutoutId), eq(garment.photoId, photoId))),
+          ),
+        )
+        .limit(1);
+      return allowed ? readPhoto(friendId, photoId, size) : null;
     },
 
     async picturesUsed() {

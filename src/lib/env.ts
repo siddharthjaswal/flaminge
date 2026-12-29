@@ -41,6 +41,10 @@ export const env = {
   get geminiTextModel() {
     return process.env.GEMINI_TEXT_MODEL || "gemini-3.5-flash-lite";
   },
+  /** Judging what goes with what needs more thought than reading a photo. */
+  get geminiStylistModel() {
+    return process.env.GEMINI_STYLIST_MODEL || "gemini-3.8-flash";
+  },
   get rendersPerUserPerDay() {
     return Number(process.env.RENDERS_PER_USER_PER_DAY || 20);
   },

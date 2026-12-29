@@ -62,6 +62,7 @@ export const SAMPLE_GARMENTS: (Garment & { id: SampleId })[] = (Object.keys(DRAW
     name,
     category,
     note: "",
+    wished: false,
     isCutout: true,
     cutout: "done",
     imageUrl: `data:image/svg+xml,${encodeURIComponent(svg)}`,

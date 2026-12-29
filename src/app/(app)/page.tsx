@@ -7,27 +7,34 @@ import { Loading } from "@/components/logo";
 import { Sunset } from "@/components/sunset";
 import { requireSession } from "@/lib/auth";
 import { env, picturesLeft } from "@/lib/env";
+import { FriendLinks } from "./people/friend-links";
 
 // Try-ons started here finish after the response is sent, within this limit.
 export const maxDuration = 120;
 
-export default function ClosetPage() {
+export default function ClosetPage({ searchParams }: PageProps<"/">) {
   return (
     <Suspense fallback={<Loading label="Opening your closet" />}>
-      <Closet />
+      <Closet searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Closet() {
+async function Closet({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const { closet } = await requireSession();
-  const [garments, body, looks, uncut, used] = await Promise.all([
+  const { try: wishId } = await searchParams;
+  const [owned, body, looks, uncut, used, wishes, friends] = await Promise.all([
     closet.garments(),
     closet.body(),
     closet.looks(),
     closet.uncut(),
     closet.picturesUsed(),
+    wishId ? closet.wishes() : [],
+    closet.friends(),
   ]);
+  // A wish being styled hangs among the clothes they own.
+  const trying = wishes.find((w) => w.id === wishId) ?? null;
+  const garments = trying ? [trying, ...owned] : owned;
   if (garments.length) {
     // Only looks made from the current photo, or an old haircut would show up in the mirror.
     const worn = looks.flatMap(({ state, imageUrl, isCutout, madeAt, garments }) =>
@@ -37,11 +44,22 @@ async function Closet() {
     );
     // Next.js keeps visited pages alive, so remount when the closet changes or old picks would linger.
     const key = garments.map((g) => g.id).join();
-    return <DressingRoom key={key} {...{ garments, body, worn }} uncut={env.geminiApiKey ? uncut.length : 0} left={picturesLeft(used)} />;
+    return (
+      <>
+        <FriendLinks friends={friends} />
+        <DressingRoom
+          key={key}
+          {...{ garments, body, worn, trying }}
+          uncut={env.geminiApiKey ? uncut.length : 0}
+          left={picturesLeft(used)}
+        />
+      </>
+    );
   }
 
   return (
     <div className="flex flex-1 flex-col">
+      <FriendLinks friends={friends} />
       <div aria-hidden className="relative mt-4 flex h-[min(38dvh,20rem)] justify-center gap-10 overflow-hidden pt-2">
         <Sunset className="absolute inset-x-0 top-3.5 h-[calc(100%-0.875rem)] w-full" />
         <div className="absolute inset-x-0 top-3 h-1 bg-rail" />

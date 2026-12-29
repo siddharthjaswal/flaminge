@@ -41,6 +41,7 @@ async function Piece({ params }: Pick<PageProps<"/clothes/[id]">, "params">) {
         details={details}
         cutout={garment.cutout}
         isCutout={garment.isCutout}
+        wished={garment.wished}
         canRetry={canRetry && Boolean(env.geminiApiKey)}
       />
     </div>

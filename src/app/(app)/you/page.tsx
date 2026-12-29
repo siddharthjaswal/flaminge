@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
-import { screenTitle } from "@/components/button";
+import { quietButton, screenTitle } from "@/components/button";
 import { Loading } from "@/components/logo";
 import { KeepChecking } from "@/components/keep-checking";
 import { PieceRow } from "@/components/piece-row";
@@ -25,7 +26,12 @@ export default function YouPage() {
 
 async function You() {
   const { closet, email } = await requireSession();
-  const [body, garments, used] = await Promise.all([closet.body(), closet.garments(), closet.picturesUsed()]);
+  const [body, garments, used, friends] = await Promise.all([
+    closet.body(),
+    closet.garments(),
+    closet.picturesUsed(),
+    closet.friends(),
+  ]);
   const left = picturesLeft(used);
   return (
     <>
@@ -64,6 +70,18 @@ async function You() {
           </ul>
         </section>
       )}
+
+      <section className="mt-12">
+        <h2 className="text-xl font-extrabold">Shared closets</h2>
+        <p className="mt-2">
+          {friends.length
+            ? `You share with ${friends.map((f) => f.name).join(", ")}.`
+            : "See your partner's or a friend's clothes, and let them see yours."}
+        </p>
+        <Link href="/people" className={`${quietButton} inline-flex items-center`}>
+          {friends.length ? "Manage sharing" : "Invite someone"}
+        </Link>
+      </section>
 
       {left !== null && (
         <section className="mt-12">

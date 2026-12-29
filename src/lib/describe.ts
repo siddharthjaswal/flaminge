@@ -1,6 +1,6 @@
 import "server-only";
 import { CATEGORIES, isCategory, type Category } from "./categories";
-import { readImage } from "./gemini";
+import { askJson } from "./gemini";
 
 export type Details = {
   name: string | null;
@@ -30,7 +30,7 @@ const SCHEMA = {
 };
 
 export async function describeGarment(photo: Buffer): Promise<Details> {
-  const found = (await readImage(PROMPT, photo, SCHEMA)) as Record<string, unknown>;
+  const found = (await askJson(PROMPT, [photo], SCHEMA)) as Record<string, unknown>;
   const read = (key: string, max: number) => {
     const value = found[key];
     return typeof value === "string" && value.trim() && value !== "null" ? value.trim().slice(0, max) : null;

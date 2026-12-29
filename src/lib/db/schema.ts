@@ -6,6 +6,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -117,6 +118,9 @@ export const garment = pgTable(
     colour: text("colour"),
     brand: text("brand"),
     size: text("size"),
+    /** On the wishlist: seen in a shop, not owned yet. */
+    wished: boolean("wished").notNull().default(false),
+    price: text("price"),
     createdAt: at("created_at").notNull().defaultNow(),
   },
   (t) => [
@@ -155,6 +159,56 @@ export const render = pgTable(
     index("render_started_idx").on(t.startedAt),
     unique("render_cache_key").on(t.userId, t.cacheKey),
     unique("render_owner_key").on(t.userId, t.id),
+  ],
+);
+
+/** What a stylist would add to each closet. Kept until the person asks again. */
+export const suggestion = pgTable("suggestion", {
+  userId: owner().primaryKey(),
+  shopsFor: text("shops_for", { enum: ["men", "women", "both"] }).notNull(),
+  items: jsonb("items").$type<Suggestion[]>().notNull(),
+  /** The pieces it was based on, to tell when the closet has moved on. */
+  basedOn: text("based_on").notNull(),
+});
+export type Suggestion = {
+  name: string;
+  category: (typeof garmentCategory.enumValues)[number];
+  why: string;
+  /** Pieces it would go with. */
+  goesWith: string[];
+};
+
+// ---- Sharing closets. ----
+
+export const friendKind = pgEnum("friend_kind", ["partner", "friend"]);
+
+/** A link one person sends another. Only a hash is kept, so a copy of the database opens nobody's closet. */
+export const friendInvite = pgTable(
+  "friend_invite",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    userId: owner(),
+    kind: friendKind("kind").notNull(),
+    expiresAt: at("expires_at").notNull(),
+  },
+  (t) => [index("friend_invite_user_idx").on(t.userId)],
+);
+
+/** Two rows per pair, one each way. They are always added and removed together. */
+export const friendship = pgTable(
+  "friendship",
+  {
+    userId: owner(),
+    friendId: uuid("friend_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: friendKind("kind").notNull(),
+    since: at("since").notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.friendId] }),
+    index("friendship_friend_idx").on(t.friendId),
+    check("friendship_not_self", sql`${t.userId} <> ${t.friendId}`),
   ],
 );
 

@@ -6,7 +6,7 @@ type Props = { garment: Garment; onRail?: boolean; /** On screen from the start,
 
 /** One piece the way it hangs in a closet: cut-out cloth over a hanger, or its photo until there is a cut-out.
  *  Goes inside `.rails`, which sets the sizes. */
-export function Cloth({ garment: { category, imageUrl, isCutout, cutout }, onRail, eager }: Props) {
+export function Cloth({ garment: { category, imageUrl, isCutout, cutout, wished }, onRail, eager }: Props) {
   const steaming = cutout === "working" && !isCutout;
   if (category === "shoes") {
     return (
@@ -17,7 +17,8 @@ export function Cloth({ garment: { category, imageUrl, isCutout, cutout }, onRai
           alt=""
           className={isCutout ? "h-full w-full object-contain object-bottom" : "h-full w-auto bg-card object-cover p-1"}
         />
-        {steaming && <Steaming />}
+        {steaming && <Tag>Steaming</Tag>}
+        {wished && !steaming && <Tag>Wishlist</Tag>}
       </span>
     );
   }
@@ -40,15 +41,16 @@ export function Cloth({ garment: { category, imageUrl, isCutout, cutout }, onRai
       ) : (
         <Photo eager={eager} src={imageUrl} alt="" className="relative -mt-1 aspect-[4/5] w-full bg-card object-cover p-1.5" />
       )}
-      {steaming && <Steaming />}
+      {steaming && <Tag>Steaming</Tag>}
+      {wished && !steaming && <Tag>Wishlist</Tag>}
     </span>
   );
 }
 
-function Steaming() {
+function Tag({ children }: { children: string }) {
   return (
     <span className="absolute inset-x-0 bottom-3 mx-auto w-fit rounded-full bg-pick px-3 py-1 text-sm font-semibold text-on-pick">
-      Steaming
+      {children}
     </span>
   );
 }

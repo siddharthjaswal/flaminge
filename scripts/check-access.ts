@@ -8,7 +8,7 @@ import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { claimRead, closetOf } from "../src/lib/closet.ts";
 import { db } from "../src/lib/db/index.ts";
-import { garment, render, renderGarment, renderTally, user } from "../src/lib/db/schema.ts";
+import { friendInvite, garment, render, renderGarment, renderTally, user } from "../src/lib/db/schema.ts";
 import { env } from "../src/lib/env.ts";
 import { readPhoto } from "../src/lib/photos.ts";
 
@@ -146,6 +146,71 @@ try {
   assert.equal((await db().select().from(garment).where(eq(garment.userId, a.id))).length, 0);
   assert.equal((await db().select().from(render).where(eq(render.userId, a.id))).length, 0);
   assert.equal((await b.closet.garments()).length, 1);
+
+  // Wishes are kept apart from clothes, and only their owner can move them.
+  const wish = await b.closet.addGarment({ name: "B's wish", category: "top", wished: true, price: "$20" }, jpeg);
+  const e = await person();
+  assert.equal((await b.closet.garments()).length, 1, "A wish hung in the closet");
+  assert.equal((await b.closet.wishes())[0].price, "$20");
+  assert.equal(await e.closet.gotWish(wish), false, "Someone else bought B's wish");
+  assert.deepEqual(await e.closet.wishes(), []);
+  await b.closet.saveSuggestions({ shopsFor: "men", items: [], basedOn: "" });
+  assert.equal(await e.closet.suggestions(), null);
+
+  // Sharing: nothing before both agree.
+  await b.closet.setBodyPhoto(jpeg);
+  const { bodyPhotoId: bodyB, garments: ofB } = await b.closet.outfit([wish]);
+  const wishPhoto = ofB[0].photoId;
+  const token = (await b.closet.inviteFriend("partner"))!;
+  assert.equal(await e.closet.readInvite("made-up"), null);
+  assert.equal((await e.closet.readInvite(token))!.kind, "partner");
+  assert.equal(await e.closet.friendCloset(b.id), null, "An unanswered invite opened the closet");
+  assert.equal(await e.closet.friendPhoto(b.id, wishPhoto, "thumb"), null);
+  assert.equal(await b.closet.acceptInvite(token), null, "Someone accepted their own invite");
+  // Two people race for the same link: one gets in.
+  const f = await person();
+  const joined = await Promise.all([e.closet.acceptInvite(token), f.closet.acceptInvite(token)]);
+  assert.equal(joined.filter(Boolean).length, 1, "One link let two people in");
+  const [inn, out] = joined[0] ? [e, f] : [f, e];
+  assert.equal(await out.closet.readInvite(token), null, "A used link still works");
+
+  // Friends see clothes and wishes, both ways, and nothing else.
+  const seen = (await inn.closet.friendCloset(b.id))!;
+  assert.deepEqual([seen.garments.length, seen.wishes.length], [1, 1]);
+  assert.ok(await b.closet.friendCloset(inn.id));
+  assert.ok(await inn.closet.friendPhoto(b.id, wishPhoto, "thumb"));
+  assert.equal(await inn.closet.friendPhoto(b.id, bodyB!, "full"), null, "A friend can see a photo of the person");
+  const lookB = (await b.closet.startRender("b-look", "sample", [wish]))!;
+  await b.closet.finishRender(lookB, jpeg);
+  const lookPhoto = (await b.closet.looks(lookB))[0].imageUrl!.split("/")[2];
+  assert.equal(await inn.closet.friendPhoto(b.id, lookPhoto, "full"), null, "A friend can see a look");
+  assert.equal(await b.closet.startCutout({ garmentId: wish }), wishPhoto);
+  await b.closet.finishCutout({ garmentId: wish }, wishPhoto, webp);
+  assert.equal(await inn.closet.friendPhoto(b.id, wishPhoto, "thumb"), null, "A friend can see the photo behind a cut-out");
+  const shown = (await inn.closet.friendCloset(b.id))!.wishes[0].imageUrl.split("/");
+  assert.ok(await inn.closet.friendPhoto(b.id, shown[4], "thumb"));
+  assert.deepEqual(await inn.closet.looks(), []);
+  assert.equal(await inn.closet.garment(wish), null, "A friend can edit");
+  assert.equal(await out.closet.friendCloset(b.id), null, "A stranger can see a shared closet");
+  assert.equal(await out.closet.friendPhoto(b.id, wishPhoto, "thumb"), null);
+
+  // Either side can end it, for both at once. A stranger can't.
+  await out.closet.unfriend(b.id);
+  assert.ok(await inn.closet.friendCloset(b.id));
+  await inn.closet.unfriend(b.id);
+  assert.equal(await inn.closet.friendCloset(b.id), null);
+  assert.equal(await b.closet.friendCloset(inn.id), null, "Sharing went on one way");
+  assert.equal(await inn.closet.friendPhoto(b.id, shown[4], "thumb"), null, "Pictures outlived the sharing");
+
+  // Links run out, and there's a limit on how many are waiting.
+  const late2 = (await b.closet.inviteFriend("friend"))!;
+  await db().update(friendInvite).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(friendInvite.userId, b.id));
+  assert.equal(await e.closet.readInvite(late2), null, "An old link still works");
+  assert.equal(await e.closet.acceptInvite(late2), null);
+  const many = [];
+  for (let i = 0; i < 11; i++) many.push(await b.closet.inviteFriend("friend"));
+  assert.equal(many.filter(Boolean).length, 10);
+  await Promise.all([e, f].map((p) => p.closet.deleteEverything()));
 
   // The spending limits hold even when everyone taps at once, and across days.
   await db().delete(renderTally);

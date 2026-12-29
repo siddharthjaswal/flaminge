@@ -6,17 +6,27 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { endSession, requireSession, signInAsGuest, startGoogleSignIn } from "@/lib/auth";
 import { isCategory, type Category } from "@/lib/categories";
-import { claimRead, type Closet, type CutoutTarget, type GarmentDetails } from "@/lib/closet";
+import {
+  claimRead,
+  type Closet,
+  type CutoutTarget,
+  type FriendKind,
+  type GarmentDetails,
+  type ShopsFor,
+} from "@/lib/closet";
 import { cutOutGarment, cutOutPerson } from "@/lib/cutouts";
 import { describeGarment, type Details } from "@/lib/describe";
 import { env } from "@/lib/env";
 import { normaliseImage, trimCutout } from "@/lib/images";
 import { readProductPage } from "@/lib/import/product-page";
 import { parsePublicUrl, safeFetch } from "@/lib/import/safe-fetch";
+import { guessCategory } from "@/lib/guess-category";
 import { nextPath } from "@/lib/next-path";
 import { outfitProblem } from "@/lib/outfit";
+import { suggestPieces } from "@/lib/suggest";
 import { tryOnProvider } from "@/lib/tryon";
 import type { TryOnProvider } from "@/lib/tryon/types";
+import { isUuid } from "@/lib/uuid";
 
 export type FormState = { error: string } | null;
 
@@ -75,11 +85,66 @@ export async function addGarment(formData: FormData): Promise<FormState> {
   const image = await readPhoto(formData);
   if (!image) return { error: "That photo couldn't be read. Try a JPEG or PNG." };
   const { closet } = await requireSession();
-  if ((await closet.garmentCount()) >= env.maxGarments) {
-    return { error: `Your closet is full at ${env.maxGarments} pieces. Remove something you never wear.` };
-  }
-  const garmentId = await closet.addGarment(details, image);
+  const full = await closetFull(closet);
+  if (full) return full;
+  const wished = formData.get("wished") === "yes";
+  const price = String(formData.get("price") ?? "").slice(0, 30) || null;
+  const garmentId = await closet.addGarment({ ...details, wished, price: wished ? price : null }, image);
+  // Wishes keep the shop's photo, which saves a picture until the piece is really theirs.
+  if (wished) redirect("/wishlist");
   await cutOut(closet, [{ garmentId }]);
+  redirect("/");
+}
+
+async function closetFull(closet: Closet): Promise<FormState> {
+  if ((await closet.garmentCount()) < env.maxGarments) return null;
+  return { error: `Your closet is full at ${env.maxGarments} pieces. Remove something you never wear.` };
+}
+
+/** Puts a shop's piece straight on the wishlist. If anything is missing, the add screen asks for it. */
+export async function addWish(_: FormState, formData: FormData): Promise<FormState> {
+  const url = String(formData.get("url") ?? "").trim();
+  if (!url) return { error: "Paste a link first." };
+  const { closet } = await requireSession();
+  try {
+    parsePublicUrl(url);
+  } catch {
+    return { error: "That link doesn't look right. Copy it again from the shop." };
+  }
+  const full = await closetFull(closet);
+  if (full) return full;
+
+  const byHand = `/add?${new URLSearchParams({ url, want: "1" })}`;
+  const product = await fetchProduct(url).catch((error) => {
+    console.warn("Link import failed:", error);
+    return null;
+  });
+  if (!product?.image) redirect(byHand);
+  const { image, ...known } = product;
+  const seen = env.geminiApiKey && (await claimRead(env.readsPerDay)) ? await describeGarment(image).catch(() => null) : null;
+  const category = guessCategory(known.name ?? "") ?? seen?.category;
+  if (!category) redirect(byHand);
+  await closet.addGarment(
+    {
+      name: known.name ?? seen?.name ?? "Untitled",
+      category,
+      brand: known.brand ?? seen?.brand ?? null,
+      colour: known.colour ?? seen?.colour ?? null,
+      price: known.price,
+      sourceUrl: parsePublicUrl(url).href,
+      wished: true,
+    },
+    image,
+  );
+  refresh();
+  return null;
+}
+
+/** They bought it: moves it to the closet and hangs it up properly. */
+export async function gotWish(id: string): Promise<FormState> {
+  const { closet } = await requireSession();
+  if (!(await closet.gotWish(id))) return null;
+  await cutOut(closet, [{ garmentId: id }]);
   redirect("/");
 }
 
@@ -88,7 +153,7 @@ export async function updateGarment(id: string, _: FormState, formData: FormData
   if (!details || "error" in details) return details;
   const { closet } = await requireSession();
   await closet.updateGarment(id, details);
-  redirect("/");
+  redirect((await closet.garment(id))?.wished ? "/wishlist" : "/");
 }
 
 /** Reads the colour, brand and so on from a photo. Null when it can't: people can always type them in. */
@@ -103,7 +168,7 @@ export async function describePhoto(formData: FormData): Promise<Details | null>
   });
 }
 
-export type LinkDetails = { error: string } | (Pick<Details, "name" | "brand" | "colour"> & { photo: string | null });
+export type LinkDetails = { error: string } | (Pick<Details, "name" | "brand" | "colour"> & { price: string | null; photo: string | null });
 
 /** Finds the photo and details on a shop's page, so the person can see them before adding the piece. */
 export async function readShopLink(url: string): Promise<LinkDetails> {
@@ -123,7 +188,7 @@ export async function readShopLink(url: string): Promise<LinkDetails> {
 async function fetchProduct(url: string) {
   const page = await safeFetch(url, { accept: "text/html,image/*;q=0.9", maxBytes: MAX_IMAGE_BYTES });
   if (page.contentType.startsWith("image/")) {
-    return { name: null, brand: null, colour: null, image: await normaliseImage(page.body) };
+    return { name: null, brand: null, colour: null, price: null, image: await normaliseImage(page.body) };
   }
   if (page.body.length > MAX_PAGE_BYTES) return null;
 
@@ -223,6 +288,20 @@ export async function saveBodyPhoto(_: FormState, formData: FormData): Promise<F
 /** Starts a try-on, or opens the existing one if this exact look was already made. */
 export async function createLook(garmentIds: string[]): Promise<FormState> {
   const { closet } = await requireSession();
+  const started = await startLook(closet, garmentIds);
+  if ("error" in started) return started;
+  redirect(`/looks/${started.lookId}`);
+}
+
+/** Shows one wish on the person, without leaving the wishlist. */
+export async function tryWish(id: string): Promise<FormState> {
+  const { closet } = await requireSession();
+  const started = await startLook(closet, [id]);
+  refresh();
+  return "error" in started ? started : null;
+}
+
+async function startLook(closet: Closet, garmentIds: string[]): Promise<{ error: string } | { lookId: string }> {
   const { bodyPhotoId, garments } = await closet.outfit(garmentIds.slice(0, 10));
   if (!bodyPhotoId) return { error: "Add a photo of yourself first." };
   const problem = outfitProblem(garments.map((g) => g.category));
@@ -234,7 +313,7 @@ export async function createLook(garmentIds: string[]): Promise<FormState> {
     .digest("hex");
 
   const existing = await closet.findRender(cacheKey);
-  if (existing && !existing.retryable) redirect(`/looks/${existing.id}`);
+  if (existing && !existing.retryable) return { lookId: existing.id };
   if (existing && existing.attempts >= MAX_ATTEMPTS) {
     return { error: "This look has failed three times. Try different clothes or a new photo of yourself." };
   }
@@ -246,7 +325,7 @@ export async function createLook(garmentIds: string[]): Promise<FormState> {
     renderId = existing.id;
     if (!(await closet.retryRender(existing.id, existing.attempts))) {
       await closet.refundPicture(); // A double tap got here first.
-      redirect(`/looks/${renderId}`);
+      return { lookId: renderId };
     }
   } else {
     const started = await closet.startRender(
@@ -256,13 +335,14 @@ export async function createLook(garmentIds: string[]): Promise<FormState> {
     );
     if (!started) {
       await closet.refundPicture(); // A double tap got here first.
-      redirect("/looks");
+      const theirs = await closet.findRender(cacheKey);
+      return theirs ? { lookId: theirs.id } : { error: "That didn't start. Try again." };
     }
     renderId = started;
   }
 
   after(() => runRender({ closet, provider, renderId, bodyPhotoId, garments }));
-  redirect(`/looks/${renderId}`);
+  return { lookId: renderId };
 }
 
 async function limitReached(closet: Closet, provider: TryOnProvider) {
@@ -312,6 +392,47 @@ async function runRender({ closet, provider, renderId, bodyPhotoId, garments }: 
     await closet.failRender(renderId, "The try-on didn't work this time.");
     if (provider.id !== "sample") await closet.refundPicture();
   }
+}
+
+/** Asks for the pieces that would do the most for this closet. */
+export async function suggest(shopsFor: ShopsFor): Promise<FormState> {
+  if (!["men", "women", "both"].includes(shopsFor)) return { error: "Choose what you shop for." };
+  const { closet } = await requireSession();
+  if (!env.geminiApiKey) return { error: "Suggestions need an AI key, and this copy of the app doesn't have one." };
+  if (!(await claimRead(env.readsPerDay))) return { error: "That's all the suggestions for today. Come back tomorrow." };
+  const owned = await closet.garments();
+  try {
+    const items = await suggestPieces(owned, shopsFor);
+    if (!items.length) throw new Error("No usable suggestions");
+    await closet.saveSuggestions({ shopsFor, items, basedOn: owned.map((g) => g.id).join() });
+  } catch (error) {
+    console.error("Suggestions failed:", error);
+    return { error: "No ideas came back this time. Try again." };
+  }
+  refresh();
+  return null;
+}
+
+/** Makes a one-time link that joins two closets once the other person agrees. */
+export async function inviteFriend(kind: FriendKind): Promise<{ error: string } | { link: string }> {
+  if (kind !== "partner" && kind !== "friend") return { error: "Choose partner or friend." };
+  const { closet } = await requireSession();
+  const token = await closet.inviteFriend(kind);
+  if (!token) return { error: "You have ten links waiting to be used. They run out after 7 days." };
+  return { link: new URL(`/join/${token}`, env.appUrl).href };
+}
+
+export async function acceptInvite(token: string): Promise<FormState> {
+  const { closet } = await requireSession();
+  const friendId = await closet.acceptInvite(String(token));
+  if (!friendId) return { error: "This link has been used or has run out. Ask for a new one." };
+  redirect(`/people/${friendId}`);
+}
+
+export async function unfriend(friendId: string) {
+  const { closet } = await requireSession();
+  if (isUuid(friendId)) await closet.unfriend(friendId);
+  redirect("/people");
 }
 
 /** Removes every photo, garment, look and the account itself. */

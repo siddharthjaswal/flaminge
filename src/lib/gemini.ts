@@ -35,13 +35,15 @@ export async function drawCutout(prompt: string, jpegs: Buffer[], ratio: Ratio) 
   return Buffer.from(data, "base64");
 }
 
-/** Reads a photo and answers in JSON. About $0.0005. */
-export async function readImage(prompt: string, jpeg: Buffer, schema: object): Promise<unknown> {
+/** Answers in JSON, from words alone or about some photos. Well under a cent. */
+export async function askJson(prompt: string, jpegs: Buffer[], schema: object, model = env.geminiTextModel): Promise<unknown> {
   const interaction = await ai().interactions.create({
-    model: env.geminiTextModel,
+    model,
     store: false,
-    input: parts(prompt, [jpeg]),
+    input: parts(prompt, jpegs),
     response_format: { type: "text", mime_type: "application/json", schema },
+    // These are small questions, and someone is waiting.
+    generation_config: { thinking_level: "low" },
   });
   return JSON.parse(interaction.output_text ?? "");
 }

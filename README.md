@@ -37,7 +37,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
     <td width="33%" valign="top">
       <img src=".github/readme/icon-link.svg" width="44" alt=""><br>
       <b>Raids the shops</b><br>
-      Paste a product link and it fetches the photo, name, brand and colour. Try it before you buy it.
+      Paste a product link and it goes on your wishlist with its photo, brand and price. Try it on before you buy it. Then let AI tell you what your closet is actually missing.
     </td>
     <td width="33%" valign="top">
       <img src=".github/readme/icon-mirror.svg" width="44" alt=""><br>
@@ -54,7 +54,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
     <td valign="top">
       <img src=".github/readme/icon-lock.svg" width="44" alt=""><br>
       <b>Keeps its mouth shut</b><br>
-      Photos are private and location data is stripped out. One button deletes the lot.
+      Photos are private and location data is stripped out. Share your closet with a partner or friend if you both agree: they see the clothes, never you. One button deletes the lot.
     </td>
     <td valign="top">
       <img src=".github/readme/icon-moon.svg" width="44" alt=""><br>
@@ -102,6 +102,7 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 | Cut-outs of clothes and people | `src/lib/cutouts.ts` |
 | Reading colour, brand and size from a photo | `src/lib/describe.ts` |
 | Shop link imports | `src/lib/import` |
+| What your closet is missing | `src/lib/suggest.ts` |
 | Every colour, day and night | `src/app/globals.css` |
 | The one door to anyone's data | `src/lib/closet.ts` |
 | Sign-in | `src/lib/auth.ts` |
@@ -118,6 +119,8 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 - **Theme:** the phone decides unless someone picks one on the You tab.
 - **Cut-outs:** one AI picture per piece and one per photo of you, each tried three times at most. The original photo is kept, it's what try-ons use, and you can go back to it.
 - **Shop links:** the shop's photo is shown before anything is saved, and the type is guessed from its name (`src/lib/guess-category.ts`). Some shops block this, so the app asks for a screenshot instead.
+- **Wishlist:** wishes are pieces with `wished` set. They keep the shop's photo, and get cut out when they're bought.
+- **Sharing:** a one-time link, good for 7 days, joins two closets once the other person agrees. Friends see clothes and wishes. Photos of people, looks and the original photo behind a cut-out are never served to them, and `pnpm test:access` checks that.
 - **Data:** screens and actions only get a closet that belongs to the signed-in person. Lint stops them reaching the database directly, and the database refuses looks made of someone else's clothes.
 - **Photos:** kept in `PHOTO_DIR`, one folder per person, with a small thumbnail beside each. The app checks who's asking before it hands one over, and the browser keeps a copy so it loads once.
 - **Changing tables:** edit `src/lib/db/schema.ts`, then run `pnpm db:generate` and `pnpm db:migrate`.

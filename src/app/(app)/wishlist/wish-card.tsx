@@ -1,0 +1,108 @@
+"use client";
+
+import Link from "next/link";
+import { useState, useTransition } from "react";
+import { gotWish, tryWish } from "@/app/actions";
+import { Photo } from "@/components/photo";
+import { Scene } from "@/components/scene";
+import type { Look, Wish } from "@/lib/closet";
+
+/** How this wish looked on them, if it has been tried. */
+export type Tried = Pick<Look, "id" | "state" | "imageUrl" | "isCutout">;
+type Props = { wish: Wish; look: Tried | null; hasPhoto: boolean; hasClothes: boolean };
+
+const pill =
+  "flex min-h-11 w-full items-center justify-center rounded-full bg-accent px-4 text-center font-semibold text-on-accent disabled:opacity-60";
+const small = "min-h-11 underline decoration-1 underline-offset-4 disabled:opacity-60 inline-flex items-center";
+
+export function WishCard({ wish, look, hasPhoto, hasClothes }: Props) {
+  const [error, setError] = useState<string | null>(null);
+  const [trying, startTrying] = useTransition();
+  const [buying, startBuying] = useTransition();
+  const worn = look?.state === "done" && look.imageUrl;
+  const working = trying || look?.state === "working";
+  const about = [wish.brand, wish.price].filter(Boolean).join(", ");
+
+  return (
+    <article className="flex h-full flex-col">
+      <div className="relative">
+        {worn ? (
+          <>
+            <Link href={`/looks/${look.id}`} aria-label={`Open the look with ${wish.name}`} className="block">
+              <Scene src={worn} alt={`You wearing ${wish.name}`} isCutout={look.isCutout} className="aspect-[3/4] w-full" />
+            </Link>
+            <Photo
+              src={wish.imageUrl}
+              alt=""
+              className="absolute bottom-2 left-2 h-16 w-13 bg-card object-cover p-1 lg:h-20 lg:w-16"
+            />
+          </>
+        ) : (
+          <Photo
+            src={wish.imageUrl}
+            alt=""
+            className={`aspect-[3/4] w-full bg-card object-contain p-2 ${working ? "opacity-60" : ""}`}
+          />
+        )}
+        {working && (
+          <p
+            role="status"
+            className="absolute inset-x-0 bottom-4 mx-auto w-fit rounded-full bg-pick px-3 py-1 text-sm font-semibold text-on-pick"
+          >
+            Getting dressed
+          </p>
+        )}
+      </div>
+
+      <h2 className="mt-3 line-clamp-2 leading-snug font-semibold">
+        <Link href={`/clothes/${wish.id}`} className="underline-offset-4 hover:underline">
+          {wish.name}
+        </Link>
+      </h2>
+      {about && <p className="text-sm">{about}</p>}
+      {error && (
+        <p role="alert" className="mt-2 text-sm font-semibold text-alert">
+          {error}
+        </p>
+      )}
+
+      <div className="mt-auto pt-3">
+        {!hasPhoto ? (
+          <Link href="/you" className={pill}>
+            Add your photo
+          </Link>
+        ) : worn ? (
+          hasClothes && (
+            <Link href={`/?try=${wish.id}`} className={pill}>
+              Style it
+            </Link>
+          )
+        ) : (
+          <button
+            type="button"
+            disabled={working}
+            onClick={() => startTrying(async () => setError((await tryWish(wish.id))?.error ?? null))}
+            className={pill}
+          >
+            {look?.state === "failed" ? "Try again" : "Try it on"}
+          </button>
+        )}
+        <div className="flex flex-wrap gap-x-4 text-sm">
+          {wish.sourceUrl && (
+            <a href={wish.sourceUrl} target="_blank" rel="noreferrer" className={small}>
+              Shop
+            </a>
+          )}
+          <button
+            type="button"
+            disabled={buying}
+            onClick={() => startBuying(async () => void (await gotWish(wish.id)))}
+            className={small}
+          >
+            {buying ? "Moving" : "I bought it"}
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}

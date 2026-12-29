@@ -5,6 +5,7 @@ import { addGarment, describePhoto, readShopLink } from "@/app/actions";
 import { alertBox, primaryButton, quietButton, screenTitle } from "@/components/button";
 import { DetailFields, field, NO_DETAILS, type DetailValues } from "@/components/detail-fields";
 import { PhotoButtons } from "@/components/photo-buttons";
+import { Segmented } from "@/components/segmented";
 import type { Category } from "@/lib/categories";
 import { guessCategory } from "@/lib/guess-category";
 import { shrinkPhoto } from "@/lib/shrink-photo";
@@ -13,16 +14,18 @@ import { Stage } from "./stage";
 type Picked = { file: File; preview: string };
 /** Who filled a field in. A later answer only replaces one that is no more certain than itself. */
 const FROM = { photo: 1, shop: 2, person: 3 };
-type Props = { sharedUrl: string; kind: Category | null };
+type Props = { sharedUrl: string; kind: Category | null; wanted: boolean };
 
 /** Next.js keeps this page alive in the background, so start a clean form after each visit. */
 export function AddForm(props: Props) {
   const [visit, setVisit] = useState(0);
   useEffect(() => () => setVisit((v) => v + 1), []);
-  return <Form key={`${visit} ${props.sharedUrl} ${props.kind}`} {...props} />;
+  return <Form key={`${visit} ${props.sharedUrl} ${props.kind} ${props.wanted}`} {...props} />;
 }
 
-function Form({ sharedUrl, kind }: Props) {
+function Form({ sharedUrl, kind, wanted }: Props) {
+  const [wished, setWished] = useState(wanted);
+  const [price, setPrice] = useState("");
   const [picked, setPicked] = useState<Picked | null>(null);
   const [link, setLink] = useState(sharedUrl);
   const [values, setValues] = useState<DetailValues>({ ...NO_DETAILS, category: kind });
@@ -73,7 +76,8 @@ function Form({ sharedUrl, kind }: Props) {
       setError(null);
       const found = await readShopLink(url.trim());
       if ("error" in found) return setError(found.error);
-      const { photo, ...details } = found;
+      const { photo, price: shopPrice, ...details } = found;
+      setPrice(shopPrice ?? "");
       fill({ ...details, category: guessCategory(found.name ?? "") }, FROM.shop);
       if (picked) return; // Keep the person's own photo and take only the details.
       if (!photo) return setError("This shop kept its photo to itself. Take a screenshot of the item and add that.");
@@ -89,6 +93,8 @@ function Form({ sharedUrl, kind }: Props) {
     const formData = new FormData();
     formData.set("photo", picked.file);
     formData.set("source_url", link);
+    formData.set("price", price);
+    if (wished) formData.set("wished", "yes");
     for (const [key, value] of Object.entries(values)) formData.set(key, value ?? "");
     startSaving(async () => setError((await addGarment(formData))?.error ?? null));
   }
@@ -150,6 +156,16 @@ function Form({ sharedUrl, kind }: Props) {
       </div>
 
       <div className="flex flex-col gap-5 lg:col-start-2 lg:gap-6">
+        <Segmented
+          legend="Do you have it?"
+          name="wished"
+          value={wished ? "want" : "own"}
+          onChange={(choice) => setWished(choice === "want")}
+          options={[
+            ["own", "I have it"],
+            ["want", "I want it"],
+          ]}
+        />
         <div>
           <label htmlFor="link" className="mb-2 block font-semibold">
             Shop link (optional)
@@ -204,7 +220,7 @@ function Form({ sharedUrl, kind }: Props) {
           {error}
         </p>
         <button disabled={saving || (finding && !picked)} className={primaryButton}>
-          {saving ? "Adding" : "Add to closet"}
+          {saving ? "Adding" : wished ? "Add to wishlist" : "Add to closet"}
         </button>
       </div>
     </form>

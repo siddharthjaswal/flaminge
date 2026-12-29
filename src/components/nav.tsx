@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 const LINKS = [
   { href: "/", label: "Closet" },
+  { href: "/wishlist", label: "Wishlist" },
   { href: "/add", label: "Add" },
   { href: "/looks", label: "Looks" },
   { href: "/you", label: "You" },
@@ -33,7 +34,10 @@ function Links({ pathname }: { pathname: string }) {
   return (
     <ul className="mx-auto flex max-w-md lg:gap-2">
       {LINKS.map(({ href, label }) => {
-        const current = href === "/" ? pathname === "/" || pathname.startsWith("/clothes") : pathname.startsWith(href);
+        const current =
+          href === "/"
+            ? pathname === "/" || pathname.startsWith("/clothes")
+            : pathname.startsWith(href) || (href === "/you" && /^\/(people|join)/.test(pathname));
         return (
           <li key={href} className="flex-1 lg:flex-none">
             <Link

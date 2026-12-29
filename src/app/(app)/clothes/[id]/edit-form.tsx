@@ -7,9 +7,9 @@ import { alertBox, primaryButton, quietButton, screenTitle } from "@/components/
 import { DetailFields, field, type DetailValues } from "@/components/detail-fields";
 import type { CutoutState, GarmentDetails } from "@/lib/closet";
 
-type Props = { id: string; details: GarmentDetails; cutout: CutoutState; isCutout: boolean; canRetry: boolean };
+type Props = { id: string; details: GarmentDetails; cutout: CutoutState; isCutout: boolean; canRetry: boolean; wished: boolean };
 
-export function EditForm({ id, details, cutout, isCutout, canRetry }: Props) {
+export function EditForm({ id, details, cutout, isCutout, canRetry, wished }: Props) {
   const router = useRouter();
   const [values, setValues] = useState<DetailValues>({
     name: details.name,
@@ -24,10 +24,10 @@ export function EditForm({ id, details, cutout, isCutout, canRetry }: Props) {
   const error = problem ?? state?.error;
 
   function remove() {
-    if (!window.confirm(`Remove "${details.name}" from your closet?`)) return;
+    if (!window.confirm(`Remove "${details.name}" from your ${wished ? "wishlist" : "closet"}?`)) return;
     startBusy(async () => {
       await deleteGarment(id);
-      router.replace("/");
+      router.replace(wished ? "/wishlist" : "/");
     });
   }
 
