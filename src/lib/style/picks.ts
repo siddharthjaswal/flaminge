@@ -15,6 +15,13 @@ const MOST_BASES = 1500;
  * so they aren't five versions of the same shirt. With `must`, only outfits with that piece in them.
  */
 export function topPicks(pieces: StylePiece[], context: Context, howMany = 6, skip: string[][] = [], must?: string): Pick[] {
+  return choose(rank(pieces, context, must), howMany, skip);
+}
+
+export type Ranked = { base: Styled[]; outfit: Styled[]; score: number; title: string; why: string }[];
+
+/** The slow half: every combination, best first. Worth keeping when asking the same thing again. */
+export function rank(pieces: StylePiece[], context: Context, must?: string): Ranked {
   const wanted = pieces.find((p) => p.id === must);
   const styled = (wanted ? besides(pieces, wanted) : pieces).map(style);
   const of = (category: Category) => styled.filter((s) => s.piece.category === category);
@@ -22,7 +29,7 @@ export function topPicks(pieces: StylePiece[], context: Context, howMany = 6, sk
   const bases = [...tops.flatMap((top) => bottoms.map((bottom) => [top, bottom])), ...of("one_piece").map((one) => [one])];
   const rate = (outfit: Styled[]) => scoreOutfit(outfit, context).score;
 
-  const ranked = (bases.length > MOST_BASES ? sample(bases, MOST_BASES) : bases)
+  return (bases.length > MOST_BASES ? sample(bases, MOST_BASES) : bases)
     .map((base) => ({ base, score: rate(base) }))
     .sort((a, b) => b.score - a.score)
     .slice(0, 60)
@@ -41,12 +48,15 @@ export function topPicks(pieces: StylePiece[], context: Context, howMany = 6, sk
       return { base, outfit, ...scoreOutfit(outfit, context) };
     })
     .sort((a, b) => b.score - a.score);
+}
 
+/** The quick half: spreads them out, leaving out what has been shown. */
+export function choose(ranked: Ranked, howMany: number, skip: string[][] = []): Pick[] {
   const picks: Pick[] = [];
   const used = new Map<string, number>();
   const already = skip.map(key);
   while (picks.length < howMany) {
-    let found: (typeof ranked)[number] | null = null;
+    let found: Ranked[number] | null = null;
     let foundScore = GOOD;
     for (const candidate of ranked) {
       const ids = candidate.outfit.map((o) => o.piece.id);
@@ -106,8 +116,14 @@ export function goesWith(pieces: StylePiece[], piece: StylePiece): number {
 }
 
 const key = (ids: string[]) => [...ids].sort().join();
-const best = <T,>(options: T[], rate: (option: T) => number) =>
-  options.reduce((winner, option) => (rate(option) > rate(winner) ? option : winner));
+function best<T>(options: T[], rate: (option: T) => number) {
+  let [winner, most] = [options[0], rate(options[0])];
+  for (const option of options.slice(1)) {
+    const score = rate(option);
+    if (score > most) [winner, most] = [option, score];
+  }
+  return winner;
+}
 
 /** Whether the last piece, an accessory, is as dressy as the rest and suits the place. */
 function accessoryFit(outfit: Styled[], context: Context) {

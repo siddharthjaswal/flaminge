@@ -50,9 +50,12 @@ export function timesWorn(entries: Entry[], today: Day): Record<string, number> 
 
 /** "₹3,499 " and "$49.50" as an amount and how to write it. Null when it isn't one price. */
 export function readPrice(text: string | null): { amount: number; symbol: string } | null {
-  const found = text && /^\s*([^\d\s.,-]{0,4})\s*(\d[\d,]*(?:\.\d{1,2})?)\s*([^\d\s.,-]{0,4})\s*$/.exec(text);
+  const found = text && /^\s*([^\d\s.,-]{0,4}|[a-z]{1,3}\.)\s*(\d[\d,.]*)\s*([^\d\s.,-]{0,4})\s*$/i.exec(text);
   if (!found) return null;
-  const amount = Number(found[2].replaceAll(",", ""));
+  // "1.299,00" and "12,99" on one side of the sea, "1,299.00" on the other. Three digits after either is a thousand.
+  const amount = Number(
+    /,\d{1,2}$/.test(found[2]) ? found[2].replaceAll(".", "").replace(",", ".") : found[2].replaceAll(",", "").replace(/\.(?=\d{3})/g, ""),
+  );
   return amount > 0 ? { amount, symbol: found[1] || found[3] } : null;
 }
 

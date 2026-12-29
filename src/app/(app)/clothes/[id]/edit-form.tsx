@@ -48,7 +48,7 @@ export function EditForm({ id, details, cutout, isCutout, canRetry, wished }: Pr
           className={field}
           defaultValue={details.price ?? ""}
         />
-        <span className="mt-1 block text-sm">Only you see it. Your diary works out what each wear has cost.</span>
+        <span className="mt-1 block text-sm">{wished ? "People you share closets with see this too, in case they want to buy it for you." : "Only you see it. Your diary works out what each wear has cost."}</span>
       </label>
       <label className="block">
         <span className="mb-2 block font-semibold">Shop link</span>

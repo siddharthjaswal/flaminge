@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { FlatLay } from "@/components/flat-lay";
 import { Photo } from "@/components/photo";
 import { Segmented } from "@/components/segmented";
@@ -17,8 +17,10 @@ export function Suitcase({ garments, pieces }: { garments: Garment[]; pieces: St
   const [weather, setWeather] = useState<Weather>("mild");
   const [outfits, setOutfits] = useState<Partial<Record<Occasion, number>>>({ everyday: 3 });
   const [ticked, setTicked] = useState<string[]>([]);
-  const packed = useMemo(() => packFor(pieces, { weather, outfits }), [pieces, weather, outfits]);
-  const wanted = Object.values(outfits).reduce((sum, n) => sum + n, 0);
+  // The buttons answer at once, and the case catches up.
+  const trip = useDeferredValue(useMemo(() => ({ weather, outfits }), [weather, outfits]));
+  const packed = useMemo(() => packFor(pieces, trip), [pieces, trip]);
+  const wanted = Object.values(trip.outfits).reduce((sum, n) => sum + n, 0);
   const inCase = garments.filter((g) => packed.pieceIds.includes(g.id));
   const missing = wanted - packed.outfits.length;
   const step = (occasion: Occasion, by: number) =>
@@ -39,7 +41,7 @@ export function Suitcase({ garments, pieces }: { garments: Garment[]; pieces: St
                   <span aria-live="polite" className="w-6 text-center tabular-nums">
                     {n}
                   </span>
-                  <Step label={`One more for ${label.toLowerCase()}`} sign="more" disabled={wanted >= MOST} onClick={() => step(occasion, 1)} />
+                  <Step label={`One more for ${label.toLowerCase()}`} sign="more" disabled={Object.values(outfits).reduce((sum, n) => sum + n, 0) >= MOST} onClick={() => step(occasion, 1)} />
                 </span>
               </li>
             );

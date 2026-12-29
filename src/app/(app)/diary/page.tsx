@@ -27,8 +27,9 @@ async function Diary() {
     closet.looks(),
     closet.styleCloset(),
   ]);
+  const noted = await closet.diaryPieces(entries);
   const pictures = looks.flatMap(({ id, thumbUrl, imageUrl, isCutout }) =>
     thumbUrl && imageUrl ? [{ id, thumbUrl, imageUrl, isCutout }] : [],
   );
-  return <DiaryBoard entries={entries} garments={garments} looks={pictures} pieces={pieces} />;
+  return <DiaryBoard entries={entries} garments={garments} noted={noted} looks={pictures} pieces={pieces} />;
 }

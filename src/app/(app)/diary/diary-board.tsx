@@ -18,11 +18,12 @@ import type { StylePiece } from "@/lib/style/score";
 import { useWeather } from "@/lib/weather";
 
 type LookPicture = { id: string; thumbUrl: string; imageUrl: string; isCutout: boolean };
-type Props = { entries: Entry[]; garments: Garment[]; looks: LookPicture[]; pieces: StylePiece[] };
+type Props = { entries: Entry[]; garments: Garment[]; /** Everything the diary mentions, some of it no longer in the closet. */ noted: Garment[]; looks: LookPicture[]; pieces: StylePiece[] };
 
 const at = (day: Day) => new Date(`${day}T12:00:00Z`);
 const MONTH = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 const LONG = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const GONE = "Something that has left your closet";
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export function DiaryBoard(props: Props) {
@@ -31,12 +32,12 @@ export function DiaryBoard(props: Props) {
   return today ? <Board {...props} today={today} /> : <Loading label="Turning the pages" />;
 }
 
-function Board({ entries, garments, looks, pieces, today }: Props & { today: Day }) {
+function Board({ entries, garments, noted, looks, pieces, today }: Props & { today: Day }) {
   const [day, setDay] = useState(today);
   const [month, setMonth] = useState(today);
   const panel = useRef<HTMLDivElement>(null);
-  const piecesOf = (entry: Entry) => entry.garmentIds.flatMap((id) => garments.find((g) => g.id === id) ?? []);
-  const on = (d: Day) => entries.filter((entry) => entry.day === d && piecesOf(entry).length > 0);
+  const piecesOf = (entry: Entry) => entry.garmentIds.flatMap((id) => noted.find((g) => g.id === id) ?? []);
+  const on = (d: Day) => entries.filter((entry) => entry.day === d);
   return (
     <>
       <div className="mt-6 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-14">
@@ -69,7 +70,7 @@ function Board({ entries, garments, looks, pieces, today }: Props & { today: Day
                         <button
                           type="button"
                           aria-pressed={d === day}
-                          aria-label={`${LONG.format(at(d))}${first ? `, ${first.day > today ? "planned" : "worn"}: ${piecesOf(first).map((g) => g.name).join(", ")}` : ""}`}
+                          aria-label={`${LONG.format(at(d))}${first ? `, ${first.day > today ? "planned" : "worn"}: ${piecesOf(first).map((g) => g.name).join(", ") || GONE}` : ""}`}
                           onClick={() => {
                             setDay(d);
                             // On a phone the day opens below the month, out of sight.
@@ -100,7 +101,7 @@ function Board({ entries, garments, looks, pieces, today }: Props & { today: Day
           </table>
         </section>
         <div ref={panel} className="min-w-0 scroll-mt-4">
-          <DayPanel key={day} {...{ day, today, garments, looks, pieces, entries }} worn={on(day)} />
+          <DayPanel key={day} {...{ day, today, garments, noted, looks, pieces, entries }} worn={on(day)} />
         </div>
       </div>
       <Habits {...{ entries, garments, today }} />
@@ -127,10 +128,10 @@ function Thumb({ entry, garments, looks }: { entry: Entry; garments: Garment[]; 
 const relative = (day: Day, today: Day) =>
   ({ "-1": "Yesterday", "0": "Today", "1": "Tomorrow" })[String(daysBetween(today, day))] ?? LONG.format(at(day));
 
-type PanelProps = { day: Day; today: Day; worn: Entry[]; garments: Garment[]; looks: LookPicture[]; pieces: StylePiece[]; entries: Entry[] };
+type PanelProps = { day: Day; today: Day; worn: Entry[]; garments: Garment[]; noted: Garment[]; looks: LookPicture[]; pieces: StylePiece[]; entries: Entry[] };
 
 /** One day: what's in it, and a few outfits that would suit it. */
-function DayPanel({ day, today, worn, garments, looks, pieces, entries }: PanelProps) {
+function DayPanel({ day, today, worn, garments, noted, looks, pieces, entries }: PanelProps) {
   const [occasion, setOccasion] = useState<Occasion>("everyday");
   const weather = useWeather();
   const [error, setError] = useState<string | null>(null);
@@ -149,7 +150,7 @@ function DayPanel({ day, today, worn, garments, looks, pieces, entries }: PanelP
     <section aria-label={relative(day, today)} className="min-w-0">
       <h2 className="text-3xl font-semibold">{relative(day, today)}</h2>
       {worn.map((entry) => {
-        const pieces = entry.garmentIds.flatMap((id) => garments.find((g) => g.id === id) ?? []);
+        const pieces = entry.garmentIds.flatMap((id) => noted.find((g) => g.id === id) ?? []);
         const look = looks.find((l) => l.id === entry.lookId);
         return (
           <article key={entry.id} className="mt-5">
@@ -160,7 +161,7 @@ function DayPanel({ day, today, worn, garments, looks, pieces, entries }: PanelP
             ) : (
               <FlatLay garments={pieces} className="aspect-[4/5] w-full" />
             )}
-            <p className="mt-3 font-semibold">{pieces.map((g) => g.name).join(", ")}</p>
+            <p className="mt-3 font-semibold">{pieces.map((g) => g.name).join(", ") || GONE}</p>
             <button
               type="button"
               disabled={pending}

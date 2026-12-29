@@ -19,7 +19,8 @@ type Props = {
 
 /** Their whole closet at once, one tap a piece. Picking a dress takes off the top and bottom. */
 export function PickOutfit({ garments, picked, save, onSave }: Props) {
-  const [chosen, setChosen] = useState(picked);
+  // Something picked earlier may have left the closet since, or gone back to its owner.
+  const [chosen, setChosen] = useState(() => picked.filter((id) => garments.some((g) => g.id === id)));
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   if (!garments.length) {

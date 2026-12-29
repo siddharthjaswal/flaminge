@@ -315,9 +315,10 @@ export function closetOf(userId: string) {
 
   /** Takes copies of someone's clothes out of the closets they're in, pictures and all. */
   async function takeBack(where: SQL | undefined) {
-    const copies = await db().delete(garment).where(and(not(isMyOwn), where)).returning();
-    await Promise.all(copies.flatMap((c) => [c.photoId, c.cutoutId].map((id) => id && deletePhoto(c.userId, id))));
+    await deleteFiles(await db().delete(garment).where(and(not(isMyOwn), where)).returning());
   }
+  const deleteFiles = (rows: GarmentRow[]) =>
+    Promise.all(rows.flatMap((g) => [g.photoId, g.cutoutId].map((id) => id && deletePhoto(g.userId, id))));
 
   // Both tables have the same photo and cut-out columns, and those are all this touches.
   const cutoutPlace = (target: CutoutTarget) =>
@@ -378,7 +379,15 @@ export function closetOf(userId: string) {
       const tried = await db()
         .select({ copyId: loan.copyId })
         .from(loan)
-        .where(and(eq(loan.borrowerId, userId), isNull(loan.askedAt), isNull(loan.lentAt)))
+        .where(
+          and(
+            eq(loan.borrowerId, userId),
+            isNull(loan.askedAt),
+            isNull(loan.lentAt),
+            // Looks keep what they were made with.
+            notExists(db().select({ id: renderGarment.garmentId }).from(renderGarment).where(eq(renderGarment.garmentId, loan.copyId))),
+          ),
+        )
         .orderBy(desc(loan.createdAt))
         .offset(MOST_TRIED - 1);
       if (tried.length) await takeBack(and(mine.garment, inArray(garment.id, tried.map((t) => t.copyId))));
@@ -386,7 +395,15 @@ export function closetOf(userId: string) {
       const { name, category, type, wornBy, swatches, colour, brand, size } = piece.row;
       const [photoId, cutoutId] = await Promise.all([savePhoto(userId, await flatten(webp)), saveCutout(userId, webp)]);
       try {
-        return await db().transaction(async (tx) => {
+        const made = await db().transaction(async (tx) => {
+          // Held until this is done, so a friendship or a piece that's just ending can't leave a copy behind.
+          const [still] = await tx
+            .select({ id: garment.id })
+            .from(garment)
+            .innerJoin(friendship, and(eq(friendship.userId, userId), eq(friendship.friendId, garment.userId)))
+            .where(and(eq(garment.id, garmentId), eq(garment.wished, false)))
+            .for("share");
+          if (!still) return null;
           const [copy] = await tx
             .insert(garment)
             .values({
@@ -397,6 +414,8 @@ export function closetOf(userId: string) {
           const [row] = await tx.insert(loan).values({ garmentId, borrowerId: userId, copyId: copy.id }).returning();
           return { id: row.id, copyId: copy.id };
         });
+        if (!made) await Promise.all([photoId, cutoutId].map((id) => deletePhoto(userId, id)));
+        return made;
       } catch (error) {
         await Promise.all([photoId, cutoutId].map((id) => deletePhoto(userId, id)));
         const theirs = await had(); // A double tap got here first.
@@ -475,7 +494,7 @@ export function closetOf(userId: string) {
     },
 
     async garmentCount() {
-      const [row] = await db().select({ n: count() }).from(garment).where(mine.garment);
+      const [row] = await db().select({ n: count() }).from(garment).where(and(mine.garment, isMyOwn));
       return row.n;
     },
 
@@ -542,6 +561,12 @@ export function closetOf(userId: string) {
         .from(diary)
         .where(and(eq(diary.userId, userId), gte(diary.day, addDays(dayOf(new Date()), -400))))
         .orderBy(diary.day, diary.createdAt);
+    },
+
+    /** What's in those days, even a borrowed piece that has gone back since. */
+    async diaryPieces(entries: Entry[]): Promise<Garment[]> {
+      const ids = [...new Set(entries.flatMap((e) => e.garmentIds))];
+      return ids.length ? (await garmentsWhere(ids)).map((g) => toGarment(g)) : [];
     },
 
     /** False when a piece isn't theirs, or the day is already full. The same outfit twice in a day counts once. */
@@ -644,14 +669,16 @@ export function closetOf(userId: string) {
 
     /** Only their own. A friend's goes back with `endLoan`. */
     async removeGarment(id: string) {
-      const [own] = await db().select({ id: garment.id }).from(garment).where(and(mine.garment, isMyOwn, eq(garment.id, id)));
-      if (!own) return;
-      await takeBack(inArray(garment.id, db().select({ id: loan.copyId }).from(loan).where(eq(loan.garmentId, id))));
-      const [row] = await db()
-        .delete(garment)
-        .where(and(mine.garment, eq(garment.id, id)))
-        .returning();
-      if (row) await deletePictures(row);
+      const gone = await db().transaction(async (tx) => {
+        const [own] = await tx.select({ id: garment.id }).from(garment).where(and(mine.garment, isMyOwn, eq(garment.id, id))).for("update");
+        if (!own) return [];
+        const copies = await tx
+          .delete(garment)
+          .where(and(not(isMyOwn), inArray(garment.id, tx.select({ id: loan.copyId }).from(loan).where(eq(loan.garmentId, id)))))
+          .returning();
+        return [...copies, ...(await tx.delete(garment).where(eq(garment.id, id)).returning())];
+      });
+      await deleteFiles(gone);
     },
 
     /** What still shows its background: never cut out, or it failed and is worth another try. */
@@ -1274,6 +1301,15 @@ export function closetOf(userId: string) {
     /** Ends it for both, straight away, along with any pictures they are in together. */
     async unfriend(friendId: string) {
       await deleteTogethers(await sharedTogethers(friendId));
+      // First of all, so nothing new can be shared while the rest is tidied up.
+      await db()
+        .delete(friendship)
+        .where(
+          or(
+            and(eq(friendship.userId, userId), eq(friendship.friendId, friendId)),
+            and(eq(friendship.userId, friendId), eq(friendship.friendId, userId)),
+          ),
+        );
       await takeBack(
         or(and(mine.garment, eq(garment.lentBy, friendId)), and(eq(garment.userId, friendId), eq(garment.lentBy, userId))),
       );
@@ -1287,14 +1323,6 @@ export function closetOf(userId: string) {
         await db().delete(eventOutfit).where(and(eq(eventOutfit.userId, guest), inArray(eventOutfit.partId, parts)));
         await db().delete(eventGuest).where(and(eq(eventGuest.userId, guest), inArray(eventGuest.eventId, hosted)));
       }
-      await db()
-        .delete(friendship)
-        .where(
-          or(
-            and(eq(friendship.userId, userId), eq(friendship.friendId, friendId)),
-            and(eq(friendship.userId, friendId), eq(friendship.friendId, userId)),
-          ),
-        );
     },
 
     /** Null unless both people agreed to share. */
@@ -1459,7 +1487,7 @@ export function closetOf(userId: string) {
         : [];
       const joined = guests.filter((g) => g.joinedAt).map((g) => g.id);
       const wanted = [...new Set(outfits.flatMap((o) => (joined.includes(o.userId) ? o.garmentIds : [])))];
-      const worn = wanted.length ? await db().select().from(garment).where(inArray(garment.id, wanted)) : [];
+      const worn = wanted.length ? await db().select().from(garment).where(and(inArray(garment.id, wanted), eq(garment.wished, false))) : [];
       const room = (g: GarmentRow): RoomPiece => ({
         id: g.id,
         name: g.name,
@@ -1520,7 +1548,8 @@ export function closetOf(userId: string) {
         .innerJoin(eventOutfit, and(eq(eventOutfit.userId, garment.userId), sql`${garment.id} = any(${eventOutfit.garmentIds})`))
         .innerJoin(eventPart, and(eq(eventPart.id, eventOutfit.partId), eq(eventPart.eventId, id)))
         .innerJoin(eventGuest, and(eq(eventGuest.eventId, id), eq(eventGuest.userId, userId), not(isNull(eventGuest.joinedAt))))
-        .where(eq(garment.cutoutId, cutoutId))
+        // A borrowed piece that has gone back is a wish again, and no longer theirs to show.
+        .where(and(eq(garment.cutoutId, cutoutId), eq(garment.wished, false)))
         .limit(1);
       return found ? readPhoto(found.ownerId, cutoutId, size) : null;
     },

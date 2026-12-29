@@ -48,3 +48,18 @@ test("packs light: more outfits than bags of clothes", () => {
   assert.ok(pieceIds.filter((id) => /Sneakers|Loafers/.test(id)).length <= 2);
   assert.equal(new Set(outfits.map((o) => [...o.ids].sort().join())).size, 5);
 });
+
+test("reads prices the way each country writes them", () => {
+  for (const [text, amount, symbol] of [["12,99 €", 12.99, "€"], ["1.299,00 €", 1299, "€"], ["€1.299", 1299, "€"], ["₹1,29,999", 129999, "₹"], ["$1,299.50", 1299.5, "$"], ["Rs. 999", 999, "Rs."]] as const)
+    assert.deepEqual(readPrice(text), { amount, symbol }, text);
+});
+
+test("packs a big closet quickly", () => {
+  const kinds = [["top", "shirt"], ["bottom", "jeans"], ["top", "kurta"], ["bottom", "trousers"], ["shoes", "sneakers"], ["outerwear", "jacket"]] as const;
+  const names = ["Navy", "White", "Olive", "Black", "Pink", "Cream", "Teal"];
+  const many = Array.from({ length: 300 }, (_, i) => ({ id: String(i), name: `${names[i % 7]} ${kinds[i % 6][1]}`, category: kinds[i % 6][0], type: kinds[i % 6][1], colour: null, swatches: null }));
+  const started = performance.now();
+  const { outfits } = packFor(many, { weather: "mild", outfits: { work: 5, everyday: 5, party: 4 } });
+  assert.equal(new Set(outfits.map((o) => [...o.ids].sort().join())).size, 14);
+  assert.ok(performance.now() - started < 1500, `${performance.now() - started}`);
+});

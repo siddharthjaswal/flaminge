@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { screenTitle } from "@/components/button";
 import { Loading } from "@/components/logo";
 import { requireSession } from "@/lib/auth";
+import { MOST_GUESTS } from "@/lib/closet";
 import { isUuid } from "@/lib/uuid";
 import { AskFriend, LeaveEvent } from "../buttons";
 import { Parts } from "./parts";
@@ -30,7 +31,7 @@ async function Room({ params }: Pick<PageProps<"/events/[id]">, "params">) {
     closet.friends(),
   ]);
   if (!room) notFound();
-  const canAsk = friends.filter((f) => !room.guests.some((g) => g.id === f.id));
+  const canAsk = room.guests.length > MOST_GUESTS ? [] : friends.filter((f) => !room.guests.some((g) => g.id === f.id));
   return (
     <>
       <h1 className={`${screenTitle} text-balance`}>{room.name}</h1>

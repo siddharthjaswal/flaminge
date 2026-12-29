@@ -944,7 +944,9 @@ export async function askForIdeas({ occasion, weather, note }: Ask): Promise<For
   const ask: Ask = { occasion, weather, note: String(note ?? "").trim().slice(0, 140) };
   const { closet } = await requireSession();
   if (!env.geminiApiKey) return { error: "Ideas need an AI key, and this copy of the app doesn't have one." };
-  const owned = await closet.garments();
+  const [hanging, wearable] = await Promise.all([closet.garments(), closet.styleCloset()]);
+  // Not what they've lent to someone.
+  const owned = hanging.filter((g) => wearable.some((w) => w.id === g.id));
   if (!coversYou(owned.map((g) => g.category))) return { error: "Add a top and a bottom first, or a one-piece." };
   if (!(await claimRead(env.readsPerDay))) return { error: "That's all the ideas for today. Come back tomorrow." };
 

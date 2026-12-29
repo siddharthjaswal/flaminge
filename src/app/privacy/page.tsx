@@ -77,7 +77,8 @@ export default function PrivacyPage() {
               wishlist. A piece that hasn&rsquo;t been cut out shows the photo you took of it. Never photos of you, or
               your looks, unless you choose to show them a look. You choose for each look, and can take it back.
               They can try your clothes on their own photo and ask to borrow them, using a copy of the cut-out. Those
-              copies go when you delete the piece, stop sharing or leave.
+              copies go when you delete the piece, stop sharing or leave. A look they made with it is a picture of them, so they
+              keep that, and can show it. If you lend them something, people at an event they wear it to see it too.
             </li>
             <li>
               <strong className="font-semibold">People at an event you joined:</strong> your first name, and the clothes you

@@ -521,8 +521,20 @@ try {
   await outsider.closet.endLoan(loanId);
   await rival.closet.endLoan(loanId);
   assert.equal((await taker.closet.garments()).length, 1, "Someone else ended a loan");
+  // Worn to an event and noted in the diary. After it goes back, the event forgets it and the diary doesn't.
+  const party = (await taker.closet.startEvent("Party", [{ name: "Party", occasion: "party", day: null }], [outsider.id]))!;
+  await outsider.closet.joinEvent(party);
+  const partOf = async () => (await outsider.closet.eventRoom(party))!.parts[0];
+  assert.ok(await taker.closet.setEventOutfit((await partOf()).id, [copyId]));
+  assert.ok(await outsider.closet.eventPhoto(party, copyPicture, "thumb"));
+  assert.ok(await taker.closet.wear([copyId], "2026-12-30", null));
   await owner.closet.endLoan(loanId);
   assert.deepEqual(await taker.closet.garments(), []);
+  assert.deepEqual((await partOf()).outfits, [], "An event still shows a saree that went back");
+  assert.equal(await outsider.closet.eventPhoto(party, copyPicture, "thumb"), null);
+  assert.equal((await taker.closet.diaryPieces(await taker.closet.diary()))[0].name, "Saree", "The diary forgot a borrowed saree");
+  assert.deepEqual(await outsider.closet.diaryPieces(await taker.closet.diary()), []);
+  assert.equal(await taker.closet.garmentCount(), 0, "Clothes only tried on took up room in the closet");
   assert.ok(await owner.closet.lend(rivalLoan));
   await owner.closet.removeGarment(saree);
   assert.deepEqual([await rival.closet.garments(), await taker.closet.garment(copyId)], [[], null], "A copy outlived the piece");
@@ -530,6 +542,19 @@ try {
   const second = (await taker.closet.tryPiece(owner.id, shawl))!;
   await owner.closet.unfriend(taker.id);
   assert.equal(await taker.closet.garment(second.copyId), null, "A copy outlived the friendship");
+  // Trying on and unfriending at the same moment, or trying on what's just being thrown out.
+  for (let i = 0; i < 6; i++) {
+    const [giver, quick] = await Promise.all([person(), person()]);
+    await quick.closet.acceptInvite((await giver.closet.inviteFriend("bestie"))!);
+    const scarf = await hang(giver, "Scarf");
+    const pause = new Promise((r) => setTimeout(r, i * 12));
+    const end = async () => (await pause, i % 2 ? giver.closet.unfriend(quick.id) : giver.closet.removeGarment(scarf));
+    const [made] = await Promise.all([quick.closet.tryPiece(giver.id, scarf), end()]);
+    if (made) assert.equal(await quick.closet.garment(made.copyId), null, "A copy slipped through");
+    assert.equal((await quick.closet.stylePieces()).length, 0);
+    await giver.closet.deleteEverything();
+    await quick.closet.deleteEverything();
+  }
   const third = (await rival.closet.tryPiece(owner.id, shawl))!;
   const thirdPicture = (await rival.closet.garment(third.copyId))!.imageUrl.split("/")[2];
   await owner.closet.deleteEverything();
