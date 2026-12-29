@@ -23,11 +23,20 @@ export default function AllClothesPage() {
 
 async function AllClothes() {
   const { closet } = await requireSession();
-  const [garments, untidy] = await Promise.all([closet.garments(), closet.untidyCount()]);
+  const [garments, untidy, body, looks] = await Promise.all([
+    closet.garments(),
+    closet.untidyCount(),
+    closet.body(),
+    closet.looks(),
+  ]);
+  // These open for free. Only looks in the photo they use now, or they'd be paid for again.
+  const made = looks
+    .filter((look) => look.state === "done" && body && look.madeAt >= body.since)
+    .map((look) => look.garments.map((g) => g.id));
   if (garments.length) {
     return (
       <Tidying untidy={env.geminiApiKey ? untidy : 0}>
-        <FindClothes garments={garments} />
+        <FindClothes garments={garments} made={made} hasPhoto={Boolean(body)} />
       </Tidying>
     );
   }

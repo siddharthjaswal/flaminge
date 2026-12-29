@@ -3,14 +3,18 @@
 import Link from "next/link";
 import { useState } from "react";
 import { quietButton } from "@/components/button";
+import { Pile } from "./pile";
 import { field } from "@/components/detail-fields";
 import { Photo } from "@/components/photo";
 import { CATEGORIES, type Category } from "@/lib/categories";
 import type { Garment } from "@/lib/closet";
 import { matches } from "@/lib/find";
 
-/** Every piece at once, narrowed down by typing or by kind. */
-export function FindClothes({ garments }: { garments: Garment[] }) {
+type Props = { garments: Garment[]; /** Outfits already tried on, which open for free. */ made: string[][]; hasPhoto: boolean };
+
+/** Every piece at once, narrowed down by typing or by kind. Tapping pieces puts them in a pile to try on. */
+export function FindClothes({ garments, made, hasPhoto }: Props) {
+  const [pile, setPile] = useState<string[]>([]);
   const [words, setWords] = useState("");
   const [kind, setKind] = useState<Category | null>(null);
   const kinds = CATEGORIES.filter((c) => garments.some((g) => g.category === c.value));
@@ -46,7 +50,9 @@ export function FindClothes({ garments }: { garments: Garment[] }) {
         )}
       </div>
       <p role="status" className="mt-4">
-        {found.length ? `${found.length} ${found.length === 1 ? "piece" : "pieces"}` : "Nothing matches that."}
+        {found.length
+          ? `${found.length} ${found.length === 1 ? "piece" : "pieces"}. Tap a few to try them on together.`
+          : "Nothing matches that."}
       </p>
       {!found.length && (
         <button
@@ -63,27 +69,57 @@ export function FindClothes({ garments }: { garments: Garment[] }) {
       <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-5 lg:gap-x-5">
         {found.map((g, i) => (
           <li key={g.id} className="min-w-0">
-            <div className={`aspect-square bg-panel ${g.isCutout ? "p-4" : ""}`}>
-              <Photo
-                eager={i < 10}
-                src={g.imageUrl}
-                alt=""
-                className={`h-full w-full ${g.isCutout ? "cloth object-contain" : "object-cover"}`}
+            <label className="block cursor-pointer has-focus-visible:outline-3 has-focus-visible:outline-offset-3">
+              <input
+                type="checkbox"
+                className="sr-only"
+                checked={pile.includes(g.id)}
+                onChange={() => setPile((p) => (p.includes(g.id) ? p.filter((id) => id !== g.id) : [...p, g.id]))}
               />
-            </div>
-            <p className="mt-2 leading-snug font-semibold">{g.name}</p>
+              <span
+                className={`relative block aspect-square bg-panel ${g.isCutout ? "p-4" : ""} ${pile.includes(g.id) ? "outline-4 -outline-offset-4 outline-title" : ""}`}
+              >
+                <Photo
+                  eager={i < 10}
+                  src={g.imageUrl}
+                  alt=""
+                  className={`h-full w-full ${g.isCutout ? "cloth object-contain" : "object-cover"}`}
+                />
+                <Tick on={pile.includes(g.id)} />
+              </span>
+              <span className="mt-2 block leading-snug font-semibold">{g.name}</span>
+            </label>
             <p className="text-sm">{g.note}</p>
-            <p className="flex gap-5">
-              <Link href={`/?wear=${g.id}`} className={`${quietButton} inline-flex items-center`}>
-                Wear it<span className="sr-only">: {g.name}</span>
-              </Link>
-              <Link href={`/clothes/${g.id}`} className={`${quietButton} inline-flex items-center`}>
-                Edit<span className="sr-only"> {g.name}</span>
-              </Link>
-            </p>
+            <Link href={`/clothes/${g.id}`} className={`${quietButton} inline-flex items-center`}>
+              Edit<span className="sr-only"> {g.name}</span>
+            </Link>
           </li>
         ))}
       </ul>
+      {pile.length > 0 && (
+        <Pile
+          pieces={pile.flatMap((id) => garments.find((g) => g.id === id) ?? [])}
+          made={made}
+          hasPhoto={hasPhoto}
+          onRemove={(id) => setPile((p) => p.filter((other) => other !== id))}
+          onClear={() => setPile([])}
+        />
+      )}
     </>
+  );
+}
+
+function Tick({ on }: { on: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`absolute top-2 right-2 grid size-7 place-items-center rounded-full border-2 ${on ? "border-title bg-title text-panel" : "border-line bg-panel"}`}
+    >
+      {on && (
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="3.5">
+          <path d="m5 12.5 4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )}
+    </span>
   );
 }

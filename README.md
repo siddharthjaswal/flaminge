@@ -49,7 +49,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
     <td valign="top">
       <img src=".github/readme/icon-looks.svg" width="44" alt=""><br>
       <b>Knows what to wear</b><br>
-      Tell it the occasion and it lays out three outfits from your own clothes. Send an outfit to the group chat as a sticker, before or after you try it on. Looks are saved, the ones you love get a heart, and the same one is never paid for twice. See one from the side and the back, or strike a pose. We respect a repeat. We don't bill for it.
+      Tell it the occasion and it lays out three outfits from your own clothes. Or tap a few pieces, compare the looks side by side, and let the group chat vote. Send an outfit to the group chat as a sticker, before or after you try it on. Looks are saved, the ones you love get a heart, and the same one is never paid for twice. See one from the side and the back, or strike a pose. We respect a repeat. We don't bill for it.
     </td>
     <td valign="top">
       <img src=".github/readme/icon-lock.svg" width="44" alt=""><br>
@@ -148,6 +148,8 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 - **Wishlist:** wishes are pieces with `wished` set. They keep the shop's photo, and get cut out when they're bought.
 - **Stickers:** from any look, or from an outfit idea before it's been tried on. Made on request as see-through 512 px squares with a white edge, under 100 KB, which is what WhatsApp and Telegram ask for. Sent from a phone's share menu, it arrives in WhatsApp as a sticker. Websites can't install whole sticker packs there.
 - **Shared looks:** off until someone makes a link. The page at `/s/…` needs no account, shows the look and what's in it, never says who it is, and stops working the moment sharing is switched off.
+- **Trying on several:** two shirts and one pair of jeans make two looks, up to four at a time. Ones already made open for free.
+- **Votes:** a link at `/v/…` shows two to four looks and takes one vote per browser, without an account. It ends after a week, or when its owner says so.
 - **Shared closets:** a one-time link, good for 7 days, joins two closets once the other person agrees. Friends see clothes and wishes. Photos of people and the original photo behind a cut-out are never served to them. Looks start private, and each one can be shown to besties or all friends; `pnpm test:access` checks that.
 - **Looks together:** two or three people who share closets. Each picks their own outfit and says yes before anyone's photo is used. One picture, paid for by whoever started it. When anyone leaves, stops sharing or deletes their account, it's deleted for everyone.
 - **Selfies:** read and drawn from memory, never written to disk. Only the drawn clothes are saved.

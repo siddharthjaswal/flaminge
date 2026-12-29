@@ -37,3 +37,27 @@ export function toggle(owned: { id: string; category: Category }[], chosen: stri
     (other === "one_piece" && (added === "top" || added === "bottom"));
   return [...chosen.filter((c) => !clashes(kindOf(c))), id];
 }
+
+type Piece = { id: string; category: Category };
+/** More than this at once is a lot of waiting and a lot of pictures. */
+export const MOST_AT_ONCE = 4;
+
+/**
+ * Every outfit a pile of pieces makes. Two shirts and a pair of jeans are two outfits, since nobody wears
+ * both shirts. Accessories go with all of them.
+ */
+export function outfitsFrom(pieces: Piece[]): string[][] {
+  const of = (category: Category) => pieces.filter((p) => p.category === category).map((p) => p.id);
+  const orNone = (ids: string[]) => (ids.length ? ids : [null]);
+  const [tops, bottoms] = [of("top"), of("bottom")];
+  const bases = [
+    ...(tops.length || bottoms.length ? orNone(tops).flatMap((top) => orNone(bottoms).map((bottom) => [top, bottom])) : []),
+    ...of("one_piece").map((id) => [id]),
+  ];
+  const extras = of("accessory");
+  return (bases.length ? bases : [[]]).flatMap((base) =>
+    orNone(of("outerwear")).flatMap((layer) =>
+      orNone(of("shoes")).map((shoes) => [...base, layer, shoes, ...extras].filter((id) => id !== null)),
+    ),
+  );
+}

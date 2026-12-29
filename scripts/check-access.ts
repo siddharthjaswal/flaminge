@@ -7,7 +7,7 @@ import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
-import { claimCheck, claimRead, closetOf, sharedLook } from "../src/lib/closet.ts";
+import { claimCheck, claimRead, closetOf, openPoll, sharedLook } from "../src/lib/closet.ts";
 import { db } from "../src/lib/db/index.ts";
 import { friendInvite, garment, problem, render, renderGarment, renderTally, user } from "../src/lib/db/schema.ts";
 import { env } from "../src/lib/env.ts";
@@ -419,6 +419,43 @@ try {
   assert.deepEqual(await p.closet.togethers(last), []);
   assert.equal(await filesOfP(), before, "Deleting an account left its face in someone else's folder");
   await Promise.all([p, r].map((x) => x.closet.deleteEverything()));
+
+  // Votes: only on your own finished looks, one per browser, and gone when they're ended or a look is deleted.
+  const [asker, other] = await Promise.all([person(), person()]);
+  const looksOf = async (x: typeof asker, n: number) =>
+    Promise.all(
+      Array.from({ length: n }, async (_, i) => {
+        const top = await x.closet.addGarment({ name: `Top ${i}`, category: "top" }, jpeg);
+        const id = (await x.closet.startRender(`poll ${i}`, "sample", [top]))!;
+        await x.closet.finishRender(id, webp, true);
+        return id;
+      }),
+    );
+  const [one, two, three] = await looksOf(asker, 3);
+  assert.equal(await other.closet.startPoll([one, two]), null, "Someone put another person's looks to a vote");
+  assert.equal(await asker.closet.startPoll([one]), null);
+  const ballot = (await asker.closet.startPoll([two, one]))!;
+  assert.ok(ballot.length >= 24, "The vote's link is too easy to guess");
+  assert.equal(await asker.closet.startPoll([one, two]), ballot, "Asking again lost the votes");
+  const open = (await openPoll(ballot))!;
+  assert.deepEqual(open.looks.map((l) => l.id).sort(), [one, two].sort());
+  assert.equal(await open.picture(three), null, "A look that isn't in the vote was shown");
+  const [v1, v2] = [randomUUID(), randomUUID()];
+  assert.equal((await open.standing(v1)).counts, null, "The count showed before voting");
+  assert.equal(await open.vote(v1, three, null), false);
+  assert.ok(await open.vote(v1, one, "Priya"));
+  assert.ok(await open.vote(v1, two, "Priya"));
+  assert.ok(await open.vote(v2, two, null));
+  assert.deepEqual((await open.standing(v1)).counts, { [one]: 0, [two]: 2 }, "Voting twice counted twice");
+  assert.deepEqual((await asker.closet.pollResults([one, two]))!.votes[two], { n: 2, names: ["Priya"] });
+  assert.equal(await other.closet.pollResults([one, two]), null, "Someone else read the votes");
+  await other.closet.stopPoll(ballot);
+  assert.ok(await openPoll(ballot), "Someone else ended the vote");
+  await asker.closet.deleteLook(one);
+  assert.equal(await openPoll(ballot), null, "A vote went on with one look");
+  await asker.closet.stopPoll(ballot);
+  for (const guess of ["", "null", one]) assert.equal(await openPoll(guess), null);
+  await Promise.all([asker, other].map((x) => x.closet.deleteEverything()));
 
   // The spending limits hold even when everyone taps at once, and across days.
   await db().delete(renderTally);

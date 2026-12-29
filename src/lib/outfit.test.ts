@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { coversYou, outfitProblem, toggle } from "./outfit.ts";
+import { coversYou, outfitProblem, outfitsFrom, toggle } from "./outfit.ts";
 
 test("an outfit has one of each kind, and a one-piece stands in for top and bottom", () => {
   assert.equal(outfitProblem(["top", "bottom", "shoes", "outerwear"]), null);
@@ -31,4 +31,16 @@ test("picking a piece takes off whatever it replaces", () => {
   assert.deepEqual(pick("3", "0"), ["0"]);
   assert.deepEqual(pick("0", "0"), []);
   assert.deepEqual(pick("0", "4", "5", "6", "7"), ["0", "5", "6", "7"]);
+});
+
+test("a pile of clothes makes every outfit it can", () => {
+  const pile = (...ids: string[]) => ids.map((id) => ({ id, category: ({ t: "top", b: "bottom", d: "one_piece", l: "outerwear", s: "shoes", a: "accessory" } as const)[id[0] as "t"] }));
+  assert.deepEqual(outfitsFrom(pile("t1", "b1", "s1", "a1")), [["t1", "b1", "s1", "a1"]]);
+  assert.deepEqual(outfitsFrom(pile("t1", "t2", "b1", "a1")), [["t1", "b1", "a1"], ["t2", "b1", "a1"]]);
+  assert.deepEqual(outfitsFrom(pile("t1", "b1", "d1", "s1")), [["t1", "b1", "s1"], ["d1", "s1"]]);
+  assert.equal(outfitsFrom(pile("t1", "t2", "b1", "b2", "s1", "s2")).length, 8);
+  assert.deepEqual(outfitsFrom(pile("s1")), [["s1"]]);
+  for (const outfit of outfitsFrom(pile("t1", "t2", "b1", "d1", "l1", "s1"))) {
+    assert.equal(outfitProblem(outfit.map((id) => pile(id)[0].category)), null);
+  }
 });

@@ -293,6 +293,35 @@ export const lookLove = pgTable(
   (t) => [primaryKey({ columns: [t.renderId, t.userId] })],
 );
 
+/** "Which one?": a few looks put to a vote, for anyone holding the link. */
+export const poll = pgTable(
+  "poll",
+  {
+    id: id(),
+    userId: owner(),
+    token: text("token").notNull().unique(),
+    renderIds: uuid("render_ids").array().notNull(),
+    createdAt: at("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("poll_user_idx").on(t.userId)],
+);
+
+/** One per browser. The voter is a random number in a cookie, which says nothing about who they are. */
+export const pollVote = pgTable(
+  "poll_vote",
+  {
+    pollId: uuid("poll_id")
+      .notNull()
+      .references(() => poll.id, { onDelete: "cascade" }),
+    voter: uuid("voter").notNull(),
+    renderId: uuid("render_id").notNull(),
+    /** Only if they chose to say. */
+    name: text("name"),
+    at: at("at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.pollId, t.voter] })],
+);
+
 /** Two or three people in one picture. The picture is kept with the person who started it. */
 export const together = pgTable(
   "together",

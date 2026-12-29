@@ -15,6 +15,8 @@ import {
   lookLove,
   lookView,
   pictureUse,
+  poll,
+  pollVote,
   render,
   renderGarment,
   renderTally,
@@ -43,6 +45,10 @@ const MAX_VIEWS = 3;
 /** More faces than this in one picture and they start to blend. */
 export const MOST_TOGETHER = 3;
 const MAX_TOGETHERS = 20;
+const MOST_IN_POLL = 4;
+const MOST_VOTES = 200;
+/** A vote is for tonight's outfit, so its link runs out after a week. */
+const pollCutoff = () => new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 const MAX_ATTEMPTS_TOGETHER = 3;
 const friendUrl = (friendId: string, photoId: string, size: PhotoSize) => `/people/${friendId}/photos/${photoId}/${size}`;
 
@@ -630,6 +636,49 @@ export function closetOf(userId: string) {
       const photoIds = [look.photoId, ...views.flatMap((v) => v.photoIds ?? [])];
       await Promise.all(photoIds.map((photoId) => photoId && deletePhoto(userId, photoId)));
       return true;
+    },
+
+    /** Puts finished looks to a vote. Asking about the same ones again gives the same link, with its votes. */
+    async startPoll(lookIds: string[]) {
+      const ids = [...new Set(lookIds)].sort();
+      if (ids.length < 2 || ids.length > MOST_IN_POLL) return null;
+      const finished = await db()
+        .select({ id: render.id })
+        .from(render)
+        .where(and(mine.render, inArray(render.id, ids), eq(render.status, "done")));
+      if (finished.length !== ids.length) return null;
+      const already = await this.pollResults(ids);
+      if (already) return already.token;
+      const token = randomBytes(18).toString("base64url");
+      await db().insert(poll).values({ userId, token, renderIds: ids });
+      return token;
+    },
+
+    /** How the vote on exactly these looks is going, or null when it isn't running. */
+    async pollResults(lookIds: string[]) {
+      const ids = [...new Set(lookIds)].sort();
+      const [row] = await db()
+        .select()
+        .from(poll)
+        .where(and(eq(poll.userId, userId), sql`${poll.renderIds} = ${sql.param(ids, poll.renderIds)}`, gt(poll.createdAt, pollCutoff())));
+      if (!row) return null;
+      const votes = await db().select().from(pollVote).where(eq(pollVote.pollId, row.id)).orderBy(pollVote.at);
+      return {
+        token: row.token,
+        votes: Object.fromEntries(
+          ids.map((id) => {
+            const own = votes.filter((v) => v.renderId === id);
+            return [id, { n: own.length, names: own.flatMap((v) => v.name ?? []) }];
+          }),
+        ) as Record<string, { n: number; names: string[] }>,
+      };
+    },
+
+    /** The link stops working and the votes go. */
+    async stopPoll(token: string) {
+      await db()
+        .delete(poll)
+        .where(and(eq(poll.userId, userId), eq(poll.token, token)));
     },
 
     /** Starts sharing a finished look, or returns the link it already has. */
@@ -1244,6 +1293,67 @@ export async function sharedLook(token: string) {
     isCutout,
     pieces: pieces.sort((x, y) => HEAD_TO_TOE.indexOf(x.category) - HEAD_TO_TOE.indexOf(y.category)),
     picture: () => readPhoto(userId, photoId, isCutout ? "cutout" : "full"),
+  };
+}
+
+/** A vote someone started, for anyone holding its link. Null once it's over, or too few of its looks are left. */
+export async function openPoll(token: string) {
+  const [row] = await db()
+    .select()
+    .from(poll)
+    .where(and(eq(poll.token, token), gt(poll.createdAt, pollCutoff())));
+  if (!row) return null;
+  const looks = await db()
+    .select()
+    .from(render)
+    .where(and(eq(render.userId, row.userId), inArray(render.id, row.renderIds), eq(render.status, "done")));
+  if (looks.length < 2) return null;
+  const worn = await db()
+    .select({ renderId: renderGarment.renderId, id: garment.id, name: garment.name, category: garment.category })
+    .from(renderGarment)
+    .innerJoin(garment, and(eq(garment.id, renderGarment.garmentId), eq(garment.userId, row.userId)))
+    .where(inArray(renderGarment.renderId, looks.map((l) => l.id)));
+  const piecesOf = (id: string) =>
+    worn
+      .filter((w) => w.renderId === id)
+      .sort((x, y) => HEAD_TO_TOE.indexOf(x.category) - HEAD_TO_TOE.indexOf(y.category));
+  const shared = piecesOf(looks[0].id).filter((p) => looks.every((l) => piecesOf(l.id).some((q) => q.id === p.id)));
+  const sorted = looks.sort((x, y) => x.createdAt.getTime() - y.createdAt.getTime());
+  return {
+    looks: sorted.map((look) => {
+      const own = piecesOf(look.id).filter((p) => !shared.some((s) => s.id === p.id));
+      return { id: look.id, isCutout: look.isCutout, name: lookName(own.length ? own : piecesOf(look.id)) };
+    }),
+    picture: async (lookId: string) => {
+      const look = looks.find((l) => l.id === lookId);
+      if (!look?.photoId) return null;
+      const picture = await readPhoto(row.userId, look.photoId, look.isCutout ? "cutout" : "full");
+      return picture && { picture, isCutout: look.isCutout };
+    },
+    /** Their own choice, and the count once they have made one. */
+    async standing(voter: string | null) {
+      const votes = await db()
+        .select({ renderId: pollVote.renderId, voter: pollVote.voter })
+        .from(pollVote)
+        .where(eq(pollVote.pollId, row.id));
+      const mine = votes.find((v) => v.voter === voter)?.renderId ?? null;
+      const counts = Object.fromEntries(looks.map((l) => [l.id, votes.filter((v) => v.renderId === l.id).length]));
+      return { mine, counts: mine ? counts : null };
+    },
+    async vote(voter: string, lookId: string, name: string | null) {
+      if (!looks.some((l) => l.id === lookId)) return false;
+      const [{ n }] = await db().select({ n: count() }).from(pollVote).where(eq(pollVote.pollId, row.id));
+      const [before] = await db()
+        .select({ voter: pollVote.voter })
+        .from(pollVote)
+        .where(and(eq(pollVote.pollId, row.id), eq(pollVote.voter, voter)));
+      if (!before && n >= MOST_VOTES) return false;
+      await db()
+        .insert(pollVote)
+        .values({ pollId: row.id, voter, renderId: lookId, name })
+        .onConflictDoUpdate({ target: [pollVote.pollId, pollVote.voter], set: { renderId: lookId, name } });
+      return true;
+    },
   };
 }
 

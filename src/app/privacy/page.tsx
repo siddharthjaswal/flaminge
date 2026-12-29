@@ -67,7 +67,7 @@ export default function PrivacyPage() {
             <li>
               <strong className="font-semibold">Everyone else:</strong> nothing, unless you make a link to a look. Then
               anyone with that link sees the picture and what you&rsquo;re wearing, but not your name. You can switch
-              the link off.
+              the link off. The same goes for a vote, which ends by itself after a week.
             </li>
             <li>
               <strong className="font-semibold">People you share closets with:</strong> your first name, clothes and
@@ -106,7 +106,8 @@ export default function PrivacyPage() {
         <Part title="Cookies">
           <p>
             One to keep you signed in, and one that lasts a few minutes while Google signs you in. Your theme and backdrop are remembered in your browser and never
-            sent to us.
+            sent to us. If you vote on someone&rsquo;s looks, a random number is kept in your browser for a week so you
+            vote once.
           </p>
         </Part>
 

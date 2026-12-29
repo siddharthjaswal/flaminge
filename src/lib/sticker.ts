@@ -132,9 +132,26 @@ export async function linkPreview(cutout: Buffer) {
     <rect width="${W}" height="${H}" fill="url(#s)"/><circle cx="600" cy="420" r="190" fill="#ffe27a"/>
     <rect y="470" width="${W}" height="90" fill="#18c5cc"/><rect y="556" width="${W}" height="74" fill="#ffe0b0"/>
     <g fill="#2a0f45"><path transform="translate(840 210) scale(1.18)" d="${palm}"/><path transform="translate(330 300) scale(-.88 .88)" d="${palm}"/></g></svg>`);
-  const person = await sharp(cutout).resize({ height: 580 }).png().toBuffer({ resolveWithObject: true });
+  const person = await sharp(cutout).resize({ width: W - 40, height: 580, fit: "inside" }).png().toBuffer({ resolveWithObject: true });
   return sharp(sunset)
-    .composite([{ input: person.data, left: Math.round((W - person.info.width) / 2), top: 30 }])
+    .composite([{ input: person.data, left: Math.round((W - person.info.width) / 2), top: H - 20 - person.info.height }])
     .jpeg({ quality: 84 })
     .toBuffer();
+}
+
+/** A few people in a row, for a link that offers a choice. */
+export async function sideBySide(cutouts: Buffer[]) {
+  const HEIGHT = 580;
+  const GAP = 24;
+  const people = await Promise.all(
+    cutouts.map((cutout) => sharp(cutout).resize({ height: HEIGHT }).png().toBuffer({ resolveWithObject: true })),
+  );
+  const width = people.reduce((sum, p) => sum + p.info.width + GAP, -GAP);
+  let left = 0;
+  const layers = people.map((p) => {
+    const layer = { input: p.data, left, top: 0 };
+    left += p.info.width + GAP;
+    return layer;
+  });
+  return sharp({ create: { width, height: HEIGHT, channels: 4, background: CLEAR } }).composite(layers).png().toBuffer();
 }

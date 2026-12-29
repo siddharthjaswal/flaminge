@@ -8,8 +8,8 @@ import { NextResponse, type NextRequest } from "next/server";
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const isRead = request.method === "GET" || request.method === "HEAD";
-  // These need no account: the intro, the privacy page and shared looks.
-  const isOpen = pathname === "/welcome" || pathname === "/privacy" || pathname.startsWith("/s/");
+  // These need no account: the intro, the privacy page, shared looks and votes.
+  const isOpen = pathname === "/welcome" || pathname === "/privacy" || pathname.startsWith("/s/") || pathname.startsWith("/v/");
   if (!isRead || isOpen || getSessionCookie(request)) return NextResponse.next();
 
   const target = new URL("/welcome", request.url);

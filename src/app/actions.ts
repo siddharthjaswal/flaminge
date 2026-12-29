@@ -1,7 +1,8 @@
 "use server";
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { refresh } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { endSession, requireSession, signInAsGuest, startGoogleSignIn } from "@/lib/auth";
@@ -9,6 +10,7 @@ import { isCategory } from "@/lib/categories";
 import {
   claimCheck,
   claimRead,
+  openPoll,
   type Audience,
   type Closet,
   type CutoutTarget,
@@ -28,7 +30,7 @@ import { parsePublicUrl, safeFetch } from "@/lib/import/safe-fetch";
 import { guessCategory } from "@/lib/guess-category";
 import { report } from "@/lib/monitor";
 import { nextPath } from "@/lib/next-path";
-import { coversYou, outfitProblem } from "@/lib/outfit";
+import { coversYou, MOST_AT_ONCE, outfitProblem, outfitsFrom } from "@/lib/outfit";
 import { thinkOfOutfits } from "@/lib/ideas";
 import { isOccasion, isWeather, type Ask } from "@/lib/occasions";
 import { screenClothes, screenPerson, screenSelfie } from "@/lib/screen";
@@ -616,6 +618,59 @@ export async function createLook(garmentIds: string[]): Promise<FormState> {
   const started = await startLook(closet, garmentIds);
   if ("error" in started) return started;
   redirect(`/looks/${started.lookId}`);
+}
+
+/** Tries on everything a pile of pieces makes, and shows the results next to each other. */
+export async function tryOutfits(garmentIds: string[]): Promise<FormState> {
+  const { closet } = await requireSession();
+  const { garments } = await closet.outfit(garmentIds.filter(isUuid).slice(0, 30));
+  const outfits = outfitsFrom(garments);
+  if (outfits.length > MOST_AT_ONCE) return { error: `That makes ${outfits.length} looks. Pick fewer: ${MOST_AT_ONCE} at once is the most.` };
+  const lookIds: string[] = [];
+  let problem: string | null = null;
+  // One after another, so a limit stops the rest and never lets one too many through.
+  for (const outfit of outfits) {
+    const started = await startLook(closet, outfit);
+    if ("error" in started) {
+      problem = started.error;
+      break;
+    }
+    lookIds.push(started.lookId);
+  }
+  if (!lookIds.length) return { error: problem ?? "Pick at least one thing to wear." };
+  if (outfits.length === 1) redirect(`/looks/${lookIds[0]}`);
+  redirect(`/looks/compare?${new URLSearchParams({ ids: lookIds.join(), ...(problem && { missed: String(outfits.length - lookIds.length) }) })}`);
+}
+
+/** A link where friends can vote on a few looks, no account needed. */
+export async function askFriends(lookIds: string[]): Promise<{ error: string } | { link: string }> {
+  const { closet } = await requireSession();
+  const token = await closet.startPoll(lookIds.filter(isUuid));
+  if (!token) return { error: "You need at least two finished looks to ask about." };
+  refresh();
+  return { link: new URL(`/v/${token}`, env.appUrl).href };
+}
+
+export async function stopAsking(token: string) {
+  const { closet } = await requireSession();
+  await closet.stopPoll(String(token));
+  refresh();
+}
+
+const VOTER = "voter";
+
+/** Anyone with the link can vote. A random number in a cookie keeps it to one each, and lets them change it. */
+export async function vote(token: string, lookId: string, name: string): Promise<FormState> {
+  const poll = await openPoll(String(token));
+  if (!poll || !isUuid(lookId)) return { error: "This vote is over." };
+  const jar = await cookies();
+  const known = jar.get(VOTER)?.value;
+  const voter = known && isUuid(known) ? known : randomUUID();
+  const said = String(name).replace(/\s+/g, " ").trim().slice(0, 30) || null;
+  if (!(await poll.vote(voter, lookId, said))) return { error: "This vote is over." };
+  jar.set(VOTER, voter, { httpOnly: true, sameSite: "lax", secure: env.appUrl.startsWith("https"), path: "/v", maxAge: 7 * 24 * 60 * 60 });
+  refresh();
+  return null;
 }
 
 /** Starts a try-on without leaving the page: for wishes and outfit ideas. */
