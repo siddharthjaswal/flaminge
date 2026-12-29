@@ -71,7 +71,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
     <td valign="top">
       <img src=".github/readme/icon-diary.svg" width="44" alt=""><br>
       <b>Remembers so you don't</b><br>
-      A diary of what you wore and what's planned, what each wear has cost, and which pieces are sulking at the back. Going away? The suitcase packs itself, with the fewest pieces that cover it.
+      A diary of what you wore and what's planned, a whole week of outfits in one tap, what each wear has cost, and which pieces are sulking at the back. Going away? The suitcase packs itself, with the fewest pieces that cover it.
     </td>
     <td valign="top">
       <img src=".github/readme/icon-sticker.svg" width="44" alt=""><br>

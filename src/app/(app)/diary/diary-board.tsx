@@ -15,8 +15,9 @@ import { OCCASIONS, type Occasion } from "@/lib/occasions";
 import { addDays, addMonths, costPerWear, daysBetween, lastWorn, monthGrid, sameDate, timesWorn, type Day, type Entry } from "@/lib/style/diary";
 import { topPicks } from "@/lib/style/picks";
 import type { StylePiece } from "@/lib/style/score";
-import { learn, type Opinions } from "@/lib/style/taste";
+import { learn, type Opinions, type Taste } from "@/lib/style/taste";
 import { useWeather } from "@/lib/weather";
+import { WeekAhead } from "./week-ahead";
 
 type LookPicture = { id: string; thumbUrl: string; imageUrl: string; isCutout: boolean };
 type Props = { entries: Entry[]; garments: Garment[]; /** Everything the diary mentions, some of it no longer in the closet. */ noted: Garment[]; looks: LookPicture[]; pieces: StylePiece[]; opinions: Opinions };
@@ -39,6 +40,7 @@ function Board({ entries, garments, noted, looks, pieces, opinions, today }: Pro
   const panel = useRef<HTMLDivElement>(null);
   const selected = useRef<HTMLButtonElement>(null);
   const moved = useRef(false);
+  const taste = useMemo(() => learn(pieces, opinions), [pieces, opinions]);
   useEffect(() => {
     if (moved.current) selected.current?.focus();
     moved.current = false;
@@ -121,9 +123,10 @@ function Board({ entries, garments, noted, looks, pieces, opinions, today }: Pro
           </table>
         </section>
         <div ref={panel} className="min-w-0 scroll-mt-4">
-          <DayPanel key={day} {...{ day, today, garments, noted, looks, pieces, opinions, entries }} worn={on(day)} />
+          <DayPanel key={day} {...{ day, today, garments, noted, looks, pieces, taste, entries }} worn={on(day)} />
         </div>
       </div>
+      <WeekAhead {...{ today, entries, garments, pieces, taste }} />
       <Habits {...{ entries, garments, today }} />
     </>
   );
@@ -148,10 +151,10 @@ function Thumb({ entry, garments, looks }: { entry: Entry; garments: Garment[]; 
 const relative = (day: Day, today: Day) =>
   ({ "-1": "Yesterday", "0": "Today", "1": "Tomorrow" })[String(daysBetween(today, day))] ?? LONG.format(at(day));
 
-type PanelProps = { day: Day; today: Day; worn: Entry[]; garments: Garment[]; noted: Garment[]; looks: LookPicture[]; pieces: StylePiece[]; opinions: Opinions; entries: Entry[] };
+type PanelProps = { day: Day; today: Day; worn: Entry[]; garments: Garment[]; noted: Garment[]; looks: LookPicture[]; pieces: StylePiece[]; taste: Taste; entries: Entry[] };
 
 /** One day: what's in it, and a few outfits that would suit it. */
-function DayPanel({ day, today, worn, garments, noted, looks, pieces, opinions, entries }: PanelProps) {
+function DayPanel({ day, today, worn, garments, noted, looks, pieces, taste, entries }: PanelProps) {
   const [occasion, setOccasion] = useState<Occasion>("everyday");
   const weather = useWeather();
   const [error, setError] = useState<string | null>(null);
@@ -162,7 +165,6 @@ function DayPanel({ day, today, worn, garments, noted, looks, pieces, opinions, 
     const near = entries.map((e) => (e.day > day ? { ...e, day: addDays(day, -daysBetween(day, e.day)) } : e));
     return lastWorn(near, day);
   }, [entries, day]);
-  const taste = useMemo(() => learn(pieces, opinions), [pieces, opinions]);
   const picks = useMemo(
     () => topPicks(pieces, { occasion, weather, wornDaysAgo, taste }, 3, worn.map((w) => w.garmentIds)),
     [pieces, occasion, weather, wornDaysAgo, taste, worn],
