@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import { createLook, cutOutEverything } from "@/app/actions";
+import { onQuickPreviewChange, quickPreviewOn, setQuickPreview } from "@/lib/quick-preview";
 import { CATEGORIES, type Category } from "@/lib/categories";
 import type { Body, Garment, Wish } from "@/lib/closet";
 import { toggle } from "@/lib/outfit";
@@ -88,7 +89,7 @@ export function DressingRoom({ garments, body, worn, trying, start, uncut, left 
       {making && <KeepChecking />}
 
       <div className="mt-4 lg:sticky lg:top-6 lg:mt-0 lg:self-start">
-        <Mirror body={body} look={look} />
+        <Mirror body={body} look={look} wearing={chosen} />
         <BackdropSwitch className="mt-3 hidden lg:flex" />
         <div className="mt-4 hidden lg:block">
           <TryOn {...{ left, body, look, chosen, pending, error, tryOn }} />
@@ -160,8 +161,10 @@ export function DressingRoom({ garments, body, worn, trying, start, uncut, left 
   );
 }
 
-/** You, wearing the outfit if it has been tried on before. */
-function Mirror({ body, look }: { body: Body | null; look?: Worn }) {
+/** You, wearing the outfit: the finished look if there is one, or a quick preview that keeps up with the rails. */
+function Mirror({ body, look, wearing }: { body: Body | null; look?: Worn; wearing: Garment[] }) {
+  const [dressed, setDressed] = useState(false);
+  const preview = useSyncExternalStore(onQuickPreviewChange, quickPreviewOn, () => true);
   const wide = "w-full lg:h-[min(36rem,calc(100dvh-17.5rem))]";
   if (!body) {
     return (
@@ -182,7 +185,24 @@ function Mirror({ body, look }: { body: Body | null; look?: Worn }) {
         alt={look ? "You in this outfit" : "You"}
         isCutout={shown.isCutout}
         className={size}
+        wearing={look || !preview ? undefined : wearing}
+        onDressed={setDressed}
       />
+      {!look && shown.isCutout && wearing.length > 0 && (dressed || !preview) && (
+        <button
+          type="button"
+          aria-pressed={preview}
+          onClick={() => setQuickPreview(!preview)}
+          className="absolute top-1 right-1 min-h-11 px-2 text-sm"
+        >
+          <span className="flex items-center gap-1.5 rounded-pill bg-ground px-3 py-1">
+            Quick preview
+            <span aria-hidden className="font-semibold">
+              {preview ? "on" : "off"}
+            </span>
+          </span>
+        </button>
+      )}
       {!look && body.cutout === "working" && (
         <Working>Cutting you out</Working>
       )}
