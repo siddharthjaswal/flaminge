@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState, useTransition } from "react";
-import { deleteEverything, deleteGarment, saveBodyPhoto, type FormState } from "@/app/actions";
+import { deleteEverything, deleteGarment, saveBodyPhoto, signOut, type FormState } from "@/app/actions";
 import { alertBox, primaryButton, quietButton } from "@/components/button";
 import { PhotoField } from "@/components/photo-field";
 
@@ -56,6 +56,15 @@ export function RemoveGarment({ id, name }: { id: string; name: string }) {
       className={quietButton}
     >
       {pending ? "Removing" : "Remove"}
+    </button>
+  );
+}
+
+export function SignOut() {
+  const [pending, startTransition] = useTransition();
+  return (
+    <button type="button" disabled={pending} onClick={() => startTransition(() => signOut())} className={quietButton}>
+      {pending ? "Signing out" : "Sign out"}
     </button>
   );
 }

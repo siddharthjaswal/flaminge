@@ -111,7 +111,8 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 <br>
 
 - **The name:** the project is `flaminge`. The name people see is Flamingle, set in `src/lib/app.ts`.
-- **Sign-in:** signed-out visitors see `/welcome`. "Continue with Google" is a mock that creates a guest account tied to that browser. Swap it in `src/lib/auth.ts`.
+- **Sign-in:** signed-out visitors see `/welcome`. With Google keys in the settings it's real Google sign-in, for people on the invite list only (`INVITES_FILE`). Without keys the button starts a guest account tied to that browser, so you can try the app anywhere.
+- **Spending:** `RENDERS_PER_USER_PER_DAY`, `RENDERS_TOTAL_PER_DAY` and `RENDERS_EVER` cap the AI try-ons. The last one is a hard stop, and deleting an account doesn't reset it.
 - **Theme:** the phone decides unless someone picks one on the You tab.
 - **Shop links:** the shop's photo is shown before anything is saved, and the type is guessed from its name (`src/lib/guess-category.ts`). Some shops block this, so the app asks for a screenshot instead.
 - **Data:** screens and actions only get a closet that belongs to the signed-in person. Lint stops them reaching the database directly, and the database refuses looks made of someone else's clothes.
@@ -135,7 +136,7 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 4. On the server, run `sudo bash <root>/shared/root-setup.sh ip`, or give it a domain instead of `ip` to get HTTPS.
 5. From then on, `deploy/ship.sh` builds your last commit and puts it live. If the new one isn't healthy, the old one comes straight back.
 
-Visitors need a beta password until you run `open-gate.sh`. `backup.sh` copies the database and photos and keeps 14 days, so schedule it nightly.
+Visitors need a beta password until you run `open-gate.sh`. With Google sign-in on, `deploy/invite.sh add someone@gmail.com` decides who gets in. `backup.sh` copies the database and photos and keeps 14 days, so schedule it nightly.
 
 ## Before you walk out the door
 
@@ -153,9 +154,9 @@ pnpm test:access   # proves nobody can peek in your closet
 
 Gorgeous, yes. Finished, no. Before letting real people in:
 
-- [ ] Replace the mock with real Google sign-in, or clearing the browser loses the closet. Then add "Sign out".
+- [ ] Write a privacy policy, and screen uploads for photos of children and of other people.
 - [ ] Move try-ons from `after()` to a job queue, so a server restart can't drop one.
-- [ ] Set a budget cap with the AI provider. The daily limits here count rows, so deleting an account resets them.
+- [ ] Set a budget alert with the AI provider too, in case the app's own limits ever fail.
 - [ ] Give it a domain. A plain server address has no HTTPS, so photos and passwords travel in the open.
 - [ ] Copy the nightly backups somewhere other than the server itself.
 - [ ] Use a paid-tier Gemini key. Google uses free-tier content to improve its products, and nobody agreed to model for that.

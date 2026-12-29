@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -141,6 +142,9 @@ export const render = pgTable(
     unique("render_owner_key").on(t.userId, t.id),
   ],
 );
+
+/** AI try-ons made each day, across everyone. Kept apart from accounts, so deleting one never frees up budget. */
+export const renderTally = pgTable("render_tally", { day: date("day").primaryKey(), n: integer("n").notNull() });
 
 /** Both links include the owner, so the database itself refuses a look made of someone else's clothes. */
 export const renderGarment = pgTable(

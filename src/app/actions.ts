@@ -4,9 +4,9 @@ import { createHash } from "node:crypto";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { endSession, requireSession, signInAsGuest } from "@/lib/auth";
+import { endSession, requireSession, signInAsGuest, startGoogleSignIn } from "@/lib/auth";
 import { isCategory, type Category } from "@/lib/categories";
-import { allRendersSince, type Closet } from "@/lib/closet";
+import { claimPaidRender, type Closet } from "@/lib/closet";
 import { env } from "@/lib/env";
 import { normaliseImage } from "@/lib/images";
 import { readProductPage } from "@/lib/import/product-page";
@@ -22,11 +22,19 @@ const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_PAGE_BYTES = 5 * 1024 * 1024;
 const MAX_ATTEMPTS = 3;
 
-/** A mock for now. Replace signInAsGuest with the real Google flow. */
 export async function signInWithGoogle(_: FormState, formData: FormData): Promise<FormState> {
+  const next = nextPath(formData.get("next"));
+  if (env.google) redirect(await startGoogleSignIn(next));
+  // Without Google's keys the button is a mock, so the app can be tried on any machine.
   const problem = await signInAsGuest();
   if (problem) return problem;
-  redirect(nextPath(formData.get("next")));
+  redirect(next);
+}
+
+export async function signOut() {
+  await requireSession();
+  await endSession();
+  redirect("/welcome");
 }
 
 async function readPhoto(formData: FormData) {
@@ -45,6 +53,9 @@ export async function addGarment(formData: FormData): Promise<FormState> {
     .slice(0, 120);
   const link = String(formData.get("source_url") ?? "");
   const { closet } = await requireSession();
+  if ((await closet.garmentCount()) >= env.maxGarments) {
+    return { error: `Your closet is full at ${env.maxGarments} pieces. Remove something you never wear.` };
+  }
   const sourceUrl = link ? parsePublicUrl(link).href : undefined;
   await closet.addGarment({ name: name || "Untitled", category, sourceUrl }, image);
   redirect("/");
@@ -116,7 +127,7 @@ export async function createLook(garmentIds: string[]): Promise<FormState> {
   if (existing && existing.attempts >= MAX_ATTEMPTS) {
     return { error: "This look has failed three times. Try different clothes or a new photo of yourself." };
   }
-  const limited = await dailyLimitReached(closet);
+  const limited = await limitReached(closet, provider);
   if (limited) return { error: limited };
 
   let renderId: string;
@@ -137,12 +148,16 @@ export async function createLook(garmentIds: string[]): Promise<FormState> {
   redirect(`/looks/${renderId}`);
 }
 
-async function dailyLimitReached(closet: Closet) {
+async function limitReached(closet: Closet, provider: TryOnProvider) {
   const midnight = new Date();
   midnight.setUTCHours(0, 0, 0, 0);
-  const [mine, everyone] = await Promise.all([closet.rendersSince(midnight), allRendersSince(midnight)]);
-  if (mine >= env.rendersPerUserPerDay) return "You've used all of today's try-ons. Come back tomorrow.";
-  if (everyone >= env.rendersTotalPerDay) return "Try-ons are full for today. Come back tomorrow.";
+  if ((await closet.rendersSince(midnight)) >= env.rendersPerUserPerDay) {
+    return "You've used all of today's try-ons. Come back tomorrow.";
+  }
+  if (provider.id === "sample") return null; // Free, so there's no budget to protect.
+  const used = await claimPaidRender({ perDay: env.rendersTotalPerDay, ever: env.rendersEver });
+  if (used === "ever") return "Flamingle has used up its try-on budget for now. Your closet still works.";
+  if (used === "today") return "Try-ons are full for today. Come back tomorrow.";
   return null;
 }
 

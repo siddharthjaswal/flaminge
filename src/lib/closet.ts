@@ -1,8 +1,8 @@
 import "server-only";
-import { and, count, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import type { Category } from "./categories.ts";
 import { db } from "./db/index.ts";
-import { bodyPhoto, garment, render, renderGarment, user } from "./db/schema.ts";
+import { bodyPhoto, garment, render, renderGarment, renderTally, user } from "./db/schema.ts";
 import { deleteAllPhotos, deletePhoto, photoUrl, readPhoto, savePhoto } from "./photos.ts";
 
 /** A render still unfinished after this long has died with its server. */
@@ -52,6 +52,11 @@ export function closetOf(userId: string) {
   return {
     async garments() {
       return (await garmentsWhere()).map(toGarment);
+    },
+
+    async garmentCount() {
+      const [row] = await db().select({ n: count() }).from(garment).where(mine.garment);
+      return row.n;
     },
 
     async addGarment(details: { name: string; category: Category; sourceUrl?: string }, jpeg: Buffer) {
@@ -216,8 +221,21 @@ export function closetOf(userId: string) {
 
 export type Closet = ReturnType<typeof closetOf>;
 
-/** Across everyone, for the overall spending limit. Only a number leaves this function. */
-export async function allRendersSince(since: Date) {
-  const [row] = await db().select({ n: count() }).from(render).where(gte(render.startedAt, since));
-  return row.n;
+/**
+ * Counts one AI try-on against the shared budget, or says which limit is used up.
+ * The lock makes simultaneous requests take turns, so the limit can't be overshot.
+ */
+export async function claimPaidRender(limits: { perDay: number; ever: number }) {
+  return db().transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('flamingle render tally'))`);
+    const today = new Date().toISOString().slice(0, 10);
+    const rows = await tx.select().from(renderTally);
+    if (rows.reduce((sum, row) => sum + row.n, 0) >= limits.ever) return "ever" as const;
+    if ((rows.find((row) => row.day === today)?.n ?? 0) >= limits.perDay) return "today" as const;
+    await tx
+      .insert(renderTally)
+      .values({ day: today, n: 1 })
+      .onConflictDoUpdate({ target: renderTally.day, set: { n: sql`${renderTally.n} + 1` } });
+    return null;
+  });
 }

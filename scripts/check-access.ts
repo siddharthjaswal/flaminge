@@ -6,9 +6,9 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
-import { closetOf } from "../src/lib/closet.ts";
+import { claimPaidRender, closetOf } from "../src/lib/closet.ts";
 import { db } from "../src/lib/db/index.ts";
-import { garment, render, renderGarment, user } from "../src/lib/db/schema.ts";
+import { garment, render, renderGarment, renderTally, user } from "../src/lib/db/schema.ts";
 import { env } from "../src/lib/env.ts";
 import { readPhoto } from "../src/lib/photos.ts";
 
@@ -26,6 +26,7 @@ const jpeg = await sharp({ create: { width: 800, height: 1000, channels: 3, back
   .jpeg()
   .toBuffer();
 const [a, b] = await Promise.all([person(), person()]);
+const tally = await db().select().from(renderTally);
 const folder = (id: string) => join(env.photoDir, id);
 
 try {
@@ -97,8 +98,20 @@ try {
   assert.equal((await db().select().from(render).where(eq(render.userId, a.id))).length, 0);
   assert.equal((await b.closet.garments()).length, 1);
 
-  console.log("Access rules hold.");
+  // The spending limits hold even when everyone taps at once, and across days.
+  await db().delete(renderTally);
+  const limits = { perDay: 5, ever: 8 };
+  const claims = await Promise.all(Array.from({ length: 8 }, () => claimPaidRender(limits)));
+  assert.equal(claims.filter((c) => c === null).length, 5, "The daily limit was overshot");
+  assert.equal(claims.filter((c) => c === "today").length, 3);
+  await db().insert(renderTally).values({ day: "2020-01-01", n: 3 });
+  assert.equal(await claimPaidRender({ perDay: 100, ever: 8 }), "ever", "The overall limit was ignored");
+  assert.equal(await claimPaidRender({ perDay: 100, ever: 9 }), null);
+
+  console.log("Access rules and spending limits hold.");
 } finally {
   await Promise.all([a, b].map((p) => p.closet.deleteEverything()));
+  await db().delete(renderTally);
+  if (tally.length) await db().insert(renderTally).values(tally);
   await db().$client.end();
 }

@@ -20,6 +20,18 @@ export const env = {
   get photoDir() {
     return resolve(/* turbopackIgnore: true */ process.cwd(), process.env.PHOTO_DIR || ".data/photos");
   },
+  /** Null means the Google button is a mock that starts a guest account. */
+  get google() {
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+    return clientId && clientSecret ? { clientId, clientSecret } : null;
+  },
+  get invitesFile() {
+    return process.env.INVITES_FILE || null;
+  },
+  get openSignup() {
+    return process.env.OPEN_SIGNUP === "1";
+  },
   get geminiApiKey() {
     return process.env.GEMINI_API_KEY || null;
   },
@@ -31,5 +43,12 @@ export const env = {
   },
   get rendersTotalPerDay() {
     return Number(process.env.RENDERS_TOTAL_PER_DAY || 200);
+  },
+  /** The hard stop on spending: no more AI try-ons once this many have ever been made. */
+  get rendersEver() {
+    return Number(process.env.RENDERS_EVER || Infinity);
+  },
+  get maxGarments() {
+    return Number(process.env.MAX_GARMENTS || 200);
   },
 };

@@ -5,8 +5,10 @@ import { Figure } from "@/components/figure";
 import { Logo } from "@/components/logo";
 import { currentSession } from "@/lib/auth";
 import { APP_NAME } from "@/lib/app";
+import { env } from "@/lib/env";
 import { nextPath } from "@/lib/next-path";
 import type { SampleId } from "@/lib/samples";
+import { signInError } from "@/lib/sign-in-errors";
 import { SampleCloset } from "./sample-closet";
 import { SignIn } from "./sign-in";
 
@@ -85,7 +87,8 @@ export default function WelcomePage({ searchParams }: PageProps<"/welcome">) {
 }
 
 async function SignInFromLink({ searchParams }: Pick<PageProps<"/welcome">, "searchParams">) {
-  const next = nextPath((await searchParams).next);
+  const { next: wanted, error } = await searchParams;
+  const next = nextPath(wanted);
   if (await currentSession()) redirect(next);
-  return <SignIn next={next} />;
+  return <SignIn next={next} problem={signInError(error)} mock={!env.google} />;
 }
