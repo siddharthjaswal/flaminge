@@ -1,5 +1,6 @@
 import type { Occasion, Weather } from "../occasions.ts";
 import { familyOf, harmony, isNeutral, isPatterned, swatchesFromWords, type Family, type Match, type Swatch } from "./colour.ts";
+import { pairKey, type Taste } from "./taste.ts";
 import { traitsOf, type Kindish, type Traits } from "./traits.ts";
 
 /** What the engine needs to know about a piece. */
@@ -38,6 +39,8 @@ export type Context = {
   favour?: Family[];
   /** Colours someone else is already wearing. */
   avoid?: Family[];
+  /** What this person has liked and turned down before. */
+  taste?: Taste;
 };
 export type Scored = { score: number; /** A few words to know it by, from its colours. */ title: string; why: string };
 
@@ -45,7 +48,7 @@ const calledForIndian = (occasion: Occasion) => occasion === "wedding" || occasi
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
 
 /** How good an outfit is, with 1 about as good as it gets, and the best thing to say about it. */
-export function scoreOutfit(outfit: Styled[], { occasion, weather, wornDaysAgo = {}, favour = [], avoid = [] }: Context): Scored {
+export function scoreOutfit(outfit: Styled[], { occasion, weather, wornDaysAgo = {}, favour = [], avoid = [], taste }: Context): Scored {
   const clothes = outfit.filter((o) => o.piece.category !== "accessory");
   const colours = colourScore(outfit);
 
@@ -82,9 +85,14 @@ export function scoreOutfit(outfit: Styled[], { occasion, weather, wornDaysAgo =
   const themed = worn.some((f) => favour.includes(f)) ? 0.14 : 0;
   // Neutrals are nobody's. Matching someone's emerald is another story.
   const taken = main.some((o) => o.family && !isNeutral(o.family) && avoid.includes(o.family)) ? -0.2 : 0;
+  const [first, second = first] = main;
+  const learned = taste && first
+    ? (taste.pairs.get(pairKey(first.piece.id, second.piece.id)) ?? 0) +
+      (first !== second && first.family && second.family ? (taste.colours.get(pairKey(first.family, second.family)) ?? 0) : 0)
+    : 0;
   const score = Math.max(
     0,
-    0.36 * colours.score + 0.27 * suits + 0.17 * together + 0.2 * cosy + (indian ? target.indian : 0) + mixes + shoesAlone + busy + shod + themed + taken - 0.18 * recent,
+    0.36 * colours.score + 0.27 * suits + 0.17 * together + 0.2 * cosy + (indian ? target.indian : 0) + mixes + shoesAlone + busy + shod + themed + taken + learned - 0.18 * recent,
   );
   return { score, title: titleOf(colours), why: sentence(colours, outfit, { occasion, weather, suits, cosy }) };
 }

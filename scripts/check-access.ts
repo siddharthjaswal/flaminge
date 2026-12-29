@@ -450,6 +450,20 @@ try {
   assert.deepEqual(await dora.closet.diary(), []);
   await Promise.all([dora, eve].map((x) => x.closet.deleteEverything()));
 
+  // Turning a suggestion down: about your own clothes, and nobody else can see or undo it.
+  const [fussy, prying] = await Promise.all([person(), person()]);
+  const [blouse, skirt] = [await fussy.closet.addGarment({ name: "Blouse", category: "top" }, jpeg), await fussy.closet.addGarment({ name: "Skirt", category: "bottom" }, jpeg)];
+  assert.equal(await prying.closet.turnDown([blouse, skirt]), null, "Someone judged another person's clothes");
+  const no = (await fussy.closet.turnDown([blouse, skirt]))!;
+  await prying.closet.takeBackNo(no);
+  assert.deepEqual((await fussy.closet.opinions()).disliked, [[blouse, skirt]]);
+  assert.deepEqual(await prying.closet.opinions(), { liked: [], disliked: [] });
+  for (const day of ["2026-12-01", "2026-12-05"]) assert.ok(await fussy.closet.wear([blouse, skirt], day, null));
+  assert.deepEqual((await fussy.closet.opinions()).liked, [[blouse, skirt].sort()], "Wearing something again didn't count");
+  await fussy.closet.takeBackNo(no);
+  assert.deepEqual((await fussy.closet.opinions()).disliked, []);
+  await Promise.all([fussy, prying].map((x) => x.closet.deleteEverything()));
+
   // Event rooms: friends only, a yes before anything shows, and only the clothes picked for it.
   const [host, guest, plusOne, crasher] = await Promise.all([person(), person(), person(), person()]);
   for (const x of [guest, plusOne]) await x.closet.acceptInvite((await host.closet.inviteFriend("bestie"))!);

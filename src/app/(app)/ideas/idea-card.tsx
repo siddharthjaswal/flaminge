@@ -23,12 +23,14 @@ type Props = {
   showOccasion?: boolean;
   /** For a pick that isn't stored anywhere yet. */
   onSave?: () => Promise<void>;
+  /** "Not for me". Only for picks, which can be replaced by another. */
+  onNo?: () => Promise<void>;
 };
 
 const pill =
   "flex min-h-12 w-full items-center justify-center rounded-pill bg-accent px-4 text-center text-lg font-semibold text-on-accent disabled:opacity-60";
 
-export function IdeaCard({ idea, look, hasPhoto, bodyUrl, showOccasion, onSave }: Props) {
+export function IdeaCard({ idea, look, hasPhoto, bodyUrl, showOccasion, onSave, onNo }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [trying, startTrying] = useTransition();
   const [keeping, startKeeping] = useTransition();
@@ -110,6 +112,11 @@ export function IdeaCard({ idea, look, hasPhoto, bodyUrl, showOccasion, onSave }
             Change it
           </Link>
           <WearButton garmentIds={ids} lookId={look?.id ?? null} />
+          {onNo && (
+            <button type="button" disabled={keeping} onClick={() => startKeeping(onNo)} className={quietButton}>
+              Not for me
+            </button>
+          )}
           {stickers.length > 0 && (
             <button type="button" onClick={() => setStickerOpen(true)} className={quietButton}>
               Sticker

@@ -37,7 +37,7 @@ export default function PrivacyPage() {
             <li>Photos of your clothes and wishes, with their names, colours, brands, sizes and shop links.</li>
             <li>The looks and outfit ideas made for you, and anything you typed about an occasion.</li>
             <li>What you wore on which day and what a piece cost, if you note them. Friends don&rsquo;t see either.</li>
-            <li>Who you share closets with, who can see each look, which looks you loved, and any looks together or events.</li>
+            <li>Who you share closets with, who can see each look, which looks you loved, which suggestions you turned down, and any looks together or events.</li>
             <li>When you signed in and the kind of browser you used, so you stay signed in.</li>
             <li>Which days you opened the app, and any errors you ran into. We delete these after 90 days.</li>
           </ul>

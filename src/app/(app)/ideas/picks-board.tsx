@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
-import { savePick } from "@/app/actions";
+import { useMemo, useState, useTransition, type ReactNode } from "react";
+import { savePick, takeBackNo, turnDown } from "@/app/actions";
 import { quietButton } from "@/components/button";
 import { Segmented } from "@/components/segmented";
 import { useToday } from "@/components/use-today";
@@ -13,6 +13,7 @@ import { saveWeather, useWeather } from "@/lib/weather";
 import { lastWorn, type Entry } from "@/lib/style/diary";
 import { topPicks } from "@/lib/style/picks";
 import type { StylePiece } from "@/lib/style/score";
+import { learn, type Opinions } from "@/lib/style/taste";
 import { AskForm } from "./ask-form";
 import { IdeaCard } from "./idea-card";
 
@@ -26,6 +27,7 @@ type Props = {
   last: Ask | null;
   shown: string;
   diary: Entry[];
+  opinions: Opinions;
   hasStylist: boolean;
   /** Ideas from the stylist, and saved ones. */
   children: ReactNode;
@@ -34,29 +36,37 @@ const HOW_MANY = 6;
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
 
 /** Outfits from their own closet that change as they tap. Worked out right here in the browser, for free. */
-export function PicksBoard({ pieces, garments, looks, hasPhoto, bodyUrl, last, shown, diary, hasStylist, children }: Props) {
+export function PicksBoard({ pieces, garments, looks, hasPhoto, bodyUrl, last, shown, diary, opinions, hasStylist, children }: Props) {
   const today = useToday();
   const preview = useQuickPreview();
   // As it was when these were picked: noting one as worn shouldn't whisk it away.
   const [known, setKnown] = useState(diary);
   const wornDaysAgo = useMemo(() => (today ? lastWorn(known, today) : {}), [known, today]);
+  const [knownTaste, setKnownTaste] = useState(opinions);
+  const [refused, setRefused] = useState<{ id: string | null; ids: string[] }[]>([]);
+  const taste = useMemo(() => learn(pieces, knownTaste, refused.map((r) => r.ids)), [pieces, knownTaste, refused]);
+  const [said, setSaid] = useState<string | null>(null);
+  const [undoing, startUndo] = useTransition();
   const [occasion, setOccasion] = useState<Occasion>(last?.occasion ?? "everyday");
   const weather = useWeather();
   /** What has been shown for this choice so far. Asking for others starts again once everything good has had its turn. */
   const [seen, setSeen] = useState<string[][]>([]);
   const picks = useMemo(
-    () => topPicks(pieces, { occasion, weather, wornDaysAgo }, HOW_MANY, seen),
-    [pieces, occasion, weather, wornDaysAgo, seen],
+    () => topPicks(pieces, { occasion, weather, wornDaysAgo, taste }, HOW_MANY, seen),
+    [pieces, occasion, weather, wornDaysAgo, taste, seen],
   );
   const more = useMemo(
-    () => topPicks(pieces, { occasion, weather, wornDaysAgo }, 1, [...seen, ...picks.map((p) => p.ids)]).length > 0,
-    [pieces, occasion, weather, wornDaysAgo, seen, picks],
+    () => topPicks(pieces, { occasion, weather, wornDaysAgo, taste }, 1, [...seen, ...picks.map((p) => p.ids)]).length > 0,
+    [pieces, occasion, weather, wornDaysAgo, taste, seen, picks],
   );
   const choose = (next: { occasion?: Occasion; weather?: Weather }) => {
     if (next.occasion) setOccasion(next.occasion);
     if (next.weather) saveWeather(next.weather);
     setSeen([]);
+    setSaid(null);
     setKnown(diary);
+    setKnownTaste(opinions);
+    setRefused([]);
   };
 
   return (
@@ -105,9 +115,32 @@ export function PicksBoard({ pieces, garments, looks, hasPhoto, bodyUrl, last, s
         )}
       </div>
 
+      {/* Where they are, not where the page starts: the outfit they turned down can be far below. */}
+      <div role="status" className="fixed inset-x-5 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-2 mx-auto max-w-md lg:bottom-6">
+        {said && (
+          <p className="appear flex items-center justify-between gap-4 bg-ink px-4 py-1 text-ground">
+            Noted. That one won&rsquo;t come back.
+            <button
+              type="button"
+              disabled={undoing}
+              onClick={() =>
+                startUndo(async () => {
+                  await takeBackNo(said);
+                  setRefused((r) => r.filter((no) => no.id !== said));
+                  setSaid(null);
+                })
+              }
+              className={`${quietButton} shrink-0`}
+            >
+              Undo
+            </button>
+          </p>
+        )}
+      </div>
+
       {picks.length ? (
         <>
-          <ul className="mt-7 grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-7 grid grid-cols-1 [overflow-anchor:none] gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {picks.map((pick) => {
               const worn = pick.ids.flatMap((id) => garments.find((g) => g.id === id) ?? []);
               return (
@@ -118,6 +151,11 @@ export function PicksBoard({ pieces, garments, looks, hasPhoto, bodyUrl, last, s
                     hasPhoto={hasPhoto}
                     bodyUrl={bodyUrl}
                     onSave={async () => void (await savePick(pick.ids, occasion, weather))}
+                    onNo={async () => {
+                      const id = await turnDown(pick.ids);
+                      setRefused((r) => [...r, { id, ids: pick.ids }]);
+                      setSaid(id);
+                    }}
                   />
                 </li>
               );

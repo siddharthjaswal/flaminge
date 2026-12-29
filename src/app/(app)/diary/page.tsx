@@ -21,15 +21,16 @@ export default function DiaryPage() {
 
 async function Diary() {
   const { closet } = await requireSession();
-  const [entries, garments, looks, pieces] = await Promise.all([
+  const [entries, garments, looks, pieces, opinions] = await Promise.all([
     closet.diary(),
     closet.garments(),
     closet.looks(),
     closet.styleCloset(),
+    closet.opinions(),
   ]);
   const noted = await closet.diaryPieces(entries);
   const pictures = looks.flatMap(({ id, thumbUrl, imageUrl, isCutout }) =>
     thumbUrl && imageUrl ? [{ id, thumbUrl, imageUrl, isCutout }] : [],
   );
-  return <DiaryBoard entries={entries} garments={garments} noted={noted} looks={pictures} pieces={pieces} />;
+  return <DiaryBoard entries={entries} garments={garments} noted={noted} looks={pictures} pieces={pieces} opinions={opinions} />;
 }

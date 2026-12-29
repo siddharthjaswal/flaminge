@@ -163,6 +163,18 @@ export const diary = pgTable(
   (t) => [index("diary_user_day_idx").on(t.userId, t.day)],
 );
 
+/** Suggestions someone turned down, so they don't come back. */
+export const turnedDown = pgTable(
+  "turned_down",
+  {
+    id: id(),
+    userId: owner(),
+    garmentIds: uuid("garment_ids").array().notNull(),
+    at: at("at").notNull().defaultNow(),
+  },
+  (t) => [index("turned_down_user_idx").on(t.userId, t.at)],
+);
+
 /** Measurements, in centimetres, if someone chose to give them. For size advice, and heights in a look together. */
 export const measurements = pgTable("measurements", {
   userId: owner().primaryKey(),

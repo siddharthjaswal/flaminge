@@ -30,6 +30,7 @@ import {
   renderTally,
   together,
   togetherMember,
+  turnedDown,
   user,
 } from "./db/schema.ts";
 import type { Missing, NewIdea } from "./ideas.ts";
@@ -39,6 +40,7 @@ import { VIEW_KINDS, VIEWS, type ViewKind } from "./views.ts";
 import { measureColours } from "./style/measure.ts";
 import { addDays, dayOf, type Day, type Entry } from "./style/diary.ts";
 import type { StylePiece } from "./style/score.ts";
+import type { Opinions } from "./style/taste.ts";
 import type { Measured, Owned } from "./style/sizes.ts";
 import { deleteAllPhotos, deletePhoto, photoUrl, readPhoto, saveCutout, savePhoto, type PhotoSize } from "./photos.ts";
 
@@ -55,6 +57,8 @@ const MAX_VIEWS = 3;
 /** More faces than this in one picture and they start to blend. */
 export const MOST_TOGETHER = 3;
 const MAX_TOGETHERS = 20;
+/** Suggestions turned down that still count. */
+const MOST_NOES = 200;
 /** Friends' pieces tried on but not asked for. */
 const MOST_TRIED = 24;
 const MAX_EVENTS = 12;
@@ -589,6 +593,39 @@ export function closetOf(userId: string) {
       await db()
         .delete(diary)
         .where(and(eq(diary.userId, userId), eq(diary.id, entryId)));
+    },
+
+    /** What they've shown they like: hearts, outfits worn more than once, and suggestions turned down. */
+    async opinions(): Promise<Opinions> {
+      const [hearted, worn, no] = await Promise.all([
+        db()
+          .select({ ids: sql<string[]>`array_agg(${renderGarment.garmentId}::text)` })
+          .from(render)
+          .innerJoin(renderGarment, eq(renderGarment.renderId, render.id))
+          .where(and(mine.render, render.favourite))
+          .groupBy(render.id),
+        this.diary(),
+        db().select({ ids: turnedDown.garmentIds }).from(turnedDown).where(eq(turnedDown.userId, userId)).orderBy(desc(turnedDown.at)).limit(MOST_NOES),
+      ]);
+      const today = dayOf(new Date());
+      const outfits = worn.filter((e) => e.day <= today).map((e) => [...e.garmentIds].sort().join());
+      const again = [...new Set(outfits.filter((o, i) => outfits.indexOf(o) !== i))].map((o) => o.split(","));
+      return { liked: [...hearted.map((h) => h.ids), ...again], disliked: no.map((n) => n.ids) };
+    },
+
+    /** Returns its id, for changing their mind. Null when a piece isn't theirs. */
+    async turnDown(garmentIds: string[]) {
+      const own = garmentIds.length ? await garmentsWhere(garmentIds) : [];
+      if (!own.length || own.length !== new Set(garmentIds).size) return null;
+      const [row] = await db().insert(turnedDown).values({ userId, garmentIds }).returning();
+      // Only the latest count, so there's no use in keeping more.
+      const old = db().select({ id: turnedDown.id }).from(turnedDown).where(eq(turnedDown.userId, userId)).orderBy(desc(turnedDown.at)).offset(MOST_NOES);
+      await db().delete(turnedDown).where(inArray(turnedDown.id, old));
+      return row.id;
+    },
+
+    async takeBackNo(id: string) {
+      await db().delete(turnedDown).where(and(eq(turnedDown.userId, userId), eq(turnedDown.id, id)));
     },
 
     async measured(): Promise<Measured | null> {

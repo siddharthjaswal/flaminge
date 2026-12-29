@@ -6,6 +6,7 @@ import { createLook, cutOutEverything } from "@/app/actions";
 import { lastWorn, type Entry } from "@/lib/style/diary";
 import { topPicks } from "@/lib/style/picks";
 import type { StylePiece } from "@/lib/style/score";
+import { learn, type Opinions } from "@/lib/style/taste";
 import { useWeather } from "@/lib/weather";
 import { useToday } from "./use-today";
 import { setQuickPreview, useQuickPreview } from "@/lib/quick-preview";
@@ -38,11 +39,12 @@ type Props = {
   /** What the style engine can pick from, and when each was last worn. */
   pieces: StylePiece[];
   diary: Entry[];
+  opinions: Opinions;
   /** AI pictures this person can still have, or null when there's no limit. */
   left: number | null;
 };
 
-export function DressingRoom({ garments, body, worn, trying, start, uncut, pieces, diary, left }: Props) {
+export function DressingRoom({ garments, body, worn, trying, start, uncut, pieces, diary, opinions, left }: Props) {
   const of = (category: Category) => garments.filter((g) => g.category === category);
   const hasSeparates = of("top").length + of("bottom").length > 0;
   const hasOnePieces = of("one_piece").length > 0;
@@ -75,7 +77,7 @@ export function DressingRoom({ garments, body, worn, trying, start, uncut, piece
   const [shown, setShown] = useState<string[][]>([]);
   /** Puts together the next good outfit. Starts over once they've all had a turn. */
   function dressMe() {
-    const context = { occasion: "everyday", weather, wornDaysAgo: today ? lastWorn(diary, today) : {} } as const;
+    const context = { occasion: "everyday", weather, wornDaysAgo: today ? lastWorn(diary, today) : {}, taste: learn(pieces, opinions) } as const;
     const next = (skip: string[][]) => topPicks(pieces, context, 1, skip, trying?.id)[0]?.ids;
     const fresh = next(shown);
     const ids = fresh ?? next([]);

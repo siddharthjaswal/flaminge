@@ -31,13 +31,14 @@ export default function IdeasPage() {
 
 async function Ideas() {
   const { closet } = await requireSession();
-  const [owned, pieces, { last, ideas }, looks, body, diary] = await Promise.all([
+  const [owned, pieces, { last, ideas }, looks, body, diary, opinions] = await Promise.all([
     closet.garments(),
     closet.styleCloset(),
     closet.ideas(),
     closet.looks(),
     closet.body(),
     closet.diary(),
+    closet.opinions(),
   ]);
   const kinds = owned.map((g) => g.category);
   if (!coversYou(kinds)) {
@@ -83,6 +84,7 @@ async function Ideas() {
         last={last?.ask ?? null}
         shown={fresh.map(({ idea }) => idea.id).join()}
         diary={diary}
+        opinions={opinions}
         hasStylist={Boolean(env.geminiApiKey)}
       >
 

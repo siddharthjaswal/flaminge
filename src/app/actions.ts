@@ -759,6 +759,20 @@ export async function savePick(garmentIds: string[], occasion: Occasion, weather
   return null;
 }
 
+/** "Not for me" on a suggestion. Gives back an id, to undo it with. */
+export async function turnDown(garmentIds: string[]): Promise<string | null> {
+  const { closet } = await requireSession();
+  const id = await closet.turnDown(garmentIds.map(String).filter(isUuid).slice(0, 12));
+  refresh();
+  return id;
+}
+
+export async function takeBackNo(id: string) {
+  const { closet } = await requireSession();
+  if (isUuid(id)) await closet.takeBackNo(id);
+  refresh();
+}
+
 export async function favouriteLook(id: string, favourite: boolean) {
   const { closet } = await requireSession();
   if (isUuid(id)) await closet.favouriteLook(id, favourite === true);

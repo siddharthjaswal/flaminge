@@ -25,7 +25,7 @@ export default function ClosetPage({ searchParams }: PageProps<"/">) {
 async function Closet({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const { closet } = await requireSession();
   const { try: wishId, wear } = await searchParams;
-  const [owned, body, looks, uncut, used, trying, friends, togethers, events, loans, pieces, diary] = await Promise.all([
+  const [owned, body, looks, uncut, used, trying, friends, togethers, events, loans, pieces, diary, opinions] = await Promise.all([
     closet.garments(),
     closet.body(),
     closet.looks(),
@@ -38,6 +38,7 @@ async function Closet({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
     closet.loans(),
     closet.stylePieces(),
     closet.diary(),
+    closet.opinions(),
   ]);
   // A wish or a friend's piece being styled hangs among the clothes they own.
   const garments = trying ? [trying, ...owned] : owned;
@@ -67,7 +68,7 @@ async function Closet({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
         )}
         <DressingRoom
           key={key}
-          {...{ garments, body, worn, trying, start, diary }}
+          {...{ garments, body, worn, trying, start, diary, opinions }}
           pieces={pieces.filter((p) => !p.wished || p.id === trying?.id)}
           uncut={env.geminiApiKey ? uncut.length : 0}
           left={picturesLeft(used)}
