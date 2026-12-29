@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Category } from "../categories.ts";
-import { topPicks } from "./picks.ts";
+import { packFor } from "./pack.ts";
+import { topPicks, waysToWear } from "./picks.ts";
 import { learn } from "./taste.ts";
 
 const piece = (name: string, category: Category, type: string) => ({ id: name, name, category, type, colour: null, swatches: null });
@@ -33,4 +34,13 @@ test("leans towards what was liked, without repeating only that", () => {
 
 test("ignores clothes that have gone", () => {
   assert.equal(learn(closet, { liked: [["gone", "also gone"], []], disliked: [["gone"]] }).pairs.size, 0);
+});
+
+test("keeps its word when there's next to nothing else", () => {
+  const few = [piece("White T-Shirt", "top", "t-shirt"), piece("Blue Jeans", "bottom", "jeans"), piece("White Sneakers", "shoes", "sneakers")];
+  const taste = learn(few, { liked: [["White T-Shirt", "Blue Jeans"]], disliked: [["White T-Shirt", "Blue Jeans"]] });
+  assert.equal(topPicks(few, day, 3).length, 1);
+  assert.deepEqual(topPicks(few, { ...day, taste }, 3), []);
+  assert.deepEqual(packFor(few, { weather: "mild", outfits: { everyday: 2 }, taste }).outfits, []);
+  assert.deepEqual(waysToWear(few, "Blue Jeans", 3, taste), []);
 });

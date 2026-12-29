@@ -1,8 +1,9 @@
 import type { Occasion, Weather } from "../occasions.ts";
 import { choose, rank, type Pick } from "./picks.ts";
 import type { StylePiece } from "./score.ts";
+import type { Taste } from "./taste.ts";
 
-export type Trip = { weather: Weather; /** How many outfits for each occasion. */ outfits: Partial<Record<Occasion, number>> };
+export type Trip = { weather: Weather; taste?: Taste; /** How many outfits for each occasion. */ outfits: Partial<Record<Occasion, number>> };
 export type Packed = { outfits: (Pick & { occasion: Occasion })[]; pieceIds: string[] };
 
 /**
@@ -17,7 +18,7 @@ export function packFor(pieces: StylePiece[], trip: Trip): Packed {
   const order: Occasion[] = ["wedding", "festival", "party", "work", "date", "everyday", "travel"];
   for (const occasion of order) {
     const many = trip.outfits[occasion] ?? 0;
-    const ranked = many ? rank(pieces, { occasion, weather: trip.weather }) : [];
+    const ranked = many ? rank(pieces, { occasion, weather: trip.weather, taste: trip.taste }) : [];
     for (let n = 0; n < many; n++) {
       const options = choose(ranked, 40, outfits.map((o) => o.ids));
       const room = (pick: Pick) =>

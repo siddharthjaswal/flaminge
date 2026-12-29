@@ -14,23 +14,24 @@ import { isOccasion } from "@/lib/occasions";
 import { customOf, takenColours, twins } from "@/lib/style/events";
 import { topPicks } from "@/lib/style/picks";
 import type { StylePiece } from "@/lib/style/score";
+import { learn, type Opinions } from "@/lib/style/taste";
 
-type Props = { room: EventRoom; garments: Garment[]; pieces: StylePiece[] };
+type Props = { room: EventRoom; garments: Garment[]; pieces: StylePiece[]; opinions: Opinions };
 const DAY = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const laid = (pieces: RoomPiece[]) => pieces.map((p) => ({ ...p, isCutout: true }));
 
-export function Parts({ room, garments, pieces }: Props) {
+export function Parts({ room, garments, pieces, opinions }: Props) {
   return (
     <div className="mt-8 flex flex-col gap-14">
       {room.parts.map((part) => (
-        <PartRow key={part.id} {...{ room, part, garments, pieces }} />
+        <PartRow key={part.id} {...{ room, part, garments, pieces, opinions }} />
       ))}
     </div>
   );
 }
 
 /** One part of the event: everyone's outfit side by side, and help with yours. */
-function PartRow({ room, part, garments, pieces }: Props & { part: EventRoom["parts"][number] }) {
+function PartRow({ room, part, garments, pieces, opinions }: Props & { part: EventRoom["parts"][number] }) {
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -52,8 +53,8 @@ function PartRow({ room, part, garments, pieces }: Props & { part: EventRoom["pa
   const picks = useMemo(() => {
     const worn = Object.fromEntries(elsewhere.flat().map((id) => [id, 2]));
     const occasion = isOccasion(part.occasion) ? part.occasion : "party";
-    return topPicks(pieces, { occasion, weather: "mild", favour: custom?.favour, avoid: takenColours(others), wornDaysAgo: worn }, 3, elsewhere);
-  }, [pieces, part, custom, others, elsewhere]);
+    return topPicks(pieces, { occasion, weather: "mild", favour: custom?.favour, avoid: takenColours(others), wornDaysAgo: worn, taste: learn(pieces, opinions) }, 3, elsewhere);
+  }, [pieces, part, custom, others, elsewhere, opinions]);
   const same = mine ? twins(mine.pieces, others) : [];
   const wear = (ids: string[]) => startTransition(async () => setError((await wearToEvent(part.id, ids))?.error ?? null));
   const friends = others.filter((o) => room.guests.find((g) => g.id === o.id)?.isFriend);
@@ -80,7 +81,7 @@ function PartRow({ room, part, garments, pieces }: Props & { part: EventRoom["pa
                   Clear
                 </button>
                 {part.day && (
-                  <WearButton key={mine.pieces.map((p) => p.id).join()} garmentIds={mine.pieces.map((p) => p.id)} lookId={null} day={part.day} />
+                  <WearButton key={[part.day, ...mine.pieces.map((p) => p.id)].join()} garmentIds={mine.pieces.map((p) => p.id)} lookId={null} day={part.day} />
                 )}
               </p>
             </>

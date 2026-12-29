@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { savePick, takeBackNo, turnDown } from "@/app/actions";
 import { quietButton } from "@/components/button";
 import { Segmented } from "@/components/segmented";
@@ -47,6 +47,12 @@ export function PicksBoard({ pieces, garments, looks, hasPhoto, bodyUrl, last, s
   const taste = useMemo(() => learn(pieces, knownTaste, refused.map((r) => r.ids)), [pieces, knownTaste, refused]);
   const [said, setSaid] = useState<string | null>(null);
   const [undoing, startUndo] = useTransition();
+  const undo = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  // The card that had the focus is gone, so it goes to the way back.
+  useEffect(() => {
+    if (said) undo.current?.focus({ preventScroll: true });
+  }, [said]);
   const [occasion, setOccasion] = useState<Occasion>(last?.occasion ?? "everyday");
   const weather = useWeather();
   /** What has been shown for this choice so far. Asking for others starts again once everything good has had its turn. */
@@ -118,16 +124,18 @@ export function PicksBoard({ pieces, garments, looks, hasPhoto, bodyUrl, last, s
       {/* Where they are, not where the page starts: the outfit they turned down can be far below. */}
       <div role="status" className="fixed inset-x-5 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-2 mx-auto max-w-md lg:bottom-6">
         {said && (
-          <p className="appear flex items-center justify-between gap-4 bg-ink px-4 py-1 text-ground">
+          <p key={said} className="appear flex items-center justify-between gap-4 bg-ink px-4 py-1 text-ground">
             Noted. That one won&rsquo;t come back.
             <button
+              ref={undo}
               type="button"
-              disabled={undoing}
+              aria-disabled={undoing}
               onClick={() =>
                 startUndo(async () => {
                   await takeBackNo(said);
                   setRefused((r) => r.filter((no) => no.id !== said));
                   setSaid(null);
+                  list.current?.focus({ preventScroll: true });
                 })
               }
               className={`${quietButton} shrink-0`}
@@ -140,7 +148,7 @@ export function PicksBoard({ pieces, garments, looks, hasPhoto, bodyUrl, last, s
 
       {picks.length ? (
         <>
-          <ul className="mt-7 grid grid-cols-1 [overflow-anchor:none] gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+          <ul ref={list} tabIndex={-1} className="mt-7 grid grid-cols-1 outline-none [overflow-anchor:none] gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {picks.map((pick) => {
               const worn = pick.ids.flatMap((id) => garments.find((g) => g.id === id) ?? []);
               return (

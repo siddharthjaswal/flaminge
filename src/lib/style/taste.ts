@@ -7,7 +7,7 @@ export type Opinions = { liked: string[][]; disliked: string[][] };
 export type Taste = { pairs: Map<string, number>; colours: Map<string, number> };
 
 /** Neither is more than a nudge, except saying no to a pair: that one shouldn't come back. */
-const NO = -0.4;
+const NO = -1;
 const YES = 0.05;
 const MOST_BY_COLOUR = 0.08;
 

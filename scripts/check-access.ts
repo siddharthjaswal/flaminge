@@ -595,13 +595,15 @@ try {
   const stuck = (await unlucky.closet.startRender("stuck", "gemini", [shirt]))!;
   await unlucky.closet.markRunning(stuck);
   await unlucky.closet.startCutout({ garmentId: sleeve });
+  await unlucky.closet.setBodyPhoto(jpeg);
+  await unlucky.closet.startCutout("body");
   await tidyAfterRestart(new Date(Date.now() - 60_000));
   assert.equal((await unlucky.closet.looks(stuck))[0].state, "working", "Work that started after the restart was stopped");
   await tidyAfterRestart(new Date(Date.now() + 1000));
   assert.equal((await unlucky.closet.looks(stuck))[0].state, "failed");
   assert.ok((await unlucky.closet.findRender("stuck"))!.retryable);
-  assert.equal(await unlucky.closet.picturesUsed(), 2, "A picture lost to a restart was still charged");
-  assert.equal((await unlucky.closet.uncut()).length, 2, "A cut-out lost to a restart isn't offered again");
+  assert.equal(await unlucky.closet.picturesUsed(), 1, "A picture lost to a restart was still charged");
+  assert.equal((await unlucky.closet.uncut()).length, 3, "A cut-out lost to a restart isn't offered again");
   await unlucky.closet.deleteEverything();
 
   // Votes: only on your own finished looks, one per browser, and gone when they're ended or a look is deleted.

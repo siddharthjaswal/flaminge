@@ -34,7 +34,9 @@ const HEIGHT = 1100;
 /** Room on each side for sleeves and wide skirts, as a share of the height. */
 const SIDE = 0.12;
 
-async function dress(canvas: HTMLCanvasElement, personUrl: string, clothes: Garment[], isCurrent: () => boolean) {
+async function dress(canvas: HTMLCanvasElement, personUrl: string, worn: Garment[], isCurrent: () => boolean) {
+  // Nobody may have said what kind it is, but a name like "Denim Shorts" does.
+  const clothes = worn.map((g) => ({ ...g, type: g.type ?? guessType(g.name)?.id ?? null }));
   const [person, ...pieces] = await Promise.all([personUrl, ...clothes.map((g) => g.imageUrl)].map(load));
   const body = person && readBody(person.mask);
   if (!body || pieces.some((p) => !p) || !isCurrent()) return false;
@@ -48,7 +50,7 @@ async function dress(canvas: HTMLCanvasElement, personUrl: string, clothes: Garm
   const layers = clothes
     .map((g, i) => {
       const { image, mask } = pieces[i]!;
-      return { g, image, spots: place(body, person.mask, { mask, category: g.category, type: g.type ?? guessType(g.name)?.id ?? null, under: jacket && g.category === "top" }) };
+      return { g, image, spots: place(body, person.mask, { mask, category: g.category, type: g.type, under: jacket && g.category === "top" }) };
     })
     .sort((a, b) => LAYERS.indexOf(a.g.category) - LAYERS.indexOf(b.g.category));
 

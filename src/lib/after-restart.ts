@@ -28,19 +28,20 @@ export async function tidyAfterRestart(started: Date) {
       .set({ status: "failed", attempts: sql`greatest(${together.attempts} - 1, 0)` })
       .where(and(inArray(together.status, cut), lt(together.startedAt, started)))
       .returning({ userId: together.userId });
-    for (const { userId } of [...looks, ...views, ...groups])
+    const people = await tx
+      .update(bodyPhoto)
+      .set({ cutoutStatus: "failed", cutoutAttempts: sql`greatest(${bodyPhoto.cutoutAttempts} - 1, 0)` })
+      .where(and(inArray(bodyPhoto.cutoutStatus, cut), lt(bodyPhoto.cutoutStartedAt, started)))
+      .returning({ userId: bodyPhoto.userId });
+    // Not for clothes: up to four of those share one picture, so that could hand out more than was spent.
+    for (const { userId } of [...looks, ...views, ...groups, ...people])
       await tx.update(pictureUse).set({ n: sql`greatest(${pictureUse.n} - 1, 0)` }).where(eq(pictureUse.userId, userId));
 
-    // Up to four of these share one picture, so it isn't given back: that could hand out more than was spent.
-    let cutouts = 0;
-    for (const table of [garment, bodyPhoto as unknown as typeof garment])
-      cutouts += (
-        await tx
-          .update(table)
-          .set({ cutoutStatus: "failed", cutoutAttempts: sql`greatest(${table.cutoutAttempts} - 1, 0)` })
-          .where(and(inArray(table.cutoutStatus, cut), lt(table.cutoutStartedAt, started)))
-          .returning({ userId: table.userId })
-      ).length;
-    return { looks: looks.length, views: views.length, groups: groups.length, cutouts };
+    const clothes = await tx
+      .update(garment)
+      .set({ cutoutStatus: "failed", cutoutAttempts: sql`greatest(${garment.cutoutAttempts} - 1, 0)` })
+      .where(and(inArray(garment.cutoutStatus, cut), lt(garment.cutoutStartedAt, started)))
+      .returning({ userId: garment.userId });
+    return { looks: looks.length, views: views.length, groups: groups.length, people: people.length, clothes: clothes.length };
   });
 }

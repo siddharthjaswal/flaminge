@@ -1,5 +1,6 @@
 import type { Category } from "../categories.ts";
 import { OCCASIONS, type Occasion } from "../occasions.ts";
+import type { Taste } from "./taste.ts";
 import { scoreOutfit, style, type Context, type Styled, type StylePiece } from "./score.ts";
 
 export type Pick = { ids: string[]; score: number; title: string; why: string };
@@ -81,9 +82,9 @@ function besides(pieces: StylePiece[], wanted: StylePiece) {
 
 export type Way = Pick & { occasion: Occasion };
 /** Different ways to wear one piece, each for the occasion it suits best. */
-export function waysToWear(pieces: StylePiece[], id: string, howMany = 3): Way[] {
+export function waysToWear(pieces: StylePiece[], id: string, howMany = 3, taste?: Taste): Way[] {
   const all = OCCASIONS.flatMap(([occasion]) =>
-    topPicks(pieces, { occasion, weather: "mild" }, 3, [], id).map((pick) => ({ ...pick, occasion })),
+    topPicks(pieces, { occasion, weather: "mild", taste }, 3, [], id).map((pick) => ({ ...pick, occasion })),
   ).sort((a, b) => b.score - a.score);
   const ways: Way[] = [];
   // First one for each occasion, then whatever else is good.

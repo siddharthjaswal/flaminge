@@ -9,16 +9,17 @@ import type { Garment } from "@/lib/closet";
 import { OCCASIONS, occasionName, WEATHERS, type Occasion, type Weather } from "@/lib/occasions";
 import { packFor } from "@/lib/style/pack";
 import type { StylePiece } from "@/lib/style/score";
+import { learn, type Opinions } from "@/lib/style/taste";
 
 const MOST = 14;
 
 /** Changes as they tap: the engine runs here, so there's nothing to wait for. */
-export function Suitcase({ garments, pieces }: { garments: Garment[]; pieces: StylePiece[] }) {
+export function Suitcase({ garments, pieces, opinions }: { garments: Garment[]; pieces: StylePiece[]; opinions: Opinions }) {
   const [weather, setWeather] = useState<Weather>("mild");
   const [outfits, setOutfits] = useState<Partial<Record<Occasion, number>>>({ everyday: 3 });
   const [ticked, setTicked] = useState<string[]>([]);
   // The buttons answer at once, and the case catches up.
-  const trip = useDeferredValue(useMemo(() => ({ weather, outfits }), [weather, outfits]));
+  const trip = useDeferredValue(useMemo(() => ({ weather, outfits, taste: learn(pieces, opinions) }), [weather, outfits, pieces, opinions]));
   const packed = useMemo(() => packFor(pieces, trip), [pieces, trip]);
   const wanted = Object.values(trip.outfits).reduce((sum, n) => sum + n, 0);
   const inCase = garments.filter((g) => packed.pieceIds.includes(g.id));

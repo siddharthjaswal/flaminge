@@ -27,6 +27,8 @@ async function Plan({ params }: Pick<PageProps<"/events/[id]/edit">, "params">) 
   if (!room?.isMine) notFound();
   return (
     <EditEvent
+      // This page stays alive after they leave it. Parts saved since need their ids, or saving again would replace them.
+      key={JSON.stringify([room.name, room.parts.map(({ id, name, day, occasion }) => [id, name, day, occasion])])}
       id={id}
       name={room.name}
       parts={room.parts.map(({ id, name, day, occasion, outfits }) => ({ id, name, day, occasion, picked: outfits.length }))}

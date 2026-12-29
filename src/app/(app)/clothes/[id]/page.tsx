@@ -10,6 +10,7 @@ import { requireSession } from "@/lib/auth";
 import { onShelf } from "@/lib/categories";
 import { env } from "@/lib/env";
 import { isUuid } from "@/lib/uuid";
+import { learn } from "@/lib/style/taste";
 import { waysToWear } from "@/lib/style/picks";
 import { EditForm } from "./edit-form";
 import { Ways } from "./ways";
@@ -32,9 +33,14 @@ async function Piece({ params }: Pick<PageProps<"/clothes/[id]">, "params">) {
   if (!garment) notFound();
   const { details, canRetry, isBorrowed, ...shown } = garment;
   const loan = isBorrowed ? (await closet.loans()).find((l) => l.garmentId === id) : null;
-  const [pieces, owned, body] = await Promise.all([closet.stylePieces(), closet.garments(), closet.body()]);
+  const [pieces, owned, body, opinions] = await Promise.all([
+    closet.stylePieces(),
+    closet.garments(),
+    closet.body(),
+    closet.opinions(),
+  ]);
   const around = [...owned.filter((g) => g.id !== id), { ...shown, imageUrl: shown.thumbUrl }];
-  const ways = waysToWear(pieces.filter((p) => !p.wished || p.id === id), id).map((way) => ({
+  const ways = waysToWear(pieces.filter((p) => !p.wished || p.id === id), id, 3, learn(pieces, opinions)).map((way) => ({
     ...way,
     garments: way.ids.flatMap((each) => around.find((g) => g.id === each) ?? []),
     href: `/?${garment.wished ? `try=${id}&` : ""}wear=${way.ids.join()}`,

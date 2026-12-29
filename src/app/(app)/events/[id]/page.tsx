@@ -25,11 +25,12 @@ export default function EventPage({ params }: PageProps<"/events/[id]">) {
 async function Room({ params }: Pick<PageProps<"/events/[id]">, "params">) {
   const { id } = await params;
   const { closet } = await requireSession();
-  const [room, garments, pieces, friends] = await Promise.all([
+  const [room, garments, pieces, friends, opinions] = await Promise.all([
     isUuid(id) ? closet.eventRoom(id) : null,
     closet.garments(),
     closet.styleCloset(),
     closet.friends(),
+    closet.opinions(),
   ]);
   if (!room) notFound();
   const canAsk = room.guests.length > MOST_GUESTS ? [] : friends.filter((f) => !room.guests.some((g) => g.id === f.id));
@@ -51,7 +52,7 @@ async function Room({ params }: Pick<PageProps<"/events/[id]">, "params">) {
           </li>
         ))}
       </ul>
-      <Parts room={room} garments={garments} pieces={pieces} />
+      <Parts room={room} garments={garments} pieces={pieces} opinions={opinions} />
       <div className="mt-16 flex flex-col items-start gap-4 border-t border-line pt-6">
         {room.isMine && canAsk.length > 0 && <AskFriend id={room.id} friends={canAsk} />}
         <p className="max-w-lg text-sm">

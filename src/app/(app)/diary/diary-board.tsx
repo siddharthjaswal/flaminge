@@ -70,6 +70,10 @@ function Board({ entries, garments, noted, looks, pieces, opinions, today }: Pro
             </thead>
             <tbody
               onKeyDown={(e) => {
+                if (e.altKey || e.ctrlKey || e.metaKey) return;
+                // From the day the keyboard is on. After turning the month, that isn't the one that's picked.
+                const day = (e.target as HTMLElement).dataset.day;
+                if (!day) return;
                 const by = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 7, ArrowUp: -7 }[e.key];
                 const next = by ? addDays(day, by) : e.key === "PageUp" ? sameDate(day, -1) : e.key === "PageDown" ? sameDate(day, 1) : null;
                 if (!next) return;
@@ -89,6 +93,7 @@ function Board({ entries, garments, noted, looks, pieces, opinions, today }: Pro
                         <button
                           type="button"
                           ref={d === day ? selected : undefined}
+                          data-day={d}
                           // One stop for the month. The arrow keys go from day to day.
                           tabIndex={d === (monthGrid(month).flat().includes(day) ? day : month.slice(0, 8) + "01") ? 0 : -1}
                           aria-pressed={d === day}

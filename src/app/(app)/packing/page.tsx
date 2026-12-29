@@ -26,7 +26,7 @@ export default function PackingPage() {
 
 async function Packing() {
   const { closet } = await requireSession();
-  const [garments, pieces] = await Promise.all([closet.garments(), closet.styleCloset()]);
+  const [garments, pieces, opinions] = await Promise.all([closet.garments(), closet.styleCloset(), closet.opinions()]);
   if (!coversYou(pieces.map((p) => p.category)))
     return (
       <EmptyRail>
@@ -36,5 +36,5 @@ async function Packing() {
         </Link>
       </EmptyRail>
     );
-  return <Suitcase garments={garments} pieces={pieces} />;
+  return <Suitcase garments={garments} pieces={pieces} opinions={opinions} />;
 }

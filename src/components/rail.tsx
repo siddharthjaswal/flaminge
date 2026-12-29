@@ -47,18 +47,22 @@ export function Rail({ label, garments, emptyHanger, selected, onSelect }: Props
       el.scrollTo({ left: item.offsetLeft + item.offsetWidth / 2 - el.clientWidth / 2, behavior });
   }
 
-  /** What this rail last picked by itself. Anything else came from outside, and has to be brought to the middle. */
-  const own = useRef(selected);
+  /**
+   * What this rail picked by itself and hasn't seen come back yet. A fast flick passes several before the first is
+   * drawn. Anything else came from outside, and has to be brought to the middle.
+   */
+  const own = useRef([selected]);
   const follow = useEffectEvent(() => {
-    if (own.current === selected) return;
-    own.current = selected;
+    const seen = own.current.indexOf(selected);
+    own.current = seen < 0 ? [selected] : own.current.slice(seen);
+    if (seen >= 0) return;
     const index = items.findIndex((g) => (g?.id ?? null) === selected);
     target.current = index;
     slideTo(index, "smooth");
   });
   useEffect(() => follow(), [selected]);
   const pick = (id: string | null) => {
-    own.current = id;
+    if (own.current.at(-1) !== id) own.current.push(id);
     onSelect(id);
   };
 
@@ -137,6 +141,7 @@ export function Rail({ label, garments, emptyHanger, selected, onSelect }: Props
           onPointerDown={() => (target.current = null)}
           onWheel={() => (target.current = null)}
           onKeyDown={(e) => {
+            if (e.altKey || e.ctrlKey || e.metaKey) return;
             const now = items.findIndex((g) => (g?.id ?? null) === selected);
             const next = { ArrowRight: now + 1, ArrowDown: now + 1, ArrowLeft: now - 1, ArrowUp: now - 1, Home: 0, End: items.length - 1 }[e.key];
             if (next === undefined) return;
