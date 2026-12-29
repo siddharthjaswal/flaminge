@@ -1,5 +1,6 @@
 import "server-only";
 import sharp from "sharp";
+import { clearPlainBackground } from "./plain-background";
 import { figures, quarters } from "./sheet";
 
 const LIMIT = { limitInputPixels: 50_000_000 };
@@ -83,4 +84,12 @@ export async function splitFigures(input: Buffer, expected: number): Promise<Buf
         .toBuffer();
     }),
   );
+}
+
+/** Cuts a piece out of a plain shop backdrop without any AI. Null when the backdrop isn't plain. */
+export async function clearBackdrop(jpeg: Buffer) {
+  const { data, info } = await sharp(jpeg, LIMIT).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { width, height } = info;
+  const cleared = clearPlainBackground({ data, width, height });
+  return cleared && trimCutout(await sharp(cleared, { raw: { width, height, channels: 4 } }).png().toBuffer());
 }

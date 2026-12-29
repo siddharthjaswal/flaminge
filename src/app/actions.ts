@@ -18,7 +18,7 @@ import {
   type GarmentDetails,
   type ShopsFor,
 } from "@/lib/closet";
-import { cutOutGarment, cutOutPerson, cutOutSheet, isSameGarment, PER_SHEET } from "@/lib/cutouts";
+import { cutOutGarment, cutOutPerson, cutOutPlain, cutOutSheet, isSameGarment, PER_SHEET } from "@/lib/cutouts";
 import { isTypeId, isWornBy, OTHER, typeOf, type Kind } from "@/lib/clothing-types";
 import { describeGarment, type Details, type Hints, type MostlyFor } from "@/lib/describe";
 import { drawTogether } from "@/lib/draw-together";
@@ -488,10 +488,13 @@ async function cutOut(closet: Closet, targets: CutoutTarget[]): Promise<FormStat
     const photoId = await closet.startCutout(target);
     if (photoId) started.push({ target, photoId });
   }
+  // Free ones first, so they never count against anybody's pictures.
+  const free = await Promise.all(started.map((job) => tryPlainCutout(closet, job)));
+  const toDraw = started.filter((_, i) => !free[i]);
 
   const work: (() => Promise<void>)[] = [];
   let problem: FormState = null;
-  for (const group of groupForSheets(started)) {
+  for (const group of groupForSheets(toDraw)) {
     // A sheet costs one and a half pictures, so it counts as two.
     if (group.length > 1 && !(await claimPicture(closet, 2))) {
       work.push(() => runSheet(closet, group));
@@ -521,6 +524,21 @@ async function cutOut(closet: Closet, targets: CutoutTarget[]): Promise<FormStat
 
 const kindOf = ({ category, type, wornBy }: Kind): Kind => ({ category, type, wornBy });
 type CutoutJob = { target: CutoutTarget; photoId: string };
+
+/** True when a shop's plain backdrop could simply be taken away. */
+async function tryPlainCutout(closet: Closet, { target, photoId }: CutoutJob) {
+  if (target === "body") return false;
+  try {
+    const garment = await closet.garment(target.garmentId);
+    const picture = garment && (await cutOutPlain(await closet.photo(photoId), kindOf(garment)));
+    if (!picture) return false;
+    await closet.finishCutout(target, photoId, picture);
+    return true;
+  } catch (error) {
+    await report("Taking away a backdrop", error, closet.userId);
+    return false;
+  }
+}
 
 /** Fours, and a three if that's what is left. One or two are no cheaper together, so they go alone. */
 function groupForSheets(jobs: CutoutJob[]) {

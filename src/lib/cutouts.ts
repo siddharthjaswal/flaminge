@@ -2,7 +2,7 @@ import "server-only";
 import { CATEGORIES, onShelf, type Category } from "./categories";
 import { inWords, typeOf, type Kind } from "./clothing-types";
 import { askJson, drawCutout } from "./gemini";
-import { normaliseImage } from "./images";
+import { clearBackdrop, normaliseImage } from "./images";
 
 const HANGS: Record<Category, string> = {
   top: "It hangs from the shoulders, sleeves falling naturally at the sides, with the inside back of the neck visible.",
@@ -35,6 +35,28 @@ No person, mannequin, hanger, other objects, shadow or text. The whole garment i
     [photo],
     "1:1",
   );
+}
+
+/**
+ * The free way: a shop's photo often shows the piece front-on against plain paper already, so there is
+ * nothing to redraw. Null when it doesn't, or the result isn't clean, and then the AI draws it as usual.
+ */
+export async function cutOutPlain(photo: Buffer, kind: Kind) {
+  const cutout = await clearBackdrop(photo);
+  if (!cutout) return null;
+  const { ready, clean } = (await askJson(
+    "Checking cut-outs",
+    `Image 1 is a photo of ${inWords(kind)}. Image 2 is the same photo with its backdrop taken away.
+ready: true if image 1 already looks like a good shop picture of just that piece: seen straight from the front, upright, whole, neatly shaped as if worn or laid flat, with nobody wearing it and no hanger, stand, props or text. Footwear may be a pair seen from the side or at an angle.
+clean: true if image 2 shows the whole piece with nothing missing, no holes where cloth should be, and no leftover backdrop, shadow or halo around it.`,
+    [photo, await normaliseImage(cutout, "#ff5fa8")],
+    {
+      type: "object",
+      properties: { ready: { type: "boolean" }, clean: { type: "boolean" } },
+      required: ["ready", "clean"],
+    },
+  )) as Record<string, unknown>;
+  return ready === true && clean === true ? cutout : null;
 }
 
 /** A 2K picture has room for four pieces, each as sharp as one made alone. */
