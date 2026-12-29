@@ -383,6 +383,55 @@ export const togetherMember = pgTable(
   (t) => [primaryKey({ columns: [t.togetherId, t.userId] }), index("together_member_user_idx").on(t.userId)],
 );
 
+/** A wedding, a birthday, a trip: something friends dress for together, with one or more parts. */
+export const event = pgTable(
+  "event",
+  { id: id(), userId: owner(), name: text("name").notNull(), createdAt: at("created_at").notNull().defaultNow() },
+  (t) => [index("event_user_idx").on(t.userId)],
+);
+
+export const eventPart = pgTable(
+  "event_part",
+  {
+    id: id(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => event.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    day: date("day"),
+    /** One of the occasions in src/lib/occasions.ts, for the picks. */
+    occasion: text("occasion").notNull(),
+    place: integer("place").notNull(),
+  },
+  (t) => [index("event_part_event_idx").on(t.eventId, t.place)],
+);
+
+/** Being asked isn't joining: nothing of theirs shows until `joinedAt` is set by that person. */
+export const eventGuest = pgTable(
+  "event_guest",
+  {
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => event.id, { onDelete: "cascade" }),
+    userId: owner(),
+    joinedAt: at("joined_at"),
+  },
+  (t) => [primaryKey({ columns: [t.eventId, t.userId] }), index("event_guest_user_idx").on(t.userId)],
+);
+
+/** What someone is wearing to one part. Seen by everyone who joined. */
+export const eventOutfit = pgTable(
+  "event_outfit",
+  {
+    partId: uuid("part_id")
+      .notNull()
+      .references(() => eventPart.id, { onDelete: "cascade" }),
+    userId: owner(),
+    garmentIds: uuid("garment_ids").array().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.partId, t.userId] })],
+);
+
 /** AI use each day, across everyone. Kept apart from accounts, so deleting one never frees up budget. */
 export const renderTally = pgTable("render_tally", {
   day: date("day").primaryKey(),

@@ -14,7 +14,7 @@ import { env } from "@/lib/env";
 import { isOccasion, occasionName } from "@/lib/occasions";
 import { isUuid } from "@/lib/uuid";
 import { Leave, Make, SendInvite, TogetherSticker } from "./buttons";
-import { PickOutfit } from "./pick-outfit";
+import { JoinWith } from "./pick-outfit";
 
 export const metadata: Metadata = { title: "A look together" };
 export const maxDuration = 120;
@@ -124,10 +124,10 @@ async function TogetherLook({ params }: Pick<PageProps<"/together/[id]">, "param
                 </li>
               ))}
             </ul>
-            <PickOutfit id={look.id} garments={garments} picked={look.mine} />
+            <JoinWith id={look.id} garments={garments} picked={look.mine} />
           </details>
         ) : (
-          <PickOutfit id={look.id} garments={garments} picked={look.mine} />
+          <JoinWith id={look.id} garments={garments} picked={look.mine} />
         )}
 
         <Leave id={look.id} hasPicture={Boolean(look.imageUrl)} isMine={look.isMine} />

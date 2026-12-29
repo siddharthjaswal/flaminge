@@ -10,6 +10,8 @@ import { isCategory } from "@/lib/categories";
 import {
   claimCheck,
   claimRead,
+  MOST_GUESTS,
+  MOST_PARTS,
   openPoll,
   type Audience,
   type Closet,
@@ -623,6 +625,50 @@ export async function unwear(entryId: string) {
   const { closet } = await requireSession();
   if (isUuid(entryId)) await closet.unwear(entryId);
   refresh();
+}
+
+export async function startEvent(name: string, parts: { name: string; occasion: string; day: string | null }[], friendIds: string[]): Promise<FormState> {
+  const { closet } = await requireSession();
+  const clean = (text: unknown, max: number) => String(text ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+  const title = clean(name, 60);
+  if (!title) return { error: "Give it a name first." };
+  const kept = (Array.isArray(parts) ? parts : []).slice(0, MOST_PARTS).flatMap((part) => {
+    const called = clean(part.name, 40);
+    return called && isOccasion(part.occasion) ? [{ name: called, occasion: part.occasion, day: isDay(part.day) ? part.day : null }] : [];
+  });
+  if (!kept.length) return { error: "Add at least one part, like the dinner or the ceremony." };
+  const id = await closet.startEvent(title, kept, friendIds.map(String).filter(isUuid));
+  if (!id) return { error: `That didn't work. A room holds up to ${MOST_GUESTS + 1} people, all of whom you share closets with.` };
+  redirect(`/events/${id}`);
+}
+
+export async function joinEvent(id: string) {
+  const { closet } = await requireSession();
+  if (isUuid(id)) await closet.joinEvent(id);
+  refresh();
+}
+
+export async function leaveEvent(id: string) {
+  const { closet } = await requireSession();
+  if (isUuid(id)) await closet.leaveEvent(id);
+  redirect("/events");
+}
+
+export async function askToEvent(id: string, friendId: string) {
+  const { closet } = await requireSession();
+  if (isUuid(id) && isUuid(friendId)) await closet.askToEvent(id, friendId);
+  refresh();
+}
+
+/** Picks an outfit for one part of an event, or clears it when the list is empty. */
+export async function wearToEvent(partId: string, garmentIds: string[]): Promise<FormState> {
+  const { closet } = await requireSession();
+  const { garments } = await closet.outfit(garmentIds.filter(isUuid).slice(0, 12));
+  const problem = garments.length ? outfitProblem(garments.map((g) => g.category)) : null;
+  if (problem) return { error: problem };
+  if (!isUuid(partId) || !(await closet.setEventOutfit(partId, garments.map((g) => g.id)))) return { error: "This room has closed, or a piece has left your closet." };
+  refresh();
+  return null;
 }
 
 /** Saves measurements, or forgets them when all are left empty. */

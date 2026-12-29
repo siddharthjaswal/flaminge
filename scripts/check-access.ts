@@ -449,6 +449,42 @@ try {
   assert.deepEqual(await dora.closet.diary(), []);
   await Promise.all([dora, eve].map((x) => x.closet.deleteEverything()));
 
+  // Event rooms: friends only, a yes before anything shows, and only the clothes picked for it.
+  const [host, guest, plusOne, crasher] = await Promise.all([person(), person(), person(), person()]);
+  for (const x of [guest, plusOne]) await x.closet.acceptInvite((await host.closet.inviteFriend("bestie"))!);
+  const hang = async (x: typeof host, name: string) => {
+    const id = await x.closet.addGarment({ name, category: "one_piece" }, jpeg);
+    await x.closet.finishCutout({ garmentId: id }, (await x.closet.startCutout({ garmentId: id }))!, webp);
+    return id;
+  };
+  const [hostDress, guestDress, guestSecret] = [await hang(host, "Red"), await hang(guest, "Green"), await hang(guest, "Secret")];
+  const plan = [{ name: "Haldi", occasion: "festival", day: "2027-01-10" }, { name: "Sangeet", occasion: "party", day: null }];
+  assert.equal(await host.closet.startEvent("W", plan, [crasher.id]), null, "A stranger was invited");
+  const room = (await host.closet.startEvent("W", plan, [guest.id, plusOne.id]))!;
+  assert.equal(await guest.closet.eventRoom(room), null, "The room opened before a yes");
+  assert.equal(await crasher.closet.joinEvent(room), false, "A stranger walked in");
+  assert.ok(await guest.closet.joinEvent(room));
+  const [haldi] = (await host.closet.eventRoom(room))!.parts;
+  assert.equal(await plusOne.closet.setEventOutfit(haldi.id, [hostDress]), false, "Someone dressed before saying yes");
+  assert.equal(await guest.closet.setEventOutfit(haldi.id, [hostDress]), false, "Someone wore another person's dress");
+  assert.ok(await guest.closet.setEventOutfit(haldi.id, [guestDress]));
+  const cutoutOf = async (x: typeof host, id: string) => (await x.closet.garment(id))!.imageUrl.split("/")[2];
+  const [greenPicture, secretPicture] = [await cutoutOf(guest, guestDress), await cutoutOf(guest, guestSecret)];
+  assert.ok(await host.closet.eventPhoto(room, greenPicture, "thumb"));
+  assert.equal(await host.closet.eventPhoto(room, secretPicture, "thumb"), null, "The room showed clothes nobody picked");
+  assert.equal(await plusOne.closet.eventPhoto(room, greenPicture, "thumb"), null, "The room showed clothes before a yes");
+  assert.equal(await crasher.closet.eventPhoto(room, greenPicture, "thumb"), null);
+  assert.equal(await guest.closet.askToEvent(room, crasher.id), false, "A guest brought someone");
+  await guest.closet.leaveEvent(room);
+  assert.equal((await host.closet.eventRoom(room))!.parts[0].outfits.length, 0, "Someone left but their outfit stayed");
+  assert.equal(await guest.closet.eventRoom(room), null);
+  await plusOne.closet.joinEvent(room);
+  await plusOne.closet.unfriend(host.id);
+  assert.equal(await plusOne.closet.eventRoom(room), null, "The room outlived the friendship");
+  await host.closet.leaveEvent(room);
+  assert.deepEqual(await host.closet.events(), []);
+  await Promise.all([host, guest, plusOne, crasher].map((x) => x.closet.deleteEverything()));
+
   // Votes: only on your own finished looks, one per browser, and gone when they're ended or a look is deleted.
   const [asker, other] = await Promise.all([person(), person()]);
   const looksOf = async (x: typeof asker, n: number) =>

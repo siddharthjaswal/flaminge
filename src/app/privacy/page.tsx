@@ -37,7 +37,7 @@ export default function PrivacyPage() {
             <li>Photos of your clothes and wishes, with their names, colours, brands, sizes and shop links.</li>
             <li>The looks and outfit ideas made for you, and anything you typed about an occasion.</li>
             <li>What you wore on which day and what a piece cost, if you note them. Friends don&rsquo;t see either.</li>
-            <li>Who you share closets with, who can see each look, which looks you loved, and any looks together.</li>
+            <li>Who you share closets with, who can see each look, which looks you loved, and any looks together or events.</li>
             <li>When you signed in and the kind of browser you used, so you stay signed in.</li>
             <li>Which days you opened the app, and any errors you ran into. We delete these after 90 days.</li>
           </ul>
@@ -76,6 +76,10 @@ export default function PrivacyPage() {
               <strong className="font-semibold">People you share closets with:</strong> your first name, clothes and
               wishlist. A piece that hasn&rsquo;t been cut out shows the photo you took of it. Never photos of you, or
               your looks, unless you choose to show them a look. You choose for each look, and can take it back.
+            </li>
+            <li>
+              <strong className="font-semibold">People at an event you joined:</strong> your first name, and the clothes you
+              picked for that event. Not the rest of your closet, your photo or your looks.
             </li>
             <li>
               <strong className="font-semibold">People in a look together:</strong> the picture with all of you in it.

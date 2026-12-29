@@ -29,14 +29,23 @@ const OCCASION: Record<Occasion, { dressy: number; indian: number }> = {
 };
 const WARMTH: Record<Weather, number> = { hot: 2.4, mild: 4, cold: 7.4 };
 
-export type Context = { occasion: Occasion; weather: Weather; /** Days since each piece was last worn, for those worn lately. */ wornDaysAgo?: Record<string, number> };
+export type Context = {
+  occasion: Occasion;
+  weather: Weather;
+  /** Days since each piece was last worn, for those worn lately. */
+  wornDaysAgo?: Record<string, number>;
+  /** Colours that belong to the day, like yellow at a haldi. */
+  favour?: Family[];
+  /** Colours someone else is already wearing. */
+  avoid?: Family[];
+};
 export type Scored = { score: number; /** A few words to know it by, from its colours. */ title: string; why: string };
 
 const calledForIndian = (occasion: Occasion) => occasion === "wedding" || occasion === "festival";
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
 
 /** How good an outfit is, with 1 about as good as it gets, and the best thing to say about it. */
-export function scoreOutfit(outfit: Styled[], { occasion, weather, wornDaysAgo = {} }: Context): Scored {
+export function scoreOutfit(outfit: Styled[], { occasion, weather, wornDaysAgo = {}, favour = [], avoid = [] }: Context): Scored {
   const clothes = outfit.filter((o) => o.piece.category !== "accessory");
   const colours = colourScore(outfit);
 
@@ -69,9 +78,13 @@ export function scoreOutfit(outfit: Styled[], { occasion, weather, wornDaysAgo =
   const recent = Math.max(0, ...outfit.map((o) => (o.piece.id in wornDaysAgo ? 1 - wornDaysAgo[o.piece.id] / 7 : 0)));
 
   // Left above 1 when everything is right, so the very best still comes out ahead of the merely good.
+  const worn = main.flatMap((o) => o.family ?? []);
+  const themed = worn.some((f) => favour.includes(f)) ? 0.14 : 0;
+  // Neutrals are nobody's. Matching someone's emerald is another story.
+  const taken = main.some((o) => o.family && !isNeutral(o.family) && avoid.includes(o.family)) ? -0.2 : 0;
   const score = Math.max(
     0,
-    0.36 * colours.score + 0.27 * suits + 0.17 * together + 0.2 * cosy + (indian ? target.indian : 0) + mixes + shoesAlone + busy + shod - 0.18 * recent,
+    0.36 * colours.score + 0.27 * suits + 0.17 * together + 0.2 * cosy + (indian ? target.indian : 0) + mixes + shoesAlone + busy + shod + themed + taken - 0.18 * recent,
   );
   return { score, title: titleOf(colours), why: sentence(colours, outfit, { occasion, weather, suits, cosy }) };
 }

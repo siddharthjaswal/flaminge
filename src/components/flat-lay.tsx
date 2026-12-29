@@ -1,5 +1,6 @@
 import type { Category } from "@/lib/categories";
 import type { Garment } from "@/lib/closet";
+import { CategoryIcon } from "./category-icon";
 import { Photo } from "./photo";
 
 /** Where each kind lies, as if someone put the outfit out on the bed. */
@@ -16,12 +17,15 @@ const BESIDE_LEGS = ["left-[6%] top-[54%] h-[14%] w-[17%]", "left-[26%] top-[54%
 const CORNER = ["right-[23%] top-[5%] h-[24%] w-[17%]", "right-[4%] top-[5%] h-[24%] w-[17%]"];
 const BESIDE_DRESS = ["right-[21%] top-[50%] h-[16%] w-[15%]", "right-[4%] top-[50%] h-[16%] w-[15%]"];
 
-export function FlatLay({ garments, className = "" }: { garments: Garment[]; className?: string }) {
+/** A piece without a picture shows what kind of thing it is. */
+type Laid = Pick<Garment, "id" | "name" | "category" | "isCutout"> & { imageUrl: string | null };
+
+export function FlatLay({ garments, className = "" }: { garments: Laid[]; className?: string }) {
   const layered = garments.some((g) => g.category === "outerwear");
   const onePiece = garments.some((g) => g.category === "one_piece");
   const gaps = [...(layered ? [] : CORNER), ...(onePiece ? BESIDE_DRESS : BESIDE_LEGS)];
   const extras = garments.filter((g) => g.category === "accessory").map((g) => g.id);
-  const spot = ({ id, category }: Garment) => {
+  const spot = ({ id, category }: Laid) => {
     if (category === "accessory") return gaps[extras.indexOf(id)] ?? "hidden";
     // With a jacket in the corner, trousers start lower. Next to a dress, shoes move to the free side.
     if (category === "bottom" && layered) return "right-[7%] bottom-[3%] h-[50%] w-[40%]";
@@ -30,14 +34,18 @@ export function FlatLay({ garments, className = "" }: { garments: Garment[]; cla
   };
   return (
     <div role="img" aria-label={garments.map((g) => g.name).join(", ")} className={`relative bg-panel ${className}`}>
-      {garments.map((g) => (
-        <Photo
-          key={g.id}
-          src={g.imageUrl}
-          alt=""
-          className={`absolute object-contain ${spot(g)} ${g.isCutout ? "cloth" : ""}`}
-        />
-      ))}
+      {garments.map((g) =>
+        g.imageUrl ? (
+          <Photo
+            key={g.id}
+            src={g.imageUrl}
+            alt=""
+            className={`absolute object-contain ${spot(g)} ${g.isCutout ? "cloth" : ""}`}
+          />
+        ) : (
+          <CategoryIcon key={g.id} category={g.category} className={`absolute ${spot(g)} p-[8%] opacity-60`} />
+        ),
+      )}
     </div>
   );
 }

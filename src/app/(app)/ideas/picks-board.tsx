@@ -121,6 +121,12 @@ export function PicksBoard({ pieces, garments, looks, hasPhoto, last, shown, dia
         <Link href="/packing" className={quietButton}>
           Pack a suitcase
         </Link>
+        <span className="mt-1 block">
+          Big day coming up?{" "}
+          <Link href="/events" className={quietButton}>
+            Plan it with friends
+          </Link>
+        </span>
       </p>
 
       {hasStylist && <AskForm key={occasion} occasion={occasion} weather={weather} last={last} shown={shown} />}

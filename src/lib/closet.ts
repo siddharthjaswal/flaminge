@@ -8,6 +8,10 @@ import { db } from "./db/index.ts";
 import {
   bodyPhoto,
   diary,
+  event,
+  eventGuest,
+  eventOutfit,
+  eventPart,
   friendInvite,
   friendship,
   garment,
@@ -49,6 +53,9 @@ const MAX_VIEWS = 3;
 /** More faces than this in one picture and they start to blend. */
 export const MOST_TOGETHER = 3;
 const MAX_TOGETHERS = 20;
+const MAX_EVENTS = 12;
+export const MOST_PARTS = 8;
+export const MOST_GUESTS = 11;
 const MOST_IN_POLL = 4;
 /** Work, gym, dinner, and one to spare. */
 const MOST_A_DAY = 4;
@@ -106,6 +113,26 @@ export type FriendLook = {
   isCutout: boolean;
   madeAt: Date;
   loved: boolean;
+};
+export type EventSummary = {
+  id: string;
+  name: string;
+  isMine: boolean;
+  host: string;
+  joined: boolean;
+  /** First names of everyone who has joined. */
+  guests: string[];
+  parts: { name: string; day: Day | null }[];
+};
+/** A piece as others in the room see it. Without a cut-out there is no picture, since the photo can show a home. */
+export type RoomPiece = StylePiece & { imageUrl: string | null };
+export type EventRoom = {
+  id: string;
+  name: string;
+  isMine: boolean;
+  me: string;
+  guests: { id: string; name: string; joined: boolean; isFriend: boolean }[];
+  parts: { id: string; name: string; day: Day | null; occasion: string; outfits: { userId: string; pieces: RoomPiece[] }[] }[];
 };
 export type Together = {
   id: string;
@@ -1062,6 +1089,16 @@ export function closetOf(userId: string) {
     /** Ends it for both, straight away, along with any pictures they are in together. */
     async unfriend(friendId: string) {
       await deleteTogethers(await sharedTogethers(friendId));
+      // Out of each other's rooms too. In somebody else's, both may stay.
+      for (const [host, guest] of [
+        [userId, friendId],
+        [friendId, userId],
+      ]) {
+        const hosted = db().select({ id: event.id }).from(event).where(eq(event.userId, host));
+        const parts = db().select({ id: eventPart.id }).from(eventPart).where(inArray(eventPart.eventId, hosted));
+        await db().delete(eventOutfit).where(and(eq(eventOutfit.userId, guest), inArray(eventOutfit.partId, parts)));
+        await db().delete(eventGuest).where(and(eq(eventGuest.userId, guest), inArray(eventGuest.eventId, hosted)));
+      }
       await db()
         .delete(friendship)
         .where(
@@ -1117,6 +1154,173 @@ export function closetOf(userId: string) {
         )
         .limit(1);
       return shown ? readPhoto(friendId, photoId, size) : null;
+    },
+
+    // ---- Event rooms. Those who joined see what the others picked to wear, and nothing else of theirs. ----
+
+    /** Null when someone asked isn't a friend, or there are too many rooms already. */
+    async startEvent(name: string, parts: { name: string; occasion: string; day: Day | null }[], friendIds: string[]) {
+      const known = (await this.friends()).map((f) => f.id);
+      const others = [...new Set(friendIds)];
+      if (!parts.length || parts.length > MOST_PARTS || others.length > MOST_GUESTS || !others.every((id) => known.includes(id))) return null;
+      const [mineSoFar] = await db().select({ n: count() }).from(event).where(eq(event.userId, userId));
+      if (mineSoFar.n >= MAX_EVENTS) return null;
+      return db().transaction(async (tx) => {
+        const [row] = await tx.insert(event).values({ userId, name }).returning();
+        await tx.insert(eventPart).values(parts.map((part, i) => ({ ...part, eventId: row.id, place: i })));
+        await tx.insert(eventGuest).values([
+          { eventId: row.id, userId, joinedAt: new Date() },
+          ...others.map((id) => ({ eventId: row.id, userId: id })),
+        ]);
+        return row.id;
+      });
+    },
+
+    async events(): Promise<EventSummary[]> {
+      const rows = await db()
+        .select({ event, joinedAt: eventGuest.joinedAt, host: user.name })
+        .from(event)
+        .innerJoin(eventGuest, and(eq(eventGuest.eventId, event.id), eq(eventGuest.userId, userId)))
+        .innerJoin(user, eq(user.id, event.userId))
+        .orderBy(desc(event.createdAt));
+      if (!rows.length) return [];
+      const ids = rows.map((r) => r.event.id);
+      const [guests, parts] = await Promise.all([
+        db()
+          .select({ eventId: eventGuest.eventId, name: user.name, joinedAt: eventGuest.joinedAt })
+          .from(eventGuest)
+          .innerJoin(user, eq(user.id, eventGuest.userId))
+          .where(inArray(eventGuest.eventId, ids)),
+        db().select().from(eventPart).where(inArray(eventPart.eventId, ids)).orderBy(eventPart.place),
+      ]);
+      return rows.map((r) => ({
+        id: r.event.id,
+        name: r.event.name,
+        isMine: r.event.userId === userId,
+        host: firstName(r.host),
+        joined: Boolean(r.joinedAt),
+        guests: guests.flatMap((g) => (g.eventId === r.event.id && g.joinedAt ? firstName(g.name) : [])),
+        parts: parts.filter((p) => p.eventId === r.event.id).map(({ name, day }) => ({ name, day })),
+      }));
+    },
+
+    async joinEvent(id: string) {
+      const [row] = await db()
+        .update(eventGuest)
+        .set({ joinedAt: new Date() })
+        .where(and(eq(eventGuest.eventId, id), eq(eventGuest.userId, userId)))
+        .returning();
+      return Boolean(row);
+    },
+
+    /** The host takes the whole room with them. Anyone else only takes themselves. */
+    async leaveEvent(id: string) {
+      const [own] = await db()
+        .delete(event)
+        .where(and(eq(event.id, id), eq(event.userId, userId)))
+        .returning();
+      if (own) return;
+      const parts = db().select({ id: eventPart.id }).from(eventPart).where(eq(eventPart.eventId, id));
+      await db().delete(eventOutfit).where(and(eq(eventOutfit.userId, userId), inArray(eventOutfit.partId, parts)));
+      await db().delete(eventGuest).where(and(eq(eventGuest.eventId, id), eq(eventGuest.userId, userId)));
+    },
+
+    /** Only for the host, and only friends. */
+    async askToEvent(id: string, friendId: string) {
+      const [own] = await db().select({ id: event.id }).from(event).where(and(eq(event.id, id), eq(event.userId, userId)));
+      if (!own || !(await this.friends()).some((f) => f.id === friendId)) return false;
+      const [{ n }] = await db().select({ n: count() }).from(eventGuest).where(eq(eventGuest.eventId, id));
+      if (n > MOST_GUESTS) return false;
+      await db().insert(eventGuest).values({ eventId: id, userId: friendId }).onConflictDoNothing();
+      return true;
+    },
+
+    /** Null unless this person has joined. */
+    async eventRoom(id: string): Promise<EventRoom | null> {
+      const [row] = await db()
+        .select({ event })
+        .from(event)
+        .innerJoin(eventGuest, and(eq(eventGuest.eventId, event.id), eq(eventGuest.userId, userId), not(isNull(eventGuest.joinedAt))))
+        .where(eq(event.id, id));
+      if (!row) return null;
+      const [guests, parts, friends] = await Promise.all([
+        db()
+          .select({ id: user.id, name: user.name, joinedAt: eventGuest.joinedAt })
+          .from(eventGuest)
+          .innerJoin(user, eq(user.id, eventGuest.userId))
+          .where(eq(eventGuest.eventId, id)),
+        db().select().from(eventPart).where(eq(eventPart.eventId, id)).orderBy(eventPart.place),
+        this.friends(),
+      ]);
+      const outfits = parts.length
+        ? await db().select().from(eventOutfit).where(inArray(eventOutfit.partId, parts.map((p) => p.id)))
+        : [];
+      const joined = guests.filter((g) => g.joinedAt).map((g) => g.id);
+      const wanted = [...new Set(outfits.flatMap((o) => (joined.includes(o.userId) ? o.garmentIds : [])))];
+      const worn = wanted.length ? await db().select().from(garment).where(inArray(garment.id, wanted)) : [];
+      const room = (g: GarmentRow): RoomPiece => ({
+        id: g.id,
+        name: g.name,
+        category: g.category,
+        type: g.type,
+        colour: g.colour,
+        swatches: g.swatches,
+        imageUrl: g.cutoutId && `/events/${id}/photos/${g.cutoutId}/thumb`,
+      });
+      return {
+        id,
+        name: row.event.name,
+        isMine: row.event.userId === userId,
+        me: userId,
+        guests: guests
+          .map((g) => ({ id: g.id, name: firstName(g.name), joined: Boolean(g.joinedAt), isFriend: friends.some((f) => f.id === g.id) }))
+          .sort((x, y) => Number(y.id === userId) - Number(x.id === userId) || Number(y.joined) - Number(x.joined) || x.name.localeCompare(y.name)),
+        parts: parts.map((part) => ({
+          id: part.id,
+          name: part.name,
+          day: part.day,
+          occasion: part.occasion,
+          outfits: outfits
+            .filter((o) => o.partId === part.id && joined.includes(o.userId))
+            // Both have to match: an id alone doesn't make it that person's to show.
+            .map((o) => ({ userId: o.userId, pieces: worn.filter((g) => g.userId === o.userId && o.garmentIds.includes(g.id)).map(room) }))
+            .filter((o) => o.pieces.length),
+        })),
+      };
+    },
+
+    /** What this person will wear to one part, or nothing yet. Their own clothes, in a room they've joined. */
+    async setEventOutfit(partId: string, garmentIds: string[]) {
+      const [part] = await db()
+        .select({ id: eventPart.id })
+        .from(eventPart)
+        .innerJoin(eventGuest, and(eq(eventGuest.eventId, eventPart.eventId), eq(eventGuest.userId, userId), not(isNull(eventGuest.joinedAt))))
+        .where(eq(eventPart.id, partId));
+      if (!part) return false;
+      if (!garmentIds.length) {
+        await db().delete(eventOutfit).where(and(eq(eventOutfit.partId, partId), eq(eventOutfit.userId, userId)));
+        return true;
+      }
+      const own = await garmentsWhere(garmentIds);
+      if (own.length !== garmentIds.length || own.some((g) => g.wished)) return false;
+      await db()
+        .insert(eventOutfit)
+        .values({ partId, userId, garmentIds })
+        .onConflictDoUpdate({ target: [eventOutfit.partId, eventOutfit.userId], set: { garmentIds } });
+      return true;
+    },
+
+    /** A cut-out someone is wearing to this event, for those who joined. */
+    async eventPhoto(id: string, cutoutId: string, size: PhotoSize) {
+      const [found] = await db()
+        .select({ ownerId: garment.userId })
+        .from(garment)
+        .innerJoin(eventOutfit, and(eq(eventOutfit.userId, garment.userId), sql`${garment.id} = any(${eventOutfit.garmentIds})`))
+        .innerJoin(eventPart, and(eq(eventPart.id, eventOutfit.partId), eq(eventPart.eventId, id)))
+        .innerJoin(eventGuest, and(eq(eventGuest.eventId, id), eq(eventGuest.userId, userId), not(isNull(eventGuest.joinedAt))))
+        .where(eq(garment.cutoutId, cutoutId))
+        .limit(1);
+      return found ? readPhoto(found.ownerId, cutoutId, size) : null;
     },
 
     // ---- Looks together. Everyone in one has to agree, and anyone in one can end it. ----

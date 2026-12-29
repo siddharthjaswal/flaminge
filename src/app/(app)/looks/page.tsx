@@ -31,10 +31,11 @@ async function Looks({ searchParams }: Pick<PageProps<"/looks">, "searchParams">
   const { closet } = await requireSession();
   const { show } = await searchParams;
   const onlyFavourites = show === "favourites";
-  const [looks, friends, togethers] = await Promise.all([
+  const [looks, friends, togethers, events] = await Promise.all([
     closet.looks(undefined, onlyFavourites),
     closet.friends(),
     closet.togethers(),
+    closet.events(),
   ]);
   const tabs = (
     <>
@@ -55,10 +56,13 @@ async function Looks({ searchParams }: Pick<PageProps<"/looks">, "searchParams">
             <Show href="/together" current={false}>
               Together
             </Show>
+            <Show href="/events" current={false}>
+              Events
+            </Show>
           </>
         )}
       </nav>
-      <TogetherInvites togethers={togethers} className="mt-4 max-w-2xl" />
+      <TogetherInvites togethers={togethers} events={events} className="mt-4 max-w-2xl" />
     </>
   );
   const hasTabs = friends.length > 0 || onlyFavourites || looks.some((look) => look.favourite);
