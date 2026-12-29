@@ -67,14 +67,21 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
 <p align="center">
   <img src=".github/readme/phone-add.webp" width="31%" alt="Adding a kurta from a photo of it lying crumpled on an unmade bed.">
   &nbsp;
-  <img src=".github/readme/phone-closet.webp" width="31%" alt="The same kurta in the closet: flat, front-on and on a hanger, and worn with jeans in the mirror above.">
+  <img src=".github/readme/phone-many.webp" width="31%" alt="Adding five photos at once, each already named by AI.">
   &nbsp;
-  <img src=".github/readme/phone-ideas.webp" width="31%" alt="An outfit idea for a festival: the kurta, cream trousers and embroidered juttis laid out flat.">
+  <img src=".github/readme/phone-closet.webp" width="31%" alt="The same kurta in the closet: flat, front-on and on a hanger, and worn with jeans in the mirror above.">
 </p>
 <p align="center">
-  <img src=".github/readme/phone-sticker.webp" width="31%" alt="Sending a look as a sticker: a cut-out from the waist up with a white edge, ready for WhatsApp.">
+  <img src=".github/readme/phone-ideas.webp" width="31%" alt="An outfit idea for a festival: the kurta, cream trousers and embroidered juttis laid out flat.">
   &nbsp;
+  <img src=".github/readme/phone-views.webp" width="31%" alt="A green dress seen from the side, with small pictures of the other views underneath.">
+  &nbsp;
+  <img src=".github/readme/phone-sticker.webp" width="31%" alt="Sending a look as a sticker: a cut-out from the waist up with a white edge, ready for WhatsApp.">
+</p>
+<p align="center">
   <img src=".github/readme/phone-wishlist.webp" width="31%" alt="A wishlist with a green dress and a denim jacket, each shown on the person before buying.">
+  &nbsp;
+  <img src=".github/readme/phone-clothes.webp" width="31%" alt="Every piece on one page, with a search box and a filter for each kind.">
   &nbsp;
   <img src=".github/readme/phone-shared.webp" width="31%" alt="A partner's shared closet, with their tops and jeans on rails.">
 </p>
