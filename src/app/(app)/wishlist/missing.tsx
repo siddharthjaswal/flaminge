@@ -7,6 +7,7 @@ import { CategoryIcon } from "@/components/category-icon";
 import { Photo } from "@/components/photo";
 import { Segmented } from "@/components/segmented";
 import type { Garment, ShopsFor, Suggestion } from "@/lib/closet";
+import { Busy, HangerRail } from "@/components/loaders";
 
 type Item = Omit<Suggestion, "goesWith"> & { goesWith: Garment[] };
 type Props = { shopsFor: ShopsFor | null; items: Item[]; isOld: boolean };
@@ -56,7 +57,7 @@ export function Missing({ shopsFor: saved, items, isOld }: Props) {
         </p>
       )}
       {items.length > 0 && saved && (
-        <ol className={`mt-6 grid gap-2 lg:grid-cols-2 lg:gap-4 ${pending ? "opacity-60" : ""}`}>
+        <ol className={`mt-6 grid gap-2 lg:grid-cols-2 lg:gap-4 ${pending ? <Busy>opacity-60</Busy> : ""}`}>
           {items.map((item) => (
             <li key={item.name} className="flex gap-4 bg-panel p-4">
               <CategoryIcon category={item.category} className="mt-0.5 size-9 shrink-0" />
@@ -90,6 +91,7 @@ export function Missing({ shopsFor: saved, items, isOld }: Props) {
         </ol>
       )}
 
+      {pending && <HangerRail className="mt-10 mb-10 text-lg">Working out what&rsquo;s missing</HangerRail>}
       <div className="mt-5 max-w-md">
         {!items.length ? (
           <button
@@ -98,7 +100,7 @@ export function Missing({ shopsFor: saved, items, isOld }: Props) {
             onClick={() => shopsFor && ask(shopsFor)}
             className={primaryButton}
           >
-            {pending ? "Going through your closet" : shopsFor ? "Suggest pieces" : "Choose what you shop for"}
+            {pending ? <Busy>Going through your closet</Busy> : shopsFor ? "Suggest pieces" : "Choose what you shop for"}
           </button>
         ) : (
           <>
@@ -109,7 +111,7 @@ export function Missing({ shopsFor: saved, items, isOld }: Props) {
               onClick={() => shopsFor && ask(shopsFor)}
               className={quietButton}
             >
-              {pending ? "Going through your closet" : "Suggest again"}
+              {pending ? <Busy>Going through your closet</Busy> : "Suggest again"}
             </button>
           </>
         )}

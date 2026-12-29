@@ -1,5 +1,6 @@
 import "server-only";
 import { CATEGORIES, type Category } from "./categories";
+import { inWords, typeOf, type Kind } from "./clothing-types";
 import { askJson, drawCutout } from "./gemini";
 import { normaliseImage } from "./images";
 
@@ -11,13 +12,21 @@ const HANGS: Record<Category, string> = {
   shoes: "Show the pair side by side, toes towards the viewer and turned slightly to one side, standing level.",
 };
 
+/** With a type there's no need to list examples. Without one, they say what the category covers. */
+function whichPiece(kind: Kind) {
+  const type = typeOf(kind.type);
+  if (type) return `the ${inWords(kind)} in the photo`;
+  const what = CATEGORIES.find((c) => c.value === kind.category)!;
+  return `the main ${what.label.toLowerCase()} in the photo (${what.example.toLowerCase()} or similar)`;
+}
+const hangs = (kind: Kind) => [HANGS[kind.category], typeOf(kind.type)?.cut].filter(Boolean).join(" ");
+
 /** Turns any snapshot of a garment into a flat, front-on picture of just the cloth. */
-export function cutOutGarment(photo: Buffer, category: Category) {
-  const what = CATEGORIES.find((c) => c.value === category)!;
+export function cutOutGarment(photo: Buffer, kind: Kind) {
   return drawCutout(
     "Cut-outs",
-    `Turn this photo into a product cut-out for a digital wardrobe. The garment is the main ${what.label.toLowerCase()} in the photo (${what.example.toLowerCase()} or similar).
-Show only that garment, seen straight from the front and perfectly upright, as if worn by an invisible person. ${HANGS[category]}
+    `Turn this photo into a product cut-out for a digital wardrobe. The garment is ${whichPiece(kind)}.
+Show only that garment, seen straight from the front and perfectly upright, as if worn by an invisible person. ${hangs(kind)}
 Correct the camera angle so its proportions are true, smooth out creases from lying down or folding, and give it gentle natural volume with soft folds so it looks like real cloth.
 Keep its real colour, fabric, pattern, print, logo, buttons, collar, sleeve length and hem exactly. Don't add or invent details. If part of it is out of the frame, complete it simply.
 No person, mannequin, hanger, other objects, shadow or text. The whole garment is inside the frame with a small margin. The background is fully transparent.`,
@@ -31,11 +40,8 @@ export const PER_SHEET = 4;
 const PLACES = ["top left", "top right", "bottom left", "bottom right"];
 
 /** Three or four pieces in one picture, laid out two by two. `splitSheet` takes them apart again. */
-export function cutOutSheet(pieces: { photo: Buffer; category: Category }[]) {
-  const list = pieces.map(({ category }, i) => {
-    const what = CATEGORIES.find((c) => c.value === category)!;
-    return `Image ${i + 1}, ${PLACES[i]}: the main ${what.label.toLowerCase()} in the photo (${what.example.toLowerCase()} or similar). ${HANGS[category]}`;
-  });
+export function cutOutSheet(pieces: (Kind & { photo: Buffer })[]) {
+  const list = pieces.map((kind, i) => `Image ${i + 1}, ${PLACES[i]}: ${whichPiece(kind)}. ${hangs(kind)}`);
   const empty = PLACES.slice(pieces.length).map((place) => `Leave the ${place} quarter empty. `);
   return drawCutout(
     "Cut-outs, four at once",

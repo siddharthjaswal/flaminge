@@ -6,6 +6,7 @@ import { gotWish, tryHere } from "@/app/actions";
 import { Photo } from "@/components/photo";
 import { Scene } from "@/components/scene";
 import type { Look, Wish } from "@/lib/closet";
+import { Busy, Working } from "@/components/loaders";
 
 /** How this wish looked on them, if it has been tried. */
 export type Tried = Pick<Look, "id" | "state" | "imageUrl" | "isCutout">;
@@ -25,7 +26,7 @@ export function WishCard({ wish, look, hasPhoto, hasClothes }: Props) {
 
   return (
     <article className="flex h-full flex-col">
-      <div className="relative">
+      <div className="relative overflow-hidden">
         {worn ? (
           <>
             <Link href={`/looks/${look.id}`} aria-label={`Open the look with ${wish.name}`} className="block">
@@ -44,14 +45,7 @@ export function WishCard({ wish, look, hasPhoto, hasClothes }: Props) {
             className={`aspect-[3/4] w-full bg-card object-contain p-2 ${working ? "opacity-60" : ""}`}
           />
         )}
-        {working && (
-          <p
-            role="status"
-            className="absolute inset-x-0 bottom-4 mx-auto w-fit rounded-pill bg-pick px-3 py-1 text-sm font-semibold text-on-pick"
-          >
-            Getting dressed
-          </p>
-        )}
+        {working && <Working>Getting dressed</Working>}
       </div>
 
       <h2 className="mt-3 line-clamp-2 leading-snug font-semibold">
@@ -99,7 +93,7 @@ export function WishCard({ wish, look, hasPhoto, hasClothes }: Props) {
             onClick={() => startBuying(async () => void (await gotWish(wish.id)))}
             className={small}
           >
-            {buying ? "Moving" : "I bought it"}
+            {buying ? <Busy>Moving</Busy> : "I bought it"}
           </button>
         </div>
       </div>

@@ -7,6 +7,7 @@ import { alertBox, primaryButton, quietButton } from "@/components/button";
 import { Photo } from "@/components/photo";
 import { PhotoButtons } from "@/components/photo-buttons";
 import { shrinkPhoto } from "@/lib/shrink-photo";
+import { Busy } from "@/components/loaders";
 
 /** Next.js keeps this page alive in the background, so start a clean form after each visit. */
 export function BodyPhotoForm() {
@@ -58,7 +59,7 @@ function PhotoForm() {
         </p>
       )}
       <button disabled={pending} className={primaryButton}>
-        {pending ? "Checking your photo" : "Save photo"}
+        {pending ? <Busy>Checking your photo</Busy> : "Save photo"}
       </button>
     </form>
   );
@@ -68,7 +69,7 @@ export function SignOut() {
   const [pending, startTransition] = useTransition();
   return (
     <button type="button" disabled={pending} onClick={() => startTransition(() => signOut())} className={quietButton}>
-      {pending ? "Signing out" : "Sign out"}
+      {pending ? <Busy>Signing out</Busy> : "Sign out"}
     </button>
   );
 }
@@ -85,7 +86,7 @@ export function DeleteEverything() {
       }}
       className={`${quietButton} text-alert`}
     >
-      {pending ? "Deleting" : "Delete everything"}
+      {pending ? <Busy>Deleting</Busy> : "Delete everything"}
     </button>
   );
 }

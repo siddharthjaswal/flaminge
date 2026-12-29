@@ -8,6 +8,7 @@ import { Dialog } from "@/components/dialog";
 import { lookStickers, Sticker } from "@/components/sticker";
 import type { StickerKind } from "@/lib/sticker";
 import { useShowing } from "./views";
+import { Busy } from "@/components/loaders";
 
 type Props = {
   lookId: string;
@@ -97,7 +98,7 @@ function ShareLink({ lookId, name, link }: Pick<Props, "lookId" | "name" | "link
             }
             className={`${quietButton} mt-2 text-alert`}
           >
-            {pending ? "Switching off" : "Stop sharing"}
+            {pending ? <Busy>Switching off</Busy> : "Stop sharing"}
           </button>
         </>
       ) : (
@@ -113,7 +114,7 @@ function ShareLink({ lookId, name, link }: Pick<Props, "lookId" | "name" | "link
           }
           className={`${primaryButton} mt-4`}
         >
-          {pending ? "Making a link" : "Make a link"}
+          {pending ? <Busy>Making a link</Busy> : "Make a link"}
         </button>
       )}
       <p role="status" className="mt-2 empty:hidden">

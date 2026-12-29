@@ -5,7 +5,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { endSession, requireSession, signInAsGuest, startGoogleSignIn } from "@/lib/auth";
-import { isCategory, type Category } from "@/lib/categories";
+import { isCategory } from "@/lib/categories";
 import {
   claimCheck,
   claimRead,
@@ -16,7 +16,8 @@ import {
   type ShopsFor,
 } from "@/lib/closet";
 import { cutOutGarment, cutOutPerson, cutOutSheet, isSameGarment, PER_SHEET } from "@/lib/cutouts";
-import { describeGarment, type Details } from "@/lib/describe";
+import { isTypeId, isWornBy, OTHER, typeOf, type Kind } from "@/lib/clothing-types";
+import { describeGarment, type Details, type Hints, type MostlyFor } from "@/lib/describe";
 import { drawViews } from "@/lib/draw-views";
 import { env } from "@/lib/env";
 import { normaliseImage, splitSheet, trimCutout } from "@/lib/images";
@@ -30,6 +31,7 @@ import { thinkOfOutfits } from "@/lib/ideas";
 import { isOccasion, isWeather, type Ask } from "@/lib/occasions";
 import { screenClothes, screenPerson } from "@/lib/screen";
 import { suggestPieces } from "@/lib/suggest";
+import { respell, saysLittle, tidyBrand, tidySize, titleCase } from "@/lib/tidy";
 import { tryOnProvider } from "@/lib/tryon";
 import type { TryOnProvider } from "@/lib/tryon/types";
 import { isUuid } from "@/lib/uuid";
@@ -85,6 +87,9 @@ function readDetails(formData: FormData): GarmentDetails | FormState {
       .slice(0, max) || null;
   const category = formData.get("category");
   if (!isCategory(category)) return { error: "Choose what kind of clothing this is." };
+  const type = formData.get("type");
+  const wornBy = formData.get("worn_by");
+  const [colour, brand, size] = [read("colour", 40), read("brand", 60), read("size", 20)];
   const link = read("source_url", 2000);
   let sourceUrl: string | null = null;
   try {
@@ -93,11 +98,13 @@ function readDetails(formData: FormData): GarmentDetails | FormState {
     return { error: "That shop link doesn't look right. Copy it again, or clear it." };
   }
   return {
-    name: read("name", 120) ?? "Untitled",
+    name: titleCase(read("name", 120) ?? typeOf(String(type))?.label ?? "Untitled"),
     category,
-    colour: read("colour", 40),
-    brand: read("brand", 60),
-    size: read("size", 20),
+    type: isTypeId(type) && (type === OTHER || typeOf(type)?.category === category) ? type : null,
+    wornBy: isWornBy(wornBy) ? wornBy : null,
+    colour: colour && titleCase(colour),
+    brand: brand && tidyBrand(brand),
+    size: size && tidySize(size),
     sourceUrl,
   };
 }
@@ -130,7 +137,7 @@ export async function addSeveral(formData: FormData): Promise<FormState[]> {
   const pieces = severalPhotos(formData);
   const details = pieces.map((_, i) => {
     const own = new FormData();
-    for (const key of ["name", "category", "colour", "brand", "size"]) own.set(key, formData.get(`${key}${i}`) ?? "");
+    for (const key of ["name", "category", "type", "worn_by", "colour", "brand", "size"]) own.set(key, formData.get(`${key}${i}`) ?? "");
     return readDetails(own);
   });
   const full = await closetFull(closet, pieces.length);
@@ -184,17 +191,25 @@ export async function addWish(_: FormState, formData: FormData): Promise<FormSta
   const { image, ...known } = product;
   const [refused, seen] = await Promise.all([
     refusePhoto(image, screenClothes),
-    env.geminiApiKey && (await claimRead(env.readsPerDay)) ? describeGarment(image).catch(() => null) : null,
+    env.geminiApiKey && (await claimRead(env.readsPerDay))
+      ? describeGarment(
+          image,
+          { name: known.name, brand: known.brand, shop: shopOf(url) },
+          await closet.mostlyFor(),
+        ).catch(() => null)
+      : null,
   ]);
   if (refused) return refused;
-  const category = guessCategory(known.name ?? "") ?? seen?.category;
+  const category = seen?.category ?? guessCategory(known.name ?? "");
   if (!category) redirect(byHand);
   await closet.addGarment(
     {
-      name: known.name ?? seen?.name ?? "Untitled",
+      name: seen?.name ?? titleCase(known.name ?? "Untitled"),
       category,
-      brand: known.brand ?? seen?.brand ?? null,
-      colour: known.colour ?? seen?.colour ?? null,
+      type: seen?.type ?? null,
+      wornBy: seen?.wornBy ?? null,
+      brand: seen?.brand ?? (known.brand && tidyBrand(known.brand)),
+      colour: seen?.colour ?? (known.colour && titleCase(known.colour)),
       price: known.price,
       sourceUrl: parsePublicUrl(url).href,
       wished: true,
@@ -223,22 +238,31 @@ export async function updateGarment(id: string, _: FormState, formData: FormData
 
 /** Reads the colour, brand and so on from a photo. Null when it can't: people can always type them in. */
 export async function describePhoto(formData: FormData): Promise<Details | null> {
-  await requireSession();
+  const { closet } = await requireSession();
   if (!env.geminiApiKey) return null;
-  return describe(formData.get("photo"));
+  const hint = (key: string) => String(formData.get(key) ?? "").slice(0, 200) || null;
+  return describe(formData.get("photo"), await closet.mostlyFor(), {
+    name: hint("shop_name"),
+    brand: hint("shop_brand"),
+    shop: shopOf(String(formData.get("shop_url") ?? "")),
+  });
 }
 
 /** The same for a few photos at once, in order. */
 export async function describeSeveral(formData: FormData): Promise<(Details | null)[]> {
-  await requireSession();
+  const { closet } = await requireSession();
+  const mostlyFor = await closet.mostlyFor();
   const photos = severalPhotos(formData);
-  return env.geminiApiKey ? Promise.all(photos.map(describe)) : photos.map(() => null);
+  return env.geminiApiKey ? Promise.all(photos.map((photo) => describe(photo, mostlyFor))) : photos.map(() => null);
 }
 
-async function describe(file: FormDataEntryValue | null) {
+/** "theminimalcloset.in", which often says more about the brand than the page does. */
+const shopOf = (url: string) => (URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, "") : null);
+
+async function describe(file: FormDataEntryValue | null, mostlyFor: MostlyFor, hints?: Hints) {
   const image = await openPhoto(file);
   if (!image || !(await claimRead(env.readsPerDay))) return null;
-  return describeGarment(image).catch((error) => {
+  return describeGarment(image, hints, mostlyFor).catch((error) => {
     console.warn("Reading a photo failed:", error);
     return null;
   });
@@ -278,6 +302,47 @@ async function fetchProduct(url: string) {
     }
   }
   return { ...details, image: null };
+}
+
+const TIDY_AT_ONCE = 4;
+export type Tidied = { error: string } | { renamed: { from: string; to: string }[]; left: number };
+
+/**
+ * Looks again at a few pieces added before there were types, and puts their words in order. Fills in what's
+ * missing and neatens the rest. What someone chose themselves, like the category, isn't overruled.
+ */
+export async function tidySome(): Promise<Tidied> {
+  const { closet } = await requireSession();
+  if (!env.geminiApiKey) return { error: "This needs an AI key, and this copy of the app doesn't have one." };
+  const [pieces, mostlyFor] = await Promise.all([closet.untidy(TIDY_AT_ONCE), closet.mostlyFor()]);
+  const done = await Promise.all(
+    pieces.map(async (g) => {
+      if (!(await claimRead(env.readsPerDay))) return null;
+      const hints = { name: g.name, brand: g.brand, shop: shopOf(g.sourceUrl ?? "") };
+      try {
+        const seen = await describeGarment(await closet.photo(g.photoId), hints, mostlyFor);
+        const name = seen.name && (saysLittle(g.name) || g.name.split(/\s+/).length > 6) ? seen.name : titleCase(g.name);
+        await closet.updateGarment(g.id, {
+          name,
+          category: g.category,
+          type: seen.type && seen.category === g.category ? seen.type : OTHER,
+          wornBy: g.wornBy ?? seen.wornBy,
+          colour: g.colour ? titleCase(g.colour) : seen.colour,
+          brand: g.brand ? respell(g.brand, seen.brand) : seen.brand,
+          size: g.size ? tidySize(g.size) : seen.size,
+          sourceUrl: g.sourceUrl,
+        });
+        return { from: g.name, to: name };
+      } catch (error) {
+        await report("Tidying clothes", error, closet.userId);
+        return null;
+      }
+    }),
+  );
+  const tidied = done.filter((change) => change !== null);
+  if (pieces.length && !tidied.length) return { error: "That didn't work just now. Try again in a minute." };
+  refresh();
+  return { renamed: tidied.filter((c) => c.from !== c.to), left: await closet.untidyCount() };
 }
 
 export async function deleteGarment(id: string) {
@@ -346,6 +411,7 @@ async function cutOut(closet: Closet, targets: CutoutTarget[]): Promise<FormStat
   return problem;
 }
 
+const kindOf = ({ category, type, wornBy }: Kind): Kind => ({ category, type, wornBy });
 type CutoutJob = { target: CutoutTarget; photoId: string };
 
 /** Fours, and a three if that's what is left. One or two are no cheaper together, so they go alone. */
@@ -380,7 +446,7 @@ async function makeSheet(closet: Closet, jobs: CutoutJob[]) {
     jobs.map(async ({ target, photoId }) => {
       const garment = target === "body" ? null : await closet.garment(target.garmentId);
       if (!garment) throw new Error("A piece was removed in the meantime");
-      return { photo: await closet.photo(photoId), category: garment.category };
+      return { photo: await closet.photo(photoId), ...kindOf(garment) };
     }),
   );
   const cells = await splitSheet(await cutOutSheet(pieces));
@@ -403,7 +469,7 @@ async function makeCutout(closet: Closet, { target, photoId }: CutoutJob) {
     const photo = await closet.photo(photoId);
     const garment = target === "body" ? null : await closet.garment(target.garmentId);
     if (target !== "body" && !garment) return false; // Removed in the meantime.
-    const picture = await trimCutout(await (garment ? cutOutGarment(photo, garment.category) : cutOutPerson(photo)));
+    const picture = await trimCutout(await (garment ? cutOutGarment(photo, kindOf(garment)) : cutOutPerson(photo)));
     if (!picture) throw new Error("The background wasn't see-through");
     await closet.finishCutout(target, photoId, picture);
     return true;
@@ -549,7 +615,7 @@ type RenderJob = {
   provider: TryOnProvider;
   renderId: string;
   bodyPhotoId: string;
-  garments: { name: string; category: Category; photoId: string }[];
+  garments: (Kind & { name: string; photoId: string })[];
 };
 
 // Runs in the same process after the response is sent. Good enough for early use: a crash shows up as a
@@ -562,7 +628,7 @@ async function runRender({ closet, provider, renderId, bodyPhotoId, garments }: 
     );
     const result = await provider.tryOn({
       person,
-      garments: garments.map((g, i) => ({ image: images[i], category: g.category, name: g.name })),
+      garments: garments.map((g, i) => ({ image: images[i], ...kindOf(g), name: g.name })),
     });
     const cutout = await trimCutout(result);
     await closet.finishRender(renderId, cutout ?? (await normaliseImage(result)), Boolean(cutout));

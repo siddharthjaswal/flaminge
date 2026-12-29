@@ -18,9 +18,9 @@ export default function AddPage({ searchParams }: PageProps<"/add">) {
 
 /** Links shared from other Android apps arrive as query parameters. */
 async function SharedLink({ searchParams }: Pick<PageProps<"/add">, "searchParams">) {
-  await requireSession();
-  const { url, text, kind, want } = await searchParams;
+  const { closet } = await requireSession();
+  const [{ url, text, kind, want }, usualSizes] = await Promise.all([searchParams, closet.usualSizes()]);
   const sharedUrl = firstLink([url].flat()[0], [text].flat()[0]);
   // Something shared from a shop's app is usually something they want, not something they have.
-  return <AddForm sharedUrl={sharedUrl} kind={isCategory(kind) ? kind : null} wanted={Boolean(want || sharedUrl)} />;
+  return <AddForm sharedUrl={sharedUrl} kind={isCategory(kind) ? kind : null} wanted={Boolean(want || sharedUrl)} usualSizes={usualSizes} />;
 }

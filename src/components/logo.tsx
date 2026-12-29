@@ -35,7 +35,7 @@ export function Logo({ className = "", nodding = false }: { className?: string; 
 
 export function Loading({ label }: { label: string }) {
   return (
-    <div role="status" className="flex flex-1 flex-col items-center justify-center gap-4 py-16">
+    <div role="status" className="appear flex flex-1 flex-col items-center justify-center gap-5 py-16 text-center">
       <Logo nodding className="w-24" />
       <p>{label}</p>
     </div>

@@ -5,6 +5,7 @@ import { useActionState, useRef } from "react";
 import { addWish } from "@/app/actions";
 import { alertBox, quietButton } from "@/components/button";
 import { field } from "@/components/detail-fields";
+import { Busy, HangerRail } from "@/components/loaders";
 
 /** One link, one tap. Pasting is enough. */
 export function AddWish() {
@@ -36,10 +37,11 @@ export function AddWish() {
           disabled={pending}
           className="min-h-13 shrink-0 bg-pick px-5 font-semibold text-on-pick disabled:opacity-60"
         >
-          {pending ? "Looking" : "Add"}
+          {pending ? <Busy>Looking</Busy> : "Add"}
         </button>
       </div>
-      {state?.error && (
+      {pending && <HangerRail className="mt-6">Fetching its photo, brand and price</HangerRail>}
+      {state?.error && !pending && (
         <p role="alert" className={`mt-3 ${alertBox}`}>
           {state.error}
         </p>

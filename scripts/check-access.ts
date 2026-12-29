@@ -60,7 +60,7 @@ try {
 
   // Cut-outs: B can't start, finish, fail, drop or edit A's.
   const target = { garmentId: tee };
-  const details = { name: "Mine now", category: "top", colour: null, brand: null, size: null, sourceUrl: null } as const;
+  const details = { name: "Mine now", category: "top", type: null, wornBy: null, colour: null, brand: null, size: null, sourceUrl: null } as const;
   assert.equal(await b.closet.startCutout(target), null, "B started A's cut-out");
   assert.equal(await a.closet.startCutout(target), photoId);
   assert.equal(await a.closet.startCutout(target), null, "A cut-out was started twice");

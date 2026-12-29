@@ -7,16 +7,20 @@ import { DetailFields, field, NO_DETAILS, type DetailValues } from "@/components
 import { PhotoButtons } from "@/components/photo-buttons";
 import { Segmented } from "@/components/segmented";
 import type { Category } from "@/lib/categories";
+import type { UsualSizes } from "@/lib/closet";
+import { OTHER, typeOf } from "@/lib/clothing-types";
 import { guessCategory } from "@/lib/guess-category";
 import { shrinkPhoto } from "@/lib/shrink-photo";
 import { Several } from "./several";
 import { Stage } from "./stage";
 import { useSeveral } from "./use-several";
+import { Busy } from "@/components/loaders";
 
 type Picked = { file: File; preview: string };
-/** Who filled a field in. A later answer only replaces one that is no more certain than itself. */
-const FROM = { photo: 1, shop: 2, person: 3 };
-type Props = { sharedUrl: string; kind: Category | null; wanted: boolean };
+/** Who filled a field in. A later answer only replaces one that is no more certain than itself. The AI sees what the
+ *  shop wrote as well as the photo, so it knows better than the shop's page alone. */
+const FROM = { shop: 1, photo: 2, person: 3 };
+type Props = { sharedUrl: string; kind: Category | null; wanted: boolean; usualSizes: UsualSizes };
 
 /** Next.js keeps this page alive in the background, so start a clean form after each visit. */
 export function AddForm(props: Props) {
@@ -25,7 +29,7 @@ export function AddForm(props: Props) {
   return <Form key={`${visit} ${props.sharedUrl} ${props.kind} ${props.wanted}`} {...props} />;
 }
 
-function Form({ sharedUrl, kind, wanted }: Props) {
+function Form({ sharedUrl, kind, wanted, usualSizes }: Props) {
   const several = useSeveral();
   const [wished, setWished] = useState(wanted);
   const [price, setPrice] = useState("");
@@ -33,11 +37,16 @@ function Form({ sharedUrl, kind, wanted }: Props) {
   const [link, setLink] = useState(sharedUrl);
   const [values, setValues] = useState<DetailValues>({ ...NO_DETAILS, category: kind });
   const filledBy = useRef<Partial<Record<keyof DetailValues, number>>>({});
+  const [sizeIsKnown, setSizeIsKnown] = useState(false);
   const latest = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [finding, startFinding] = useTransition();
   const [reading, startReading] = useTransition();
   const [saving, startSaving] = useTransition();
+
+  // Until someone says otherwise, it's the size they always buy.
+  const usual = !sizeIsKnown && values.category ? usualSizes[values.category] : undefined;
+  const shown = usual ? { ...values, size: usual } : values;
 
   useEffect(() => () => void (picked && URL.revokeObjectURL(picked.preview)), [picked]);
 
@@ -49,19 +58,30 @@ function Form({ sharedUrl, kind, wanted }: Props) {
       filledBy.current[key] = from;
       Object.assign(change, { [key]: value });
     }
-    setValues((current) => ({ ...current, ...change }));
+    if (change.size) setSizeIsKnown(true);
+    setValues((current) => {
+      const next = { ...current, ...change };
+      // They picked another category than the AI saw, so its type doesn't apply.
+      const fits = next.type === OTHER || typeOf(next.type)?.category === next.category;
+      return { ...next, type: fits ? next.type : null };
+    });
   }
 
-  function pick(file: File, isShops = false) {
+  function pick(file: File, shop?: { name: string | null; brand: string | null; url: string }) {
     setPicked({ file, preview: URL.createObjectURL(file) });
     setError(null);
     const turn = ++latest.current;
     const formData = new FormData();
     formData.set("photo", file);
+    if (shop) {
+      formData.set("shop_name", shop.name ?? "");
+      formData.set("shop_brand", shop.brand ?? "");
+      formData.set("shop_url", shop.url);
+    }
     startReading(async () => {
       const details = await describePhoto(formData).catch(() => null);
       // The label in a shop's photo gives the size they photographed, not the one you have.
-      if (details && turn === latest.current) fill({ ...details, size: isShops ? null : details.size }, FROM.photo);
+      if (details && turn === latest.current) fill({ ...details, size: shop ? null : details.size }, FROM.photo);
     });
   }
 
@@ -92,7 +112,7 @@ function Form({ sharedUrl, kind, wanted }: Props) {
       if (picked) return; // Keep the person's own photo and take only the details.
       if (!photo) return setError("This shop kept its photo to itself. Take a screenshot of the item and add that.");
       const blob = await fetch(photo).then((r) => r.blob());
-      pick(new File([blob], "photo.jpg", { type: "image/jpeg" }), true);
+      pick(new File([blob], "photo.jpg", { type: "image/jpeg" }), { name: found.name, brand: found.brand, url: url.trim() });
     });
   }
 
@@ -105,7 +125,9 @@ function Form({ sharedUrl, kind, wanted }: Props) {
     formData.set("source_url", link);
     formData.set("price", price);
     if (wished) formData.set("wished", "yes");
-    for (const [key, value] of Object.entries(values)) formData.set(key, value ?? "");
+    const { wornBy, ...rest } = shown;
+    formData.set("worn_by", wornBy ?? "");
+    for (const [key, value] of Object.entries(rest)) formData.set(key, value ?? "");
     startSaving(async () => setError((await addGarment(formData))?.error ?? null));
   }
 
@@ -125,7 +147,7 @@ function Form({ sharedUrl, kind, wanted }: Props) {
     return () => window.removeEventListener("paste", listener);
   }, []);
 
-  if (several.pieces.length) return <Several several={several} wished={wished} onWished={setWished} />;
+  if (several.pieces.length) return <Several several={several} wished={wished} onWished={setWished} usualSizes={usualSizes} />;
   return (
     <form
       noValidate
@@ -209,20 +231,25 @@ function Form({ sharedUrl, kind, wanted }: Props) {
               onClick={() => readLink(link)}
               className="min-h-13 shrink-0 bg-pick px-5 font-semibold text-on-pick disabled:opacity-60"
             >
-              {finding ? "Reading" : "Fill in"}
+              {finding ? <Busy>Reading</Busy> : "Fill in"}
             </button>
           </div>
         </div>
         <DetailFields
-          values={values}
+          values={shown}
           onChange={(change) => {
             for (const key of Object.keys(change) as (keyof DetailValues)[]) filledBy.current[key] = FROM.person;
+            if (change.size !== undefined) setSizeIsKnown(true);
             setValues((current) => ({ ...current, ...change }));
             setError(null);
           }}
         />
         <p role="status" className="-mt-2 min-h-6">
-          {reading ? "Reading the photo to fill these in" : "Google's AI checks photos, reads them and cuts out the piece."}
+          {reading
+            ? "Reading the photo to fill these in"
+            : usual
+              ? `${usual} is your usual size. Change it if this one's different.`
+              : "Google's AI checks photos, reads them and cuts out the piece."}
         </p>
       </div>
 
@@ -231,7 +258,7 @@ function Form({ sharedUrl, kind, wanted }: Props) {
           {error}
         </p>
         <button disabled={saving || (finding && !picked)} className={primaryButton}>
-          {saving ? "Checking and adding" : wished ? "Add to wishlist" : "Add to closet"}
+          {saving ? <Busy>Checking and adding</Busy> : wished ? "Add to wishlist" : "Add to closet"}
         </button>
       </div>
     </form>

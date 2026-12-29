@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { StickerKind } from "@/lib/sticker";
 import { primaryButton, quietButton } from "./button";
+import { Logo } from "./logo";
 import { Segmented } from "./segmented";
 
 /** One version of the sticker, and where it's made. */
@@ -90,8 +91,11 @@ export function Sticker({ name, choices }: { name: string; choices: StickerChoic
       )}
       {/* Chat apps show stickers on all sorts of colours. This one is plain enough to see the white edge. */}
       <div className="mt-3 grid h-64 place-items-center bg-[#8a9a9e] p-3">
-        {/* eslint-disable-next-line @next/next/no-img-element -- made for this person on request, so there's nothing to optimise */}
+        {!ready && !note && <Logo nodding className="appear w-20" />}
+        {ready && (
+        /* eslint-disable-next-line @next/next/no-img-element -- made for this person on request, so there's nothing to optimise */
         <img src={src} alt={`Sticker of ${name}`} className="max-h-full" height={232} width={232} />
+        )}
       </div>
       {sendable && (
         <button type="button" onClick={send} className={`${primaryButton} mt-4`}>

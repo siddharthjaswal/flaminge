@@ -16,6 +16,9 @@ export type Piece = {
   preview: string;
   name: string;
   category: Category | null;
+  type: string | null;
+  /** Null until they type one. */
+  size: string | null;
   /** Read from the photo and saved along with it. They can be changed later from the closet. */
   found: Details | null;
   reading: boolean;
@@ -60,6 +63,8 @@ export function useSeveral() {
         preview,
         name: "",
         category: null,
+        type: null,
+        size: null,
         found: null,
         reading: true,
         error: null,
@@ -80,14 +85,15 @@ export function useSeveral() {
           if (i < 0) return p;
           const found = read[i] ?? null;
           // Whatever they typed or chose in the meantime wins.
-          return { ...p, found, reading: false, name: p.name || found?.name || "", category: p.category ?? found?.category ?? null };
+          const kind = p.category ? p : { category: found?.category ?? null, type: found?.type ?? null };
+          return { ...p, found, reading: false, name: p.name || found?.name || "", category: kind.category, type: kind.type };
         }),
       );
     }
   }
 
   /** True when everything is in. Pieces that couldn't be added stay, each with its reason. */
-  async function save(wished: boolean) {
+  async function save(wished: boolean, sizeOf: (piece: Piece) => string) {
     setNotice(null);
     if (pieces.some((p) => !p.category)) {
       setPieces((all) => all.map((p) => ({ ...p, error: p.category ? null : "Choose what this is." })));
@@ -105,7 +111,10 @@ export function useSeveral() {
           formData.append("photo", piece.file);
           formData.set(`name${i}`, piece.name);
           formData.set(`category${i}`, piece.category!);
-          for (const key of ["colour", "brand", "size"] as const) formData.set(`${key}${i}`, piece.found?.[key] ?? "");
+          formData.set(`type${i}`, piece.type ?? "");
+          formData.set(`worn_by${i}`, piece.found?.wornBy ?? "");
+          formData.set(`size${i}`, sizeOf(piece));
+          for (const key of ["colour", "brand"] as const) formData.set(`${key}${i}`, piece.found?.[key] ?? "");
         });
         const results = await addSeveral(formData);
         group.forEach((piece, i) => reasons.set(piece.key, results[i]?.error ?? null));

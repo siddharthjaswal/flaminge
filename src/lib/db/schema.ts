@@ -114,6 +114,9 @@ export const garment = pgTable(
     userId: owner(),
     name: text("name").notNull(),
     category: garmentCategory("category").notNull(),
+    /** What it is more exactly, from src/lib/clothing-types.ts. "other" means none of those fits; null, that nobody has said. */
+    type: text("type"),
+    wornBy: text("worn_by", { enum: ["men", "women", "unisex"] }),
     photoId: uuid("photo_id").notNull(),
     ...cutout(),
     sourceUrl: text("source_url"),

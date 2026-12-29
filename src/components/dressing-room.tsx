@@ -13,6 +13,7 @@ import { PieceRow } from "./piece-row";
 import { Rail } from "./rail";
 import { Backdrop, BackdropSwitch, Scene } from "./scene";
 import { Segmented } from "./segmented";
+import { Busy, Working } from "@/components/loaders";
 
 /** An outfit that has already been tried on. */
 export type Worn = { garmentIds: string[]; imageUrl: string; isCutout: boolean };
@@ -168,12 +169,7 @@ function Mirror({ body, look }: { body: Body | null; look?: Worn }) {
         className={size}
       />
       {!look && body.cutout === "working" && (
-        <p
-          role="status"
-          className="absolute inset-x-0 bottom-4 mx-auto w-fit rounded-pill bg-pick px-4 py-1.5 font-semibold text-on-pick"
-        >
-          Cutting you out
-        </p>
+        <Working>Cutting you out</Working>
       )}
     </div>
   );
@@ -200,7 +196,7 @@ function TryOn({ left, body, look, chosen, pending, error, tryOn }: TryOnProps) 
       </p>
       {body ? (
         <button type="button" onClick={tryOn} disabled={pending || !chosen.length} className={primaryButton}>
-          {look ? "Open this look" : pending ? "Getting dressed" : "Try it on"}
+          {look ? "Open this look" : pending ? <Busy>Getting dressed</Busy> : "Try it on"}
         </button>
       ) : (
         <Link href="/you" className={primaryButton}>
@@ -257,7 +253,7 @@ function CutOutOffer({ count }: { count: number }) {
         onClick={() => startTransition(async () => setError((await cutOutEverything())?.error ?? null))}
         className={quietButton}
       >
-        {pending ? "Starting" : count === 1 ? "Cut it out" : "Cut them out"}
+        {pending ? <Busy>Starting</Busy> : count === 1 ? "Cut it out" : "Cut them out"}
       </button>
     </div>
   );

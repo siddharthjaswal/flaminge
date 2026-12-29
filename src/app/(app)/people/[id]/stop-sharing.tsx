@@ -3,6 +3,7 @@
 import { useTransition } from "react";
 import { unfriend } from "@/app/actions";
 import { quietButton } from "@/components/button";
+import { Busy } from "@/components/loaders";
 
 export function StopSharing({ id, name }: { id: string; name: string }) {
   const [pending, startTransition] = useTransition();
@@ -16,7 +17,7 @@ export function StopSharing({ id, name }: { id: string; name: string }) {
       }}
       className={`${quietButton} text-alert`}
     >
-      {pending ? "Stopping" : `Stop sharing with ${name}`}
+      {pending ? <Busy>Stopping</Busy> : `Stop sharing with ${name}`}
     </button>
   );
 }

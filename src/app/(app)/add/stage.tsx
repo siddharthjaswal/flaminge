@@ -33,7 +33,11 @@ export function Stage({ preview, busy, children, onFiles }: Props) {
       className={`relative flex h-full flex-col items-center overflow-hidden bg-panel px-4 pt-6 pb-5 ${over ? "outline-3 -outline-offset-3 outline-title" : ""}`}
     >
       <div aria-hidden className="absolute inset-x-0 top-7 h-1 bg-rail lg:top-[1.9rem] lg:h-[0.4rem]" />
-      <Hanger onRail className={`relative w-20 shrink-0 lg:w-32 ${busy ? "sway" : ""}`} />
+      <div aria-hidden className="relative flex justify-center gap-3">
+        {(busy ? [0, 1, 2] : [0]).map((i) => (
+          <Hanger key={i} onRail className={`w-20 shrink-0 lg:w-32 ${busy ? "wave" : ""}`} />
+        ))}
+      </div>
       {preview && !busy ? (
         <div className="relative -mt-1 flex min-h-0 flex-1 items-start lg:-mt-2">
           <Photo

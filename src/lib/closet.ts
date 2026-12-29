@@ -2,6 +2,7 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { and, count, desc, eq, gt, gte, inArray, isNull, lt, ne, not, or, sql } from "drizzle-orm";
 import type { Category } from "./categories.ts";
+import type { WornBy } from "./clothing-types.ts";
 import { db } from "./db/index.ts";
 import {
   bodyPhoto,
@@ -36,6 +37,8 @@ export type CutoutState = "none" | "working" | "done" | "failed";
 export type GarmentDetails = {
   name: string;
   category: Category;
+  type: string | null;
+  wornBy: WornBy | null;
   colour: string | null;
   brand: string | null;
   size: string | null;
@@ -45,7 +48,12 @@ export type Garment = {
   id: string;
   name: string;
   category: Category;
-  /** Brand, colour and size, whichever are known. */
+  type: string | null;
+  wornBy: WornBy | null;
+  /** Colour and size, whichever are known and not already in the name. */
+  detail: string;
+  brand: string | null;
+  /** The detail and the brand together, for a single line. */
   note: string;
   imageUrl: string;
   /** True when the picture is just the cloth. False when it's a photo with a background. */
@@ -54,7 +62,8 @@ export type Garment = {
   /** On the wishlist, not owned yet. */
   wished: boolean;
 };
-export type Wish = Garment & { brand: string | null; price: string | null; sourceUrl: string | null };
+export type UsualSizes = Partial<Record<Category, string>>;
+export type Wish = Garment & { price: string | null; sourceUrl: string | null };
 export type { Suggestion };
 export type ShopsFor = (typeof suggestion.$inferSelect)["shopsFor"];
 export type FriendKind = (typeof friendship.$inferSelect)["kind"];
@@ -70,6 +79,8 @@ export type Look = {
   isCutout: boolean;
   favourite: boolean;
   madeAt: Date;
+  /** Later than `madeAt` when it had to be tried again. */
+  startedAt: Date;
   /** The secret part of its link, while it is being shared. */
   shareToken: string | null;
   garments: Garment[];
@@ -103,14 +114,24 @@ const isUncut = (row: CutoutRow & { cutoutAttempts: number }) =>
   !row.cutoutId &&
   (cutoutState(row) === "none" ? !row.cutoutAttempts : cutoutState(row) === "failed" && row.cutoutAttempts < MAX_CUTOUTS);
 
+const detailOf = (g: GarmentRow) =>
+  [
+    g.colour && !g.name.toLowerCase().includes(g.colour.toLowerCase()) && g.colour,
+    // "Size M" reads well. "Size One Size" and "Size UK 8" don't.
+    g.size && (/ /.test(g.size) ? g.size : `Size ${g.size}`),
+  ]
+    .filter(Boolean)
+    .join(", ");
+
 const toGarment = (g: GarmentRow, url = photoUrl): Garment => ({
   id: g.id,
   name: g.name,
   category: g.category,
-  note: [g.brand, g.colour, g.size && `size ${g.size}`]
-    .filter(Boolean)
-    .join(", ")
-    .replace(/^./, (first) => first.toUpperCase()),
+  type: g.type,
+  wornBy: g.wornBy,
+  detail: detailOf(g),
+  brand: g.brand,
+  note: [detailOf(g), g.brand].filter(Boolean).join(", "),
   imageUrl: url(g.cutoutId ?? g.photoId, "thumb"),
   isCutout: Boolean(g.cutoutId),
   cutout: cutoutState(g),
@@ -118,7 +139,6 @@ const toGarment = (g: GarmentRow, url = photoUrl): Garment => ({
 });
 const toWish = (g: GarmentRow, url = photoUrl): Wish => ({
   ...toGarment(g, url),
-  brand: g.brand,
   price: g.price,
   sourceUrl: g.sourceUrl,
 });
@@ -204,13 +224,55 @@ export function closetOf(userId: string) {
     async garment(id: string) {
       const [row] = await garmentsWhere([id]);
       if (!row) return null;
-      const { name, category, colour, brand, size, sourceUrl } = row;
+      const { name, category, type, wornBy, colour, brand, size, sourceUrl } = row;
       return {
         ...toGarment(row),
         imageUrl: row.cutoutId ? photoUrl(row.cutoutId, "cutout") : photoUrl(row.photoId, "full"),
         canRetry: row.cutoutAttempts < MAX_CUTOUTS,
-        details: { name, category, colour, brand, size, sourceUrl } satisfies GarmentDetails,
+        details: { name, category, type, wornBy, colour, brand, size, sourceUrl } satisfies GarmentDetails,
       };
+    },
+
+    /** Pieces nobody has given a type yet, with the photo to work it out from. Oldest first, wishes included. */
+    async untidy(limit: number) {
+      return db()
+        .select()
+        .from(garment)
+        .where(and(mine.garment, isNull(garment.type)))
+        .orderBy(garment.createdAt)
+        .limit(limit);
+    },
+
+    /** Whose section most of their clothes come from. Null until there are enough to say. */
+    async mostlyFor() {
+      const rows = await db()
+        .select({ wornBy: garment.wornBy, n: count() })
+        .from(garment)
+        .where(and(mine.garment, inArray(garment.wornBy, ["men", "women"])))
+        .groupBy(garment.wornBy);
+      const all = rows.reduce((sum, row) => sum + row.n, 0);
+      const most = rows.find((row) => row.n >= 3 && row.n / all >= 0.75)?.wornBy;
+      return most === "men" || most === "women" ? most : null;
+    },
+
+    /** The size they always buy, for each kind they have two or more of. Nothing where they vary. */
+    async usualSizes(): Promise<UsualSizes> {
+      const rows = await db()
+        .select({ category: garment.category, sizes: sql<string[]>`array_agg(${garment.size})` })
+        .from(garment)
+        .where(and(mine.garment, not(garment.wished), not(isNull(garment.size))))
+        .groupBy(garment.category);
+      return Object.fromEntries(
+        rows.filter(({ sizes }) => sizes.length > 1 && new Set(sizes).size === 1).map((r) => [r.category, r.sizes[0]]),
+      );
+    },
+
+    async untidyCount() {
+      const [row] = await db()
+        .select({ n: count() })
+        .from(garment)
+        .where(and(mine.garment, isNull(garment.type)));
+      return row.n;
     },
 
     async updateGarment(id: string, details: GarmentDetails) {
@@ -385,6 +447,7 @@ export function closetOf(userId: string) {
         isCutout: r.isCutout,
         favourite: r.favourite,
         madeAt: r.createdAt,
+        startedAt: r.startedAt,
         shareToken: r.shareToken,
         garments: worn
           .filter((w) => w.renderId === r.id)

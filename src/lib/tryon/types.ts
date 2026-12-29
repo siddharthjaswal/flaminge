@@ -1,9 +1,9 @@
-import type { Category } from "../categories";
+import type { Kind } from "../clothing-types";
 
 export type TryOnRequest = {
   /** JPEG of the person, full body. */
   person: Buffer;
-  garments: { image: Buffer; category: Category; name: string }[];
+  garments: (Kind & { image: Buffer; name: string })[];
 };
 
 export interface TryOnProvider {

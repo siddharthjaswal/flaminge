@@ -1,5 +1,6 @@
 import type { Garment } from "@/lib/closet";
 import { Hanger } from "./hanger";
+import { Working } from "./loaders";
 import { Photo } from "./photo";
 
 type Props = { garment: Garment; onRail?: boolean; /** On screen from the start, so load it first. */ eager?: boolean };
@@ -17,7 +18,7 @@ export function Cloth({ garment: { category, imageUrl, isCutout, cutout, wished 
           alt=""
           className={isCutout ? "h-full w-full object-contain object-bottom" : "h-full w-auto bg-card object-cover p-1"}
         />
-        {steaming && <Tag>Steaming</Tag>}
+        {steaming && <Working>Steaming</Working>}
         {wished && !steaming && <Tag>Wishlist</Tag>}
       </span>
     );
@@ -41,7 +42,7 @@ export function Cloth({ garment: { category, imageUrl, isCutout, cutout, wished 
       ) : (
         <Photo eager={eager} src={imageUrl} alt="" className="relative -mt-1 aspect-[4/5] w-full bg-card object-cover p-1.5" />
       )}
-      {steaming && <Tag>Steaming</Tag>}
+      {steaming && <Working>Steaming</Working>}
       {wished && !steaming && <Tag>Wishlist</Tag>}
     </span>
   );

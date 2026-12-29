@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { primaryButton, screenTitle } from "@/components/button";
 import { DeleteLook, Heart } from "@/components/look-buttons";
 import { KeepChecking } from "@/components/keep-checking";
+import { LongWait } from "@/components/long-wait";
 import { Loading } from "@/components/logo";
 import { Photo } from "@/components/photo";
 import { PieceRow } from "@/components/piece-row";
@@ -40,7 +41,12 @@ async function LookDetail({ params }: Pick<PageProps<"/looks/[id]">, "params">) 
     return (
       <>
         <KeepChecking />
-        <Loading label="Getting dressed. This can take up to a minute." />
+        <LongWait
+          since={look.startedAt}
+          usual={20}
+          steps={["Taking your clothes off the rail", "Doing up the buttons", "Smoothing the creases", "Fixing the light", "One last look in the mirror"]}
+          late="Taking longer than usual. You don't have to wait here: it'll be under Looks when it's done."
+        />
       </>
     );
   }

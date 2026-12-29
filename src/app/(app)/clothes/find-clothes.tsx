@@ -71,8 +71,8 @@ export function FindClothes({ garments }: { garments: Garment[] }) {
                 className={`h-full w-full ${g.isCutout ? "cloth object-contain" : "object-cover"}`}
               />
             </div>
-            <p className="mt-2 truncate font-semibold">{g.name}</p>
-            <p className="truncate text-sm">{g.note || <>&nbsp;</>}</p>
+            <p className="mt-2 leading-snug font-semibold">{g.name}</p>
+            <p className="text-sm">{g.note}</p>
             <p className="flex gap-5">
               <Link href={`/?wear=${g.id}`} className={`${quietButton} inline-flex items-center`}>
                 Wear it<span className="sr-only">: {g.name}</span>

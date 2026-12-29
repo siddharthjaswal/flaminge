@@ -4,21 +4,23 @@ type Props = {
   onRail?: boolean;
   /** Trousers and skirts hang from clips instead of shoulders. */
   clips?: boolean;
+  /** In the colour of the text beside it, for buttons. */
+  plain?: boolean;
 };
 
 /** The open end of the hook, which goes behind the rail. */
 const TIP = "M60 4.5A10 10 0 0 0 50 14.5c0 2.2.4 3.8 1.3 5";
 
 /** A slim hanger. At any size, the rail it hangs on covers 6 to 12 of its 72 units. */
-export function Hanger({ className, onRail, clips }: Props) {
+export function Hanger({ className, onRail, clips, plain }: Props) {
   return (
     <svg
       viewBox="0 0 120 72"
       className={className}
       aria-hidden
       fill="none"
-      stroke="var(--hanger)"
-      strokeWidth="3"
+      stroke={plain ? "currentColor" : "var(--hanger)"}
+      strokeWidth={plain ? 6 : 3}
       strokeLinecap="round"
       strokeLinejoin="round"
     >

@@ -3,6 +3,7 @@
 import { useOptimistic, useState, useTransition } from "react";
 import { deleteLook, favouriteLook } from "@/app/actions";
 import { alertBox, quietButton } from "./button";
+import { Busy } from "@/components/loaders";
 
 export function Heart({ lookId, name, on, className = "" }: { lookId: string; name: string; on: boolean; className?: string }) {
   const [shown, show] = useOptimistic(on);
@@ -51,7 +52,7 @@ export function DeleteLook({ lookId, failed = false }: { lookId: string; failed?
         }}
         className={`${quietButton} self-start text-alert`}
       >
-        {pending ? "Deleting" : "Delete this look"}
+        {pending ? <Busy>Deleting</Busy> : "Delete this look"}
       </button>
       {error && (
         <p role="alert" className={alertBox}>

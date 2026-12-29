@@ -103,8 +103,12 @@ export function LookStage({ lookId, name, front, views }: Props) {
               </label>
             ))}
             {working.map((v) => (
-              <span key={v.kind} className="flex h-21 min-w-34 items-center gap-2 bg-panel px-3 text-sm">
-                <Hanger className="w-9 shrink-0 sway" />
+              <span key={v.kind} className="flex h-21 min-w-52 items-center gap-2 bg-panel px-3 text-sm">
+                <span aria-hidden className="flex gap-1">
+                  {[0, 1, 2].map((i) => (
+                    <Hanger key={i} className="wave w-7 shrink-0" />
+                  ))}
+                </span>
                 {MAKING[v.kind]}
               </span>
             ))}

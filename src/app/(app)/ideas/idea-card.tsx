@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { keepIdea, tryHere } from "@/app/actions";
 import { quietButton } from "@/components/button";
 import { Dialog } from "@/components/dialog";
+import { Working } from "@/components/loaders";
 import { FlatLay } from "@/components/flat-lay";
 import { Scene } from "@/components/scene";
 import { lookStickers, Sticker, type StickerChoice } from "@/components/sticker";
@@ -35,7 +36,7 @@ export function IdeaCard({ idea, look, hasPhoto, showOccasion }: Props) {
 
   return (
     <article className="flex h-full flex-col">
-      <div className="relative">
+      <div className="relative overflow-hidden">
         {worn ? (
           <Link href={`/looks/${look.id}`} aria-label={`Open the look: ${idea.name}`} className="block">
             <Scene src={worn} alt={`You in ${idea.name}`} isCutout={look.isCutout} className="aspect-[4/5] w-full" />
@@ -43,14 +44,7 @@ export function IdeaCard({ idea, look, hasPhoto, showOccasion }: Props) {
         ) : (
           <FlatLay garments={idea.garments} className={`aspect-[4/5] w-full ${working ? "opacity-60" : ""}`} />
         )}
-        {working && (
-          <p
-            role="status"
-            className="absolute inset-x-0 bottom-5 mx-auto w-fit rounded-pill bg-pick px-4 py-1.5 font-semibold text-on-pick"
-          >
-            Getting dressed
-          </p>
-        )}
+        {working && <Working>Getting dressed</Working>}
       </div>
       {showOccasion && <p className="mt-4 -mb-3">{occasionName(idea.ask.occasion)}</p>}
       <h3 className="mt-4 text-xl leading-snug font-semibold">{idea.name}</h3>

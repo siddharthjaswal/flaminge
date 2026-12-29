@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { createLook } from "@/app/actions";
 import { alertBox, primaryButton } from "@/components/button";
+import { Busy } from "@/components/loaders";
 
 export function TryAgain({ garmentIds }: { garmentIds: string[] }) {
   const router = useRouter();
@@ -28,7 +29,7 @@ export function TryAgain({ garmentIds }: { garmentIds: string[] }) {
           })
         }
       >
-        {pending ? "Getting dressed" : "Try again"}
+        {pending ? <Busy>Getting dressed</Busy> : "Try again"}
       </button>
     </>
   );

@@ -6,6 +6,7 @@ import { cutOutAgain, deleteGarment, showPhotoInstead, updateGarment } from "@/a
 import { alertBox, primaryButton, quietButton, screenTitle } from "@/components/button";
 import { DetailFields, field, type DetailValues } from "@/components/detail-fields";
 import type { CutoutState, GarmentDetails } from "@/lib/closet";
+import { Busy } from "@/components/loaders";
 
 type Props = { id: string; details: GarmentDetails; cutout: CutoutState; isCutout: boolean; canRetry: boolean; wished: boolean };
 
@@ -14,6 +15,8 @@ export function EditForm({ id, details, cutout, isCutout, canRetry, wished }: Pr
   const [values, setValues] = useState<DetailValues>({
     name: details.name,
     category: details.category,
+    type: details.type,
+    wornBy: details.wornBy,
     colour: details.colour ?? "",
     brand: details.brand ?? "",
     size: details.size ?? "",
@@ -57,7 +60,7 @@ export function EditForm({ id, details, cutout, isCutout, canRetry, wished }: Pr
         </p>
       )}
       <button disabled={saving || busy} className={primaryButton}>
-        {saving ? "Saving" : "Save"}
+        {saving ? <Busy>Saving</Busy> : "Save"}
       </button>
       <div className="flex flex-wrap gap-x-6">
         {canRetry && cutout !== "working" && (

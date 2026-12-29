@@ -141,11 +141,12 @@ export function Rail({ label, garments, emptyHanger, selected, onSelect }: Props
                 )}
                 <span aria-hidden className={`mt-3 text-sm ${garment ? "hidden lg:block" : "block"}`}>
                   <span
-                    className={`inline-block max-w-full truncate rounded-pill px-3 py-1 align-top ${on ? "bg-pick font-semibold text-on-pick" : ""}`}
+                    className={`inline-block max-w-full rounded-pill px-3 py-1 align-top leading-snug text-balance ${on ? "bg-pick font-semibold text-on-pick" : ""}`}
                   >
                     {garment?.name ?? "Nothing"}
                   </span>
-                  {garment?.note && <span className="block truncate px-3">{garment.note}</span>}
+                  {garment?.detail && <span className="block truncate px-1">{garment.detail}</span>}
+                  {garment?.brand && <span className="block truncate px-1">{garment.brand}</span>}
                 </span>
               </button>
             );

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { quietButton, screenTitle } from "@/components/button";
+import { Working } from "@/components/loaders";
 import { Loading } from "@/components/logo";
 import { KeepChecking } from "@/components/keep-checking";
 import { BackdropSwitch, Scene } from "@/components/scene";
@@ -38,14 +39,16 @@ async function You() {
         {body ? (
           <>
             {body.cutout === "working" && <KeepChecking />}
-            <Scene
-              src={body.imageUrl}
-              alt="Your current photo"
-              isCutout={body.isCutout}
-              className="mt-6 aspect-[3/4] w-full lg:aspect-auto lg:h-[calc(100dvh-20rem)] lg:min-h-100"
-            />
+            <div className="relative mt-6 overflow-hidden">
+              <Scene
+                src={body.imageUrl}
+                alt="Your current photo"
+                isCutout={body.isCutout}
+                className="aspect-[3/4] w-full lg:aspect-auto lg:h-[calc(100dvh-20rem)] lg:min-h-100"
+              />
+              {body.cutout === "working" && <Working>Cutting you out</Working>}
+            </div>
             <p role="status" className="mt-2 empty:hidden">
-              {body.cutout === "working" && "Cutting you out of the background"}
               {body.cutout === "failed" &&
                 "We couldn't cut you out of this photo. Try again from your closet, or use one with a plainer background."}
             </p>

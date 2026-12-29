@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { acceptInvite } from "@/app/actions";
 import { alertBox, primaryButton } from "@/components/button";
+import { Busy } from "@/components/loaders";
 
 export function Accept({ token }: { token: string }) {
   const [state, accept, pending] = useActionState(() => acceptInvite(token), null);
@@ -14,7 +15,7 @@ export function Accept({ token }: { token: string }) {
         </p>
       )}
       <button disabled={pending} className={primaryButton}>
-        {pending ? "Joining closets" : "Share closets"}
+        {pending ? <Busy>Joining closets</Busy> : "Share closets"}
       </button>
     </form>
   );

@@ -6,6 +6,7 @@ import { alertBox, primaryButton, quietButton } from "@/components/button";
 import { field } from "@/components/detail-fields";
 import { Segmented } from "@/components/segmented";
 import type { FriendKind } from "@/lib/closet";
+import { Busy } from "@/components/loaders";
 
 /** Next.js keeps this page alive in the background, so a used link doesn't linger after a visit. */
 export function Invite() {
@@ -93,7 +94,7 @@ function InviteForm() {
             </p>
           )}
           <button type="button" disabled={pending} onClick={make} className={`${primaryButton} mt-4`}>
-            {pending ? "Making a link" : "Make an invite link"}
+            {pending ? <Busy>Making a link</Busy> : "Make an invite link"}
           </button>
           <p className="mt-3 text-sm">Nothing is shared until they open the link and agree.</p>
         </>

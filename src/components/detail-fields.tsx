@@ -1,12 +1,24 @@
 "use client";
 
 import { CATEGORIES, type Category } from "@/lib/categories";
+import { OTHER, SIZES, typesFor, WORN_BY, type WornBy } from "@/lib/clothing-types";
 import { CategoryIcon } from "./category-icon";
 
 export const field = "min-h-13 w-full bg-panel px-4 text-lg placeholder:text-ink/60";
 
-export type DetailValues = { name: string; category: Category | null; colour: string; brand: string; size: string };
-export const NO_DETAILS: DetailValues = { name: "", category: null, colour: "", brand: "", size: "" };
+/** A closed box to pick from, dressed like the text fields around it. */
+export const picker = `${field} picker appearance-none bg-no-repeat pr-9`;
+
+export type DetailValues = {
+  name: string;
+  category: Category | null;
+  type: string | null;
+  wornBy: WornBy | null;
+  colour: string;
+  brand: string;
+  size: string;
+};
+export const NO_DETAILS: DetailValues = { name: "", category: null, type: null, wornBy: null, colour: "", brand: "", size: "" };
 
 type Props = {
   values: DetailValues;
@@ -23,6 +35,7 @@ export function DetailFields({ values, onChange }: Props) {
         maxLength={max}
         placeholder={placeholder}
         autoComplete="off"
+        list={key === "size" && values.category ? `sizes-${values.category}` : undefined}
         className={field}
         value={values[key]}
         onChange={(e) => onChange({ [key]: e.target.value })}
@@ -45,7 +58,7 @@ export function DetailFields({ values, onChange }: Props) {
                 value={value}
                 className="sr-only"
                 checked={values.category === value}
-                onChange={() => onChange({ category: value })}
+                onChange={() => onChange({ category: value, type: null })}
               />
               <CategoryIcon category={value} className="size-8 lg:size-10" />
               {label}
@@ -53,7 +66,49 @@ export function DetailFields({ values, onChange }: Props) {
           ))}
         </div>
       </fieldset>
-      {text("name", "Name", 120, "Blue linen shirt")}
+      {values.category && (
+        <div className="grid grid-cols-[1fr_1.4fr] gap-3">
+          <label className="block min-w-0">
+            <span className="mb-2 block font-semibold">For</span>
+            <select
+              name="worn_by"
+              className={picker}
+              value={values.wornBy ?? ""}
+              onChange={(e) => onChange({ wornBy: (e.target.value || null) as WornBy | null })}
+            >
+              <option value="">Not set</option>
+              {WORN_BY.map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block min-w-0">
+            <span className="mb-2 block font-semibold">Type</span>
+            <select
+              name="type"
+              className={picker}
+              value={values.type ?? ""}
+              onChange={(e) => onChange({ type: e.target.value || null })}
+            >
+              <option value="">Not set</option>
+              {typesFor(values.category, values.wornBy, values.type).map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                </option>
+              ))}
+              <option value={OTHER}>Something else</option>
+            </select>
+          </label>
+          <datalist id={`sizes-${values.category}`}>
+            {SIZES[values.category].map((size) => (
+              <option key={size} value={size} />
+            ))}
+          </datalist>
+        </div>
+      )}
+      {text("name", "Name", 120, "Blue Linen Shirt")}
       <div className="grid grid-cols-[1fr_1fr_5.5rem] gap-3">
         {text("brand", "Brand", 60, "Uniqlo")}
         {text("colour", "Colour", 40, "Blue")}

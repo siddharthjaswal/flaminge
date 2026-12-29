@@ -5,6 +5,7 @@ import { primaryButton, screenTitle } from "@/components/button";
 import { Hanger } from "@/components/hanger";
 import { Heart } from "@/components/look-buttons";
 import { KeepChecking } from "@/components/keep-checking";
+import { HangerRail } from "@/components/loaders";
 import { Loading } from "@/components/logo";
 import { Photo } from "@/components/photo";
 import { BackdropSwitch, Scene } from "@/components/scene";
@@ -101,8 +102,14 @@ function LookCard({ look, big }: { look: Look; big: boolean }) {
         <Scene src={src} alt="" isCutout={look.isCutout} className={frame} />
       ) : (
         <span className={`flex flex-col items-center justify-center gap-3 bg-panel ${frame}`}>
-          <Hanger className={`w-20 ${look.state === "working" ? "sway" : ""}`} />
-          {look.state === "working" ? "Getting dressed" : "Didn't work"}
+          {look.state === "working" ? (
+            <HangerRail className="px-2">Getting dressed</HangerRail>
+          ) : (
+            <>
+              <Hanger className="w-20" />
+              Didn&rsquo;t work
+            </>
+          )}
         </span>
       )}
       <span className="mt-3 flex items-start gap-3">

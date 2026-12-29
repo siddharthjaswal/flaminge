@@ -95,13 +95,77 @@ summary {
   animation: nod 0.7s ease-in-out infinite alternate;
 }
 
+/* Hangers on a rail, set swinging one after the other. */
+@keyframes wave {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  15% {
+    transform: rotate(13deg);
+  }
+  35% {
+    transform: rotate(-9deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+.wave {
+  transform-origin: 53% 4%;
+  animation: wave 1.5s ease-in-out infinite;
+}
+.wave:nth-of-type(2) {
+  animation-delay: 0.16s;
+}
+.wave:nth-of-type(3) {
+  animation-delay: 0.32s;
+}
+
+/* Quick things are over before this shows, so they never flash a loader. */
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+.appear {
+  animation: appear 0.3s 0.25s both;
+}
+
+/* Drifts across a picture that is being worked on. */
+@keyframes steam {
+  from {
+    background-position: 0 150%;
+  }
+  to {
+    background-position: 0 -150%;
+  }
+}
+.steam {
+  background: linear-gradient(transparent, color-mix(in srgb, var(--ground) 70%, transparent), transparent) 0 0 / 100% 60%
+    no-repeat;
+  animation: steam 2.4s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .nod,
-  .sway {
+  .sway,
+  .wave,
+  .steam {
     animation: none;
   }
   * {
     scroll-behavior: auto !important;
     transition: none !important;
   }
+}
+
+/* The arrow on a drop-down, in the colour of the text around it. */
+.picker {
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%);
+  background-position:
+    right 1.35rem center,
+    right 1rem center;
+  background-size: 0.36rem 0.36rem;
 }

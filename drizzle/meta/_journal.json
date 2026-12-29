@@ -78,6 +78,13 @@
       "when": 1798564168480,
       "tag": "0010_favourite_looks",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798566260438,
+      "tag": "0011_clothing_types",
+      "breakpoints": true
     }
   ]
 }

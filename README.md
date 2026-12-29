@@ -115,6 +115,8 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 | Try-on models | `src/lib/tryon`, chosen in `index.ts` |
 | Cut-outs of clothes and people | `src/lib/cutouts.ts` |
 | Reading colour, brand and size from a photo | `src/lib/describe.ts` |
+| Kinds of clothing, and what shops call them | `src/lib/clothing-types.ts` |
+| Neat names, brands and sizes | `src/lib/tidy.ts` |
 | Shop link imports | `src/lib/import` |
 | What your closet is missing | `src/lib/suggest.ts` |
 | Outfit ideas by occasion | `src/lib/ideas.ts` |
@@ -138,6 +140,7 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 - **Extra views:** one AI picture holds four figures, which are cut apart at the gaps between them. If two touch, it counts as failed and the picture is given back. AI makes up the back of clothes it has only seen from the front.
 - **Themes:** picked on the You tab and remembered in that browser. Vice and Minimal have a day and a night, which follow the phone unless someone chooses. To add one, copy a block in `src/app/themes.css` and list it in `src/lib/theme.ts`; a test checks that it's readable.
 - **Cut-outs:** one AI picture per piece and one per photo of you, each tried three times at most. Pieces added together share: three or four go on one bigger picture (about $0.05, counted as two), which is cut apart and checked against the photos. Any that came out wrong are made again alone, without using up the person's share. The original photo is kept, it's what try-ons use, and you can go back to it.
+- **Labels:** every piece has a type, such as "Oversized T-Shirt". Names, brands and sizes are put into one style when they're saved, so "OVERSIZED TEE" and "size medium" don't survive. AI may add the missing spaces to a brand but can't change its letters.
 - **Shop links:** the shop's photo is shown before anything is saved, and the type is guessed from its name (`src/lib/guess-category.ts`). Some shops block this, so the app asks for a screenshot instead.
 - **Ideas:** the stylist only answers with numbers from your own list of clothes, so it can't invent any. Anything that can't be worn, such as two tops, is dropped. Asking is free; trying one on uses a picture.
 - **Wishlist:** wishes are pieces with `wished` set. They keep the shop's photo, and get cut out when they're bought.

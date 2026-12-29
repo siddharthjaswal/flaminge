@@ -6,6 +6,7 @@ import { alertBox, primaryButton } from "@/components/button";
 import { field } from "@/components/detail-fields";
 import { Segmented } from "@/components/segmented";
 import { OCCASIONS, WEATHERS, type Ask, type Occasion, type Weather } from "@/lib/occasions";
+import { Busy, HangerRail } from "@/components/loaders";
 
 type Props = {
   last: Ask | null;
@@ -83,9 +84,10 @@ export function AskForm({ last, shown }: Props) {
           />
         </label>
         <button disabled={pending} className={primaryButton}>
-          {pending ? "Laying out outfits" : again ? "Show different ones" : "Show me outfits"}
+          {pending ? <Busy>Laying out outfits</Busy> : again ? "Show different ones" : "Show me outfits"}
         </button>
       </div>
+      {pending && <HangerRail className="mt-12 text-lg">Going through your closet, piece by piece</HangerRail>}
       {error && (
         <p role="alert" className={`mt-4 ${alertBox}`}>
           {error}
