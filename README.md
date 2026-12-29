@@ -137,9 +137,19 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 
 </details>
 
-### The palette
+### Four moods, one flamingo
 
-<img src=".github/readme/palette.webp" width="100%" alt="Blush #ffd0e4, Flamingo #ff6fb1, Pool #18c5cc, Sunset #ffc043, Plum #2a0f45, Midnight #1f0a36">
+<p align="center">
+  <img src=".github/readme/theme-vice.webp" width="23%" alt="Vice: hot pink with teal rails and a brush-script logo.">
+  &nbsp;
+  <img src=".github/readme/theme-summer.webp" width="23%" alt="Summer: pool blue with lemons and yellow buttons.">
+  &nbsp;
+  <img src=".github/readme/theme-gatsby.webp" width="23%" alt="Gatsby: black and gold with an Art Deco arch.">
+  &nbsp;
+  <img src=".github/readme/theme-minimal.webp" width="23%" alt="Minimal: black on white with no scenery.">
+</p>
+
+<p align="center"><sub>Vice for the heat. Summer for the pool. Gatsby for the party. Minimal for people who iron.</sub></p>
 
 ## Take her out
 
