@@ -94,7 +94,7 @@ async function LookDetail({ params }: Pick<PageProps<"/looks/[id]">, "params">) 
               link={look.shareToken && new URL(`/s/${look.shareToken}`, env.appUrl).href}
               kinds={[
                 ...(look.isCutout ? (["half", "full"] as const) : []),
-                ...(look.garments.some((g) => g.isCutout) ? (["clothes"] as const) : []),
+                ...(look.garments.every((g) => g.isCutout) ? (["clothes"] as const) : []),
               ]}
             />
           )}

@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { keepIdea, tryHere } from "@/app/actions";
 import { quietButton } from "@/components/button";
+import { Dialog } from "@/components/dialog";
 import { FlatLay } from "@/components/flat-lay";
 import { Scene } from "@/components/scene";
+import { lookStickers, Sticker, type StickerChoice } from "@/components/sticker";
 import type { Idea, Look } from "@/lib/closet";
 import { occasionName } from "@/lib/occasions";
 
@@ -18,9 +20,18 @@ export function IdeaCard({ idea, look, hasPhoto, showOccasion }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [trying, startTrying] = useTransition();
   const [keeping, startKeeping] = useTransition();
+  const [stickerOpen, setStickerOpen] = useState(false);
   const ids = idea.garments.map((g) => g.id);
   const worn = look?.state === "done" && look.imageUrl;
   const working = trying || look?.state === "working";
+
+  // Just the clothes, and them too once they've tried it on.
+  const stickers: StickerChoice[] = [
+    ...(idea.garments.every((g) => g.isCutout)
+      ? [{ kind: "clothes" as const, src: `/ideas/${idea.id}/sticker` }]
+      : []),
+    ...(worn && look.isCutout ? lookStickers(look.id, ["half", "full"]) : []),
+  ];
 
   return (
     <article className="flex h-full flex-col">
@@ -69,7 +80,7 @@ export function IdeaCard({ idea, look, hasPhoto, showOccasion }: Props) {
             {look?.state === "failed" ? "Try again" : "Try it on"}
           </button>
         )}
-        <div className="flex gap-x-6">
+        <div className="flex flex-wrap gap-x-6">
           <button
             type="button"
             aria-pressed={idea.saved}
@@ -82,8 +93,18 @@ export function IdeaCard({ idea, look, hasPhoto, showOccasion }: Props) {
           <Link href={`/?wear=${ids.join()}`} className={`${quietButton} inline-flex items-center`}>
             Change it
           </Link>
+          {stickers.length > 0 && (
+            <button type="button" onClick={() => setStickerOpen(true)} className={quietButton}>
+              Sticker
+            </button>
+          )}
         </div>
       </div>
+      {stickerOpen && (
+        <Dialog label={`Sticker of ${idea.name}`} onClose={() => setStickerOpen(false)}>
+          <Sticker name={idea.name} choices={stickers} />
+        </Dialog>
+      )}
     </article>
   );
 }

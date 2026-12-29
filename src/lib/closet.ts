@@ -522,6 +522,23 @@ export function closetOf(userId: string) {
       });
     },
 
+    /** The cut-outs of an idea's clothes. Null when it isn't theirs, or a piece has no cut-out. */
+    async ideaCutouts(id: string) {
+      const [row] = await db()
+        .select({ garmentIds: idea.garmentIds })
+        .from(idea)
+        .where(and(eq(idea.userId, userId), eq(idea.id, id)));
+      if (!row) return null;
+      const pieces = await Promise.all(
+        (await garmentsWhere(row.garmentIds)).map(async ({ category, cutoutId }) => ({
+          category,
+          cutout: cutoutId && (await readPhoto(userId, cutoutId, "cutout")),
+        })),
+      );
+      const whole = pieces.flatMap(({ category, cutout }) => (cutout ? [{ category, cutout }] : []));
+      return whole.length === row.garmentIds.length ? whole : null;
+    },
+
     async keepIdea(id: string, saved: boolean) {
       await db()
         .update(idea)

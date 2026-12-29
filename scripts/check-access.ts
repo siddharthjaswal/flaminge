@@ -165,6 +165,12 @@ try {
   const firstIdeas = await b.closet.ideas();
   assert.deepEqual(firstIdeas.ideas.map((i) => i.name), ["first", "second"]);
   assert.deepEqual(await e.closet.ideas(), { last: null, ideas: [] });
+  const ideaId = firstIdeas.ideas[0].id;
+  assert.equal(await b.closet.ideaCutouts(ideaId), null, "A sticker was made with a piece missing");
+  await b.closet.startCutout({ garmentId: bootsB.id });
+  await b.closet.finishCutout({ garmentId: bootsB.id }, (await b.closet.outfit([bootsB.id])).garments[0].photoId, webp);
+  assert.equal((await b.closet.ideaCutouts(ideaId))!.length, 1);
+  assert.equal(await e.closet.ideaCutouts(ideaId), null, "Someone else can make stickers of B's clothes");
   await e.closet.keepIdea(firstIdeas.ideas[0].id, true);
   assert.equal((await b.closet.ideas()).ideas[0].saved, false, "Someone else saved B's idea");
   await b.closet.keepIdea(firstIdeas.ideas[1].id, true);
