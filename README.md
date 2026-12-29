@@ -71,6 +71,13 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
   &nbsp;
   <img src=".github/readme/phone-looks.webp" width="31%" alt="Saved looks at night: a teal shirt and cream trousers in front of a neon sunset.">
 </p>
+<p align="center">
+  <img src=".github/readme/phone-wishlist.webp" width="31%" alt="A wishlist with a green dress and a denim jacket, each shown on the person before buying.">
+  &nbsp;
+  <img src=".github/readme/phone-missing.webp" width="31%" alt="What your closet is missing: jeans, flats and a denim jacket, each with the clothes they would go with.">
+  &nbsp;
+  <img src=".github/readme/phone-shared.webp" width="31%" alt="A partner's shared closet, with their tops and jeans on rails.">
+</p>
 
 <p align="center"><sub>Real screenshots, sample clothes. Yes, that's the same kurta. The model was made by AI and has never once complained about the lighting.</sub></p>
 
