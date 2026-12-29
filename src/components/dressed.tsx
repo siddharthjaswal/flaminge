@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Garment } from "@/lib/closet";
-import { hidden, LAYERS, place, readBody, type Mask } from "@/lib/style/dress";
+import { hidden, LAYERS, place, readBody, rubOutCollar, type Mask } from "@/lib/style/dress";
 
 type Drawn = { image: HTMLImageElement; mask: Mask };
 
@@ -42,22 +42,37 @@ async function dress(canvas: HTMLCanvasElement, personUrl: string, clothes: Garm
   const side = HEIGHT * SIDE;
   canvas.width = Math.round(width + side * 2);
   canvas.height = HEIGHT;
-  const pen = canvas.getContext("2d")!;
+  const pen = canvas.getContext("2d", { willReadFrequently: true })!;
+  const jacket = clothes.some((g) => g.category === "outerwear");
+  const layers = clothes
+    .map((g, i) => {
+      const { image, mask } = pieces[i]!;
+      return { g, image, spots: place(body, person.mask, { mask, category: g.category, type: g.type, under: jacket && g.category === "top" }) };
+    })
+    .sort((a, b) => LAYERS.indexOf(a.g.category) - LAYERS.indexOf(b.g.category));
+
   pen.translate(side, 0);
   pen.drawImage(person.image, 0, 0, width, HEIGHT);
-  const gone = hidden(body, person.mask, clothes);
-  if (gone) pen.clearRect(gone.left * width, gone.top * HEIGHT, gone.width * width, gone.height * HEIGHT);
+  // Many dresses show the shoulders, and rubbing those out would leave a hole.
+  if (clothes.some((g) => g.category === "top")) {
+    const whole = pen.getImageData(side, 0, Math.floor(width), HEIGHT);
+    rubOutCollar(whole.data, whole.width, HEIGHT, body, person.mask);
+    pen.putImageData(whole, side, 0);
+  }
+  const hem = Math.max(0, ...layers.filter(({ g }) => g.category === "bottom" || g.category === "one_piece").flatMap(({ spots }) => spots.map((s) => s.top + s.height)));
+  for (const gone of hidden(body, person.mask, clothes, hem))
+    pen.clearRect(gone.left * width, gone.top * HEIGHT, gone.width * width, gone.height * HEIGHT);
 
   // A little shadow, so a shirt sits on the trousers instead of being printed on them.
   pen.shadowColor = "rgb(0 0 0 / 0.28)";
   pen.shadowBlur = 14;
   pen.shadowOffsetY = 5;
-  const jacket = clothes.some((g) => g.category === "outerwear");
-  const layers = clothes.map((g, i) => ({ g, ...pieces[i]! })).sort((a, b) => LAYERS.indexOf(a.g.category) - LAYERS.indexOf(b.g.category));
-  for (const { g, image, mask } of layers) {
-    const spot = place(body, person.mask, { mask, category: g.category, type: g.type, under: jacket && g.category === "top" });
-    if (spot) pen.drawImage(image, spot.left * width, spot.top * HEIGHT, spot.width * width, spot.height * HEIGHT);
-  }
+  for (const { image, spots } of layers)
+    for (const { from = { left: 0, width: 1 }, ...spot } of spots)
+      // prettier-ignore
+      pen.drawImage(image,
+        from.left * image.naturalWidth, 0, from.width * image.naturalWidth, image.naturalHeight,
+        spot.left * width, spot.top * HEIGHT, spot.width * width, spot.height * HEIGHT);
   return true;
 }
 
