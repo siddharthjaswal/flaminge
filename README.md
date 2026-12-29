@@ -125,6 +125,18 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 
 <img src=".github/readme/palette.webp" width="100%" alt="Blush #ffd0e4, Flamingo #ff6fb1, Pool #18c5cc, Sunset #ffc043, Plum #2a0f45, Midnight #1f0a36">
 
+## Take her out
+
+`deploy/` puts Flamingle on any Ubuntu server that has Postgres, nginx, Node 24 and pm2. It builds in Docker on your own machine, so the server never breaks a sweat.
+
+1. Say where it goes, in `.deploy.env`: `DEPLOY_HOST` (an SSH name) and `DEPLOY_ROOT` (a folder there).
+2. Run `deploy/init.sh` on the server. It makes the folders and its own secrets.
+3. Copy `root-setup.sh`, `release.sh`, `open-gate.sh` and `nginx.conf` into `<root>/shared`.
+4. On the server, run `sudo bash <root>/shared/root-setup.sh ip`, or give it a domain instead of `ip` to get HTTPS.
+5. From then on, `deploy/ship.sh` builds your last commit and puts it live. If the new one isn't healthy, the old one comes straight back.
+
+Visitors need a beta password until you run `open-gate.sh`. `backup.sh` copies the database and photos and keeps 14 days, so schedule it nightly.
+
 ## Before you walk out the door
 
 Check yourself in the mirror:
@@ -144,7 +156,8 @@ Gorgeous, yes. Finished, no. Before letting real people in:
 - [ ] Replace the mock with real Google sign-in, or clearing the browser loses the closet. Then add "Sign out".
 - [ ] Move try-ons from `after()` to a job queue, so a server restart can't drop one.
 - [ ] Set a budget cap with the AI provider. The daily limits here count rows, so deleting an account resets them.
-- [ ] Put it on a real server behind a proxy that handles HTTPS and sets `x-forwarded-for` itself, with nightly backups of the database **and** the photo folder.
+- [ ] Give it a domain. A plain server address has no HTTPS, so photos and passwords travel in the open.
+- [ ] Copy the nightly backups somewhere other than the server itself.
 - [ ] Use a paid-tier Gemini key. Google uses free-tier content to improve its products, and nobody agreed to model for that.
 
 One more thing: a look shows you the style, not the fit. Flamingle can't tell you whether the zip will close. That's between you and the zip.
