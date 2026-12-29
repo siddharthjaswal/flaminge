@@ -1,0 +1,56 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { primaryButton } from "@/components/button";
+import { Hanger, HangerLoading } from "@/components/hanger";
+import { Photo } from "@/components/photo";
+import { getLooks } from "@/lib/data";
+
+export const metadata: Metadata = { title: "Looks" };
+
+export default function LooksPage() {
+  return (
+    <div className="mx-auto mt-6 flex w-full max-w-3xl flex-1 flex-col px-5">
+      <h1 className="font-display text-4xl">Your looks</h1>
+      <Suspense fallback={<HangerLoading label="Getting your looks" />}>
+        <Looks />
+      </Suspense>
+    </div>
+  );
+}
+
+async function Looks() {
+  const looks = await getLooks();
+  if (!looks.length) {
+    return (
+      <div className="mt-4 max-w-md">
+        <p className="mb-8 text-lg">Outfits you try on are kept here, so you can compare them later.</p>
+        <Link href="/" className={primaryButton}>
+          Go to your closet
+        </Link>
+      </div>
+    );
+  }
+  return (
+    <ul className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3">
+      {looks.map((look) => {
+        const name = look.garments.map((g) => g.name).join(" and ") || "Look";
+        return (
+          <li key={look.id}>
+            <Link href={`/looks/${look.id}`} className="block bg-white p-2">
+              {look.state === "done" && look.imageUrl ? (
+                <Photo src={look.imageUrl} alt={name} className="aspect-[3/4] w-full object-cover" />
+              ) : (
+                <span className="flex aspect-[3/4] flex-col items-center justify-center gap-3 bg-lining">
+                  <Hanger className="w-20" />
+                  {look.state === "working" ? "Getting dressed" : "Didn't work"}
+                </span>
+              )}
+              <span className="mt-2 block truncate">{name}</span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

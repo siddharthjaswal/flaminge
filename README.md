@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Flamingle
 
-## Getting Started
+Add photos of your clothes and one of yourself, slide the rails to pick an outfit, and see it on you.
+Built as an installable web app (PWA). The project is called `flaminge`; the name people see is set in `src/lib/app.ts`.
 
-First, run the development server:
+## Run it
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+You need Node 24, pnpm and Docker (or OrbStack).
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+1. `pnpm install`
+2. `pnpm db:start`, which prints the local Supabase keys
+3. `cp .env.example .env.local`, then paste in the publishable and secret keys
+4. `pnpm dev`, then open http://localhost:3000
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Without `GEMINI_API_KEY`, try-ons return a sample layout with no AI and no cost.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## How it fits together
 
-## Learn More
+| Part | Where |
+| --- | --- |
+| Screens | `src/app` (closet, add, looks, you) |
+| Everything that changes data | `src/app/actions.ts` |
+| Try-on models | `src/lib/tryon`, chosen in `index.ts` |
+| Importing from shop links | `src/lib/import` |
+| Tables and access rules | `supabase/migrations` |
 
-To learn more about Next.js, take a look at the following resources:
+- **Accounts:** the first save creates an anonymous account, tied to that browser.
+- **Photos:** private storage, shown through links that expire after an hour. EXIF and location data are removed.
+- **Try-ons:** run after the response is sent, and the look page checks until they finish. The same look is never generated twice.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Checks
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`
+- `node --env-file=.env.local scripts/check-access.mjs` proves people can't reach each other's data
 
-## Deploy on Vercel
+## Before real users
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Let people attach an email to their anonymous account, or clearing the browser loses their closet.
+- Move try-ons from `after()` to a job queue, so a server restart can't drop one.
+- Turn on CAPTCHA for anonymous sign-ins and set a budget cap with the AI provider. The daily limits here count rows, so deleting an account resets them.
+- Enable anonymous sign-ins on the hosted Supabase project. `supabase/config.jsonc` only covers local.
+- Use a paid-tier Gemini key. Google uses free-tier content to improve its products.
