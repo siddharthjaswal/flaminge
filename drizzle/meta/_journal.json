@@ -43,6 +43,13 @@
       "when": 1798557282274,
       "tag": "0005_outfit_ideas",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798558972592,
+      "tag": "0006_share_looks",
+      "breakpoints": true
     }
   ]
 }

@@ -49,7 +49,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
     <td valign="top">
       <img src=".github/readme/icon-looks.svg" width="44" alt=""><br>
       <b>Knows what to wear</b><br>
-      Tell it the occasion and it lays out three outfits from your own clothes. Looks are saved, and the same one is never paid for twice. We respect a repeat. We don't bill for it.
+      Tell it the occasion and it lays out three outfits from your own clothes. Looks are saved, and the same one is never paid for twice. Send one to the group chat as a sticker, or as a link you can switch off. We respect a repeat. We don't bill for it.
     </td>
     <td valign="top">
       <img src=".github/readme/icon-lock.svg" width="44" alt=""><br>
@@ -111,6 +111,7 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 | Shop link imports | `src/lib/import` |
 | What your closet is missing | `src/lib/suggest.ts` |
 | Outfit ideas by occasion | `src/lib/ideas.ts` |
+| Stickers and link previews | `src/lib/sticker.ts` |
 | Every theme's colours, fonts and shapes | `src/app/themes.css` |
 | The one door to anyone's data | `src/lib/closet.ts` |
 | Sign-in | `src/lib/auth.ts` |
@@ -129,7 +130,9 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 - **Shop links:** the shop's photo is shown before anything is saved, and the type is guessed from its name (`src/lib/guess-category.ts`). Some shops block this, so the app asks for a screenshot instead.
 - **Ideas:** the stylist only answers with numbers from your own list of clothes, so it can't invent any. Anything that can't be worn, such as two tops, is dropped. Asking is free; trying one on uses a picture.
 - **Wishlist:** wishes are pieces with `wished` set. They keep the shop's photo, and get cut out when they're bought.
-- **Sharing:** a one-time link, good for 7 days, joins two closets once the other person agrees. Friends see clothes and wishes. Photos of people, looks and the original photo behind a cut-out are never served to them, and `pnpm test:access` checks that.
+- **Stickers:** made on request as see-through 512 px squares with a white edge, under 100 KB, which is what WhatsApp and Telegram ask for. Websites can't install WhatsApp sticker packs, so people send the file or save it and tap Create in WhatsApp.
+- **Shared looks:** off until someone makes a link. The page at `/s/…` needs no account, shows the look and what's in it, never says who it is, and stops working the moment sharing is switched off.
+- **Shared closets:** a one-time link, good for 7 days, joins two closets once the other person agrees. Friends see clothes and wishes. Photos of people, looks and the original photo behind a cut-out are never served to them, and `pnpm test:access` checks that.
 - **Data:** screens and actions only get a closet that belongs to the signed-in person. Lint stops them reaching the database directly, and the database refuses looks made of someone else's clothes.
 - **Photos:** kept in `PHOTO_DIR`, one folder per person, with a small thumbnail beside each. The app checks who's asking before it hands one over, and the browser keeps a copy so it loads once.
 - **Changing tables:** edit `src/lib/db/schema.ts`, then run `pnpm db:generate` and `pnpm db:migrate`.

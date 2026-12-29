@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
-import { claimRead, closetOf } from "../src/lib/closet.ts";
+import { claimRead, closetOf, sharedLook } from "../src/lib/closet.ts";
 import { db } from "../src/lib/db/index.ts";
 import { friendInvite, garment, render, renderGarment, renderTally, user } from "../src/lib/db/schema.ts";
 import { env } from "../src/lib/env.ts";
@@ -172,6 +172,27 @@ try {
   const nextIdeas = await b.closet.ideas();
   assert.deepEqual(nextIdeas.ideas.map((i) => i.name).sort(), ["second", "third"], "Wrong ideas were kept");
   assert.equal(nextIdeas.last!.missing, null);
+
+  // Sharing a look: only its owner can start or stop, and the link shows that look and nothing else.
+  const own = (await b.closet.startRender("share-me", "sample", [wish]))!;
+  assert.equal(await b.closet.shareLook(own), null, "An unfinished look was shared");
+  await b.closet.finishRender(own, webp, true);
+  assert.equal(await e.closet.shareLook(own), null, "Someone else shared B's look");
+  assert.equal(await e.closet.lookCutouts(own), null, "Someone else can make stickers of B");
+  assert.ok((await b.closet.lookCutouts(own))!.person);
+  const shareToken = (await b.closet.shareLook(own))!;
+  assert.ok(shareToken.length >= 24, "The link is too easy to guess");
+  assert.equal(await b.closet.shareLook(own), shareToken, "Sharing twice broke the first link");
+  const seenLook = (await sharedLook(shareToken))!;
+  assert.deepEqual(Object.keys(seenLook).sort(), ["isCutout", "picture", "pieces"], "The link gives away more than the look");
+  assert.deepEqual(seenLook.pieces, [{ name: "B's wish", brand: null, category: "top" }]);
+  assert.ok(await seenLook.picture());
+  for (const guess of ["", own, "null", `${shareToken}x`]) assert.equal(await sharedLook(guess), null);
+  await e.closet.stopSharingLook(own);
+  assert.ok(await sharedLook(shareToken), "Someone else stopped B's sharing");
+  await b.closet.stopSharingLook(own);
+  assert.equal(await sharedLook(shareToken), null, "The link outlived the sharing");
+  assert.notEqual(await b.closet.shareLook(own), shareToken, "An old link came back to life");
 
   // Sharing: nothing before both agree.
   await b.closet.setBodyPhoto(jpeg);

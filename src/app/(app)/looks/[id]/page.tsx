@@ -10,8 +10,10 @@ import { PieceRow } from "@/components/piece-row";
 import { BackdropSwitch, Scene } from "@/components/scene";
 import { requireSession } from "@/lib/auth";
 import type { Look } from "@/lib/closet";
+import { env } from "@/lib/env";
 import { lookName } from "@/lib/look-name";
 import { isUuid } from "@/lib/uuid";
+import { ShareLook } from "./share";
 import { TryAgain } from "./status";
 
 export const metadata: Metadata = { title: "Look" };
@@ -81,9 +83,22 @@ async function LookDetail({ params }: Pick<PageProps<"/looks/[id]">, "params">) 
             : "Made with AI. It shows the style, not how the size will fit."}
         </p>
         <Pieces look={look} />
-        <Link href="/" className={`${primaryButton} mt-8`}>
-          Try another outfit
-        </Link>
+        <div className="mt-8 flex flex-col gap-3">
+          <Link href="/" className={primaryButton}>
+            Try another outfit
+          </Link>
+          {!look.isSample && (
+            <ShareLook
+              lookId={look.id}
+              name={name}
+              link={look.shareToken && new URL(`/s/${look.shareToken}`, env.appUrl).href}
+              kinds={[
+                ...(look.isCutout ? (["half", "full"] as const) : []),
+                ...(look.garments.some((g) => g.isCutout) ? (["clothes"] as const) : []),
+              ]}
+            />
+          )}
+        </div>
       </div>
     </div>
   );

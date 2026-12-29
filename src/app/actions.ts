@@ -449,6 +449,21 @@ export async function keepIdea(id: string, saved: boolean) {
   refresh();
 }
 
+/** Lets anyone with the link see one look. */
+export async function shareLook(id: string): Promise<{ error: string } | { link: string }> {
+  const { closet } = await requireSession();
+  const token = isUuid(id) ? await closet.shareLook(id) : null;
+  if (!token) return { error: "This look can't be shared yet." };
+  refresh();
+  return { link: new URL(`/s/${token}`, env.appUrl).href };
+}
+
+export async function stopSharingLook(id: string) {
+  const { closet } = await requireSession();
+  if (isUuid(id)) await closet.stopSharingLook(id);
+  refresh();
+}
+
 /** Makes a one-time link that joins two closets once the other person agrees. */
 export async function inviteFriend(kind: FriendKind): Promise<{ error: string } | { link: string }> {
   if (kind !== "partner" && kind !== "friend") return { error: "Choose partner or friend." };

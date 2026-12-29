@@ -151,6 +151,8 @@ export const render = pgTable(
     photoId: uuid("photo_id"),
     /** True when the picture has a see-through background, so any backdrop can go behind it. */
     isCutout: boolean("is_cutout").notNull().default(false),
+    /** Anyone with a link containing this can see the look. Null means nobody but its owner can. */
+    shareToken: text("share_token").unique(),
     error: text("error"),
     attempts: integer("attempts").notNull().default(1),
     createdAt: at("created_at").notNull().defaultNow(),

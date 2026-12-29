@@ -66,6 +66,8 @@ export type Look = {
   imageUrl: string | null;
   isCutout: boolean;
   madeAt: Date;
+  /** The secret part of its link, while it is being shared. */
+  shareToken: string | null;
   garments: Garment[];
 };
 export type Idea = { id: string; ask: Ask; name: string; why: string; saved: boolean; garments: Garment[] };
@@ -369,11 +371,52 @@ export function closetOf(userId: string) {
         imageUrl: r.photoId && photoUrl(r.photoId, r.isCutout ? "cutout" : "full"),
         isCutout: r.isCutout,
         madeAt: r.createdAt,
+        shareToken: r.shareToken,
         garments: worn
           .filter((w) => w.renderId === r.id)
           .map((w) => toGarment(w.garment))
           .sort((x, y) => HEAD_TO_TOE.indexOf(x.category) - HEAD_TO_TOE.indexOf(y.category)),
       }));
+    },
+
+    /** Starts sharing a finished look, or returns the link it already has. */
+    async shareLook(id: string) {
+      const token = randomBytes(18).toString("base64url");
+      const [row] = await db()
+        .update(render)
+        .set({ shareToken: sql`coalesce(${render.shareToken}, ${token})` })
+        .where(and(mine.render, eq(render.id, id), eq(render.status, "done")))
+        .returning({ token: render.shareToken });
+      return row?.token ?? null;
+    },
+
+    /** The link stops working at once. Sharing again makes a different one. */
+    async stopSharingLook(id: string) {
+      await db()
+        .update(render)
+        .set({ shareToken: null })
+        .where(and(mine.render, eq(render.id, id)));
+    },
+
+    /** The cut-outs of a look: the person, and each piece that has one. */
+    async lookCutouts(id: string) {
+      const [row] = await db()
+        .select()
+        .from(render)
+        .where(and(mine.render, eq(render.id, id), eq(render.status, "done")));
+      if (!row?.photoId) return null;
+      const pieces = await db()
+        .select({ category: garment.category, cutoutId: garment.cutoutId })
+        .from(renderGarment)
+        .innerJoin(garment, and(eq(garment.id, renderGarment.garmentId), mine.garment))
+        .where(and(eq(renderGarment.userId, userId), eq(renderGarment.renderId, id)));
+      const read = (photoId: string) => readPhoto(userId, photoId, "cutout");
+      return {
+        person: row.isCutout ? await read(row.photoId) : null,
+        pieces: await Promise.all(
+          pieces.map(async ({ category, cutoutId }) => ({ category, cutout: cutoutId && (await read(cutoutId)) })),
+        ),
+      };
     },
 
     /** An earlier attempt at exactly this look, if there is one. */
@@ -651,6 +694,25 @@ export function closetOf(userId: string) {
 }
 
 export type Closet = ReturnType<typeof closetOf>;
+
+/**
+ * A look someone chose to share, for anyone holding its link. Says what's worn and nothing about who they are.
+ */
+export async function sharedLook(token: string) {
+  const [row] = await db().select().from(render).where(eq(render.shareToken, token));
+  if (!row?.photoId || row.status !== "done") return null;
+  const pieces = await db()
+    .select({ name: garment.name, brand: garment.brand, category: garment.category })
+    .from(renderGarment)
+    .innerJoin(garment, and(eq(garment.id, renderGarment.garmentId), eq(garment.userId, row.userId)))
+    .where(eq(renderGarment.renderId, row.id));
+  const { userId, photoId, isCutout } = row;
+  return {
+    isCutout,
+    pieces: pieces.sort((x, y) => HEAD_TO_TOE.indexOf(x.category) - HEAD_TO_TOE.indexOf(y.category)),
+    picture: () => readPhoto(userId, photoId, isCutout ? "cutout" : "full"),
+  };
+}
 
 /** Counts one photo reading. These cost next to nothing, so one daily limit is enough. */
 export async function claimRead(perDay: number) {

@@ -8,7 +8,8 @@ import { NextResponse, type NextRequest } from "next/server";
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const isRead = request.method === "GET" || request.method === "HEAD";
-  if (!isRead || pathname === "/welcome" || getSessionCookie(request)) return NextResponse.next();
+  const isOpen = pathname === "/welcome" || pathname.startsWith("/s/"); // Shared looks need no account.
+  if (!isRead || isOpen || getSessionCookie(request)) return NextResponse.next();
 
   const target = new URL("/welcome", request.url);
   // Keeps a link shared from another app, so it's still there after signing in.
