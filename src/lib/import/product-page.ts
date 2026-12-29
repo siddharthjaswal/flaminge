@@ -26,7 +26,9 @@ export function readProductPage(html: string, pageUrl: string): ProductPage {
     });
   }
 
-  const name = found.name || $('meta[property="og:title"]').attr("content") || $("title").first().text();
+  // Page titles usually end with the shop's name: "Linen shirt | Shop".
+  const title = $('meta[property="og:title"]').attr("content") || $("title").first().text();
+  const name = found.name || title.split(" | ")[0];
   const images = found.images.flatMap((src) => {
     try {
       const url = new URL(src.trim(), pageUrl);

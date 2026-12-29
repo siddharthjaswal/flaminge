@@ -8,12 +8,9 @@ export const metadata: Metadata = { title: "Add clothes" };
 
 export default function AddPage({ searchParams }: PageProps<"/add">) {
   return (
-    <div className="mx-auto mt-6 w-full max-w-md px-5">
-      <h1 className="font-display text-4xl">Add clothes</h1>
-      <Suspense fallback={<HangerLoading label="Getting ready" />}>
-        <SharedLink searchParams={searchParams} />
-      </Suspense>
-    </div>
+    <Suspense fallback={<HangerLoading label="Getting ready" />}>
+      <SharedLink searchParams={searchParams} />
+    </Suspense>
   );
 }
 

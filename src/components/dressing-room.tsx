@@ -5,11 +5,13 @@ import { useState, useTransition } from "react";
 import { createLook } from "@/app/actions";
 import { CATEGORIES, type Category } from "@/lib/categories";
 import type { Garment } from "@/lib/data";
-import { primaryButton } from "./button";
+import { alertBox, primaryButton } from "./button";
 import { recallOutfit, rememberOutfit, type Picks, type Style } from "./last-outfit";
+import { Photo } from "./photo";
 import { Rail } from "./rail";
+import { Segmented } from "./segmented";
 
-export function DressingRoom({ garments, hasBodyPhoto }: { garments: Garment[]; hasBodyPhoto: boolean }) {
+export function DressingRoom({ garments, bodyPhoto }: { garments: Garment[]; bodyPhoto: string | null }) {
   const of = (category: Category) => garments.filter((g) => g.category === category);
   const hasSeparates = of("top").length + of("bottom").length > 0;
   const hasOnePieces = of("one_piece").length > 0;
@@ -41,53 +43,44 @@ export function DressingRoom({ garments, hasBodyPhoto }: { garments: Garment[]; 
   }
 
   return (
-    <>
+    <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-14 lg:px-8 lg:pt-6">
       <h1 className="sr-only">Your closet</h1>
-      {hasSeparates && hasOnePieces && (
-        <fieldset className="mx-auto mt-4 flex rounded-full bg-white p-1">
-          <legend className="sr-only">Outfit type</legend>
-          {(
-            [
+
+      <div className="flex flex-1 flex-col lg:order-2">
+        {hasSeparates && hasOnePieces && (
+          <Segmented
+            legend="Outfit type"
+            name="style"
+            className="mx-auto mt-4 lg:mx-0 lg:mt-0 lg:self-start"
+            value={style}
+            onChange={setStyle}
+            options={[
               ["separates", "Top and bottom"],
               ["one_piece", "One-piece"],
-            ] as const
-          ).map(([value, label]) => (
-            <label
-              key={value}
-              className="flex min-h-11 cursor-pointer items-center rounded-full px-5 has-checked:bg-ink has-checked:font-bold has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-2"
-            >
-              <input
-                type="radio"
-                name="style"
-                className="sr-only"
-                checked={style === value}
-                onChange={() => setStyle(value)}
-              />
-              {label}
-            </label>
-          ))}
-        </fieldset>
-      )}
-
-      <div className="mt-4 flex flex-1 flex-col justify-center gap-3">
-        {rails.map(({ value, plural }) => (
-          <Rail
-            key={value}
-            label={plural}
-            garments={of(value)}
-            emptyHanger={value === "outerwear" || value === "shoes" ? "first" : "last"}
-            selected={picks[value] ?? null}
-            onSelect={(id) => setPicks((p) => (p[value] === id ? p : { ...p, [value]: id }))}
+            ]}
           />
-        ))}
+        )}
+        <div className="mt-4 flex flex-1 flex-col justify-center gap-3 lg:justify-start lg:gap-5">
+          {rails.map(({ value, plural }) => (
+            <Rail
+              key={value}
+              label={plural}
+              garments={of(value)}
+              emptyHanger={value === "outerwear" || value === "shoes" ? "first" : "last"}
+              selected={picks[value] ?? null}
+              onSelect={(id) => setPicks((p) => (p[value] === id ? p : { ...p, [value]: id }))}
+            />
+          ))}
+        </div>
       </div>
 
-      <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] -mb-14 bg-lining pt-3 pb-5">
-        <div className="mx-auto w-full max-w-md px-5">
-          <p role="alert" className={error ? "mb-2 bg-white px-4 py-3 text-tomato" : ""}>
+      <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] -mb-14 bg-ground pt-3 pb-5 lg:top-6 lg:bottom-auto lg:order-1 lg:m-0 lg:p-0">
+        <div className="mx-auto w-full max-w-md px-5 lg:px-0">
+          <OutfitPanel bodyPhoto={bodyPhoto} chosen={chosen} />
+          <p role="alert" className={error ? `mb-2 ${alertBox}` : ""}>
             {error}
           </p>
-          {hasBodyPhoto ? (
+          {bodyPhoto ? (
             <button type="button" onClick={tryOn} disabled={pending || !chosen.length} className={primaryButton}>
               {pending ? "Getting dressed" : "Try it on"}
             </button>
@@ -98,6 +91,35 @@ export function DressingRoom({ garments, hasBodyPhoto }: { garments: Garment[]; 
           )}
         </div>
       </div>
-    </>
+    </div>
+  );
+}
+
+/** Wide screens only: you, and what you've picked so far. */
+function OutfitPanel({ bodyPhoto, chosen }: { bodyPhoto: string | null; chosen: Garment[] }) {
+  return (
+    <div className="mb-5 hidden lg:block">
+      {bodyPhoto ? (
+        <div className="bg-card p-2">
+          <Photo src={bodyPhoto} alt="You" className="h-[min(26rem,calc(100dvh-24rem))] w-full object-contain" />
+        </div>
+      ) : (
+        <div className="grid h-[min(26rem,calc(100dvh-24rem))] place-items-center bg-panel p-8 text-center">
+          <p>Your photo goes here, so you can see the outfit on you.</p>
+        </div>
+      )}
+      <h2 className="mt-5 font-semibold">Your outfit</h2>
+      {chosen.length ? (
+        <ul className="mt-2 flex gap-2">
+          {chosen.map((g) => (
+            <li key={g.id} className="w-1/4">
+              <Photo src={g.imageUrl} alt={g.name} className="aspect-[4/5] w-full bg-card object-cover p-1" />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2">Click something on a rail to start.</p>
+      )}
+    </div>
   );
 }

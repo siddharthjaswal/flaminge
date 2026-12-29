@@ -1,4 +1,5 @@
 import "server-only";
+import { redirect } from "next/navigation";
 import { userClient } from "./supabase/server";
 
 /** Current session, or null for someone who hasn't added anything yet. */
@@ -8,8 +9,16 @@ export async function currentSession() {
   return data.user ? { supabase, userId: data.user.id } : null;
 }
 
-/** For Server Actions: starts an anonymous account on the first save. */
-export async function ensureSession() {
+/** For Server Actions that save something. */
+export async function requireSession() {
+  return (await currentSession()) ?? redirect("/welcome");
+}
+
+/**
+ * Stands in for Google sign-in: starts a guest account tied to this browser.
+ * There is no way back into it once the cookie is gone, so the app has no "Sign out" yet.
+ */
+export async function signInAsGuest() {
   const existing = await currentSession();
   if (existing) return existing;
   const supabase = await userClient();

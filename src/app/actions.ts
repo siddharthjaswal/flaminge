@@ -4,13 +4,14 @@ import { createHash, randomUUID } from "node:crypto";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { currentSession, ensureSession } from "@/lib/auth";
+import { currentSession, requireSession, signInAsGuest } from "@/lib/auth";
 import { isCategory, type Category } from "@/lib/categories";
 import { isStale } from "@/lib/data";
 import { env } from "@/lib/env";
 import { normaliseImage } from "@/lib/images";
 import { readProductPage } from "@/lib/import/product-page";
-import { safeFetch } from "@/lib/import/safe-fetch";
+import { parsePublicUrl, safeFetch } from "@/lib/import/safe-fetch";
+import { nextPath } from "@/lib/next-path";
 import { outfitProblem } from "@/lib/outfit";
 import { adminClient, BUCKET, type UserClient } from "@/lib/supabase/server";
 import { tryOnProvider } from "@/lib/tryon";
@@ -22,6 +23,12 @@ const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_PAGE_BYTES = 5 * 1024 * 1024;
 const MAX_ATTEMPTS = 3;
 
+/** A mock for now. Replace signInAsGuest with the real Google flow. */
+export async function signInWithGoogle(formData: FormData) {
+  await signInAsGuest();
+  redirect(nextPath(formData.get("next")));
+}
+
 async function readPhoto(formData: FormData) {
   const file = formData.get("photo");
   if (!(file instanceof File) || !file.size) return null;
@@ -29,7 +36,7 @@ async function readPhoto(formData: FormData) {
 }
 
 async function saveGarment(image: Buffer, garment: { name: string; category: Category; source_url?: string }) {
-  const { supabase, userId } = await ensureSession();
+  const { supabase, userId } = await requireSession();
   const path = `${userId}/garments/${randomUUID()}.jpg`;
   const upload = await supabase.storage.from(BUCKET).upload(path, image, { contentType: "image/jpeg" });
   if (upload.error) throw upload.error;
@@ -40,7 +47,7 @@ async function saveGarment(image: Buffer, garment: { name: string; category: Cat
   }
 }
 
-export async function addGarmentPhoto(_: FormState, formData: FormData): Promise<FormState> {
+export async function addGarment(formData: FormData): Promise<FormState> {
   const category = formData.get("category");
   if (!isCategory(category)) return { error: "Choose what kind of clothing this is." };
   const image = await readPhoto(formData);
@@ -48,25 +55,29 @@ export async function addGarmentPhoto(_: FormState, formData: FormData): Promise
   const name = String(formData.get("name") ?? "")
     .trim()
     .slice(0, 120);
-  await saveGarment(image, { name: name || "Untitled", category });
+  const link = String(formData.get("source_url") ?? "");
+  await saveGarment(image, {
+    name: name || "Untitled",
+    category,
+    source_url: link ? parsePublicUrl(link).href : undefined,
+  });
   redirect("/");
 }
 
-export async function addGarmentLink(_: FormState, formData: FormData): Promise<FormState> {
-  const category = formData.get("category");
-  if (!isCategory(category)) return { error: "Choose what kind of clothing this is." };
-  const url = String(formData.get("url") ?? "").trim();
-  if (!url) return { error: "Paste a link first." };
+export type LinkPhoto = { error: string } | { name: string | null; photo: string };
 
+/** Finds the photo on a shop's page, so the person can see it before adding it. */
+export async function findLinkPhoto(url: string): Promise<LinkPhoto> {
+  // Signed-in people only, so this can't be used as an open proxy.
+  await requireSession();
   const product = await fetchProduct(url).catch((error) => {
     console.warn("Link import failed:", error);
     return null;
   });
   if (!product) {
-    return { error: "This shop wouldn't share a photo. Take a screenshot of the item and add it as a photo instead." };
+    return { error: "This shop wouldn't share its photo. Take a screenshot of the item and add that instead." };
   }
-  await saveGarment(product.image, { name: product.name ?? "Untitled", category, source_url: url });
-  redirect("/");
+  return { name: product.name, photo: `data:image/jpeg;base64,${product.image.toString("base64")}` };
 }
 
 async function fetchProduct(url: string) {
@@ -105,7 +116,7 @@ export async function saveBodyPhoto(_: FormState, formData: FormData): Promise<F
   const image = await readPhoto(formData);
   if (!image) return { error: "That photo couldn't be read. Try a JPEG or PNG." };
 
-  const { supabase, userId } = await ensureSession();
+  const { supabase, userId } = await requireSession();
   const files = supabase.storage.from(BUCKET);
   const { data: previous } = await supabase.from("body_photos").select("image_path").maybeSingle();
   const path = `${userId}/body/${randomUUID()}.jpg`;
@@ -256,7 +267,7 @@ async function runRender({ supabase, admin, provider, renderId, userId, bodyPath
 /** Removes every photo, garment, look and the account itself. */
 export async function deleteEverything() {
   const session = await currentSession();
-  if (!session) redirect("/");
+  if (!session) redirect("/welcome");
   const admin = adminClient();
   const files = admin.storage.from(BUCKET);
   for (const folder of ["body", "garments", "renders"]) {
@@ -272,5 +283,5 @@ export async function deleteEverything() {
   const { error } = await admin.auth.admin.deleteUser(session.userId);
   if (error) throw error;
   await session.supabase.auth.signOut({ scope: "local" });
-  redirect("/");
+  redirect("/welcome");
 }

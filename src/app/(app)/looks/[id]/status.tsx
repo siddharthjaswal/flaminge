@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { createLook } from "@/app/actions";
-import { primaryButton } from "@/components/button";
+import { alertBox, primaryButton } from "@/components/button";
 
 /** Refreshes the page until the look is finished. */
 export function KeepChecking() {
@@ -22,7 +22,7 @@ export function TryAgain({ garmentIds }: { garmentIds: string[] }) {
   return (
     <>
       {error && (
-        <p role="alert" className="mb-4 bg-white px-4 py-3 text-tomato">
+        <p role="alert" className={`mb-4 ${alertBox}`}>
           {error}
         </p>
       )}

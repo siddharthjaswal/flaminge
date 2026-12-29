@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { quietButton } from "@/components/button";
+import { quietButton, screenTitle } from "@/components/button";
 import { HangerLoading } from "@/components/hanger";
 import { Photo } from "@/components/photo";
 import { getLooks } from "@/lib/data";
@@ -40,7 +40,7 @@ async function LookDetail({ params }: Pick<PageProps<"/looks/[id]">, "params">) 
   return (
     <>
       {look.state === "done" && look.imageUrl ? (
-        <div className="bg-white p-2">
+        <div className="bg-card p-2">
           <Photo
             src={look.imageUrl}
             alt={`You wearing ${look.garments.map((g) => g.name).join(" and ")}`}
@@ -49,7 +49,7 @@ async function LookDetail({ params }: Pick<PageProps<"/looks/[id]">, "params">) 
         </div>
       ) : (
         <div className="mt-8">
-          <h1 className="font-display text-4xl">That look didn&rsquo;t work</h1>
+          <h1 className={screenTitle}>That look didn&rsquo;t work</h1>
           <p className="mt-3 mb-6 text-lg">{look.error ?? "It took too long to finish."}</p>
           {look.garments.length > 0 && <TryAgain garmentIds={look.garments.map((g) => g.id)} />}
         </div>
@@ -64,7 +64,7 @@ async function LookDetail({ params }: Pick<PageProps<"/looks/[id]">, "params">) 
       )}
       <ul className="mt-6 flex flex-col gap-1">
         {look.garments.map((g) => (
-          <li key={g.id} className="flex items-center gap-4 bg-white p-2">
+          <li key={g.id} className="flex items-center gap-4 bg-panel p-2">
             <Photo src={g.imageUrl} alt="" className="h-16 w-13 object-cover" />
             <span className="min-w-0 truncate">{g.name}</span>
           </li>

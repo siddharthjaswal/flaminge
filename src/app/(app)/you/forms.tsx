@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { deleteEverything, deleteGarment, saveBodyPhoto, type FormState } from "@/app/actions";
-import { primaryButton, quietButton } from "@/components/button";
+import { alertBox, primaryButton, quietButton } from "@/components/button";
 import { PhotoField } from "@/components/photo-field";
 
 /** Next.js keeps this page alive in the background, so start a clean form after each visit. */
@@ -25,14 +25,14 @@ function PhotoForm() {
       <p>Stand facing the camera, head to toe, in fitted clothes and good light.</p>
       <PhotoField label="Take or choose a photo" onPhoto={setPhoto} />
       <label className="flex cursor-pointer gap-3">
-        <input type="checkbox" name="consent" required className="mt-1 size-5 shrink-0 accent-ink" />
+        <input type="checkbox" name="consent" required className="mt-1 size-5 shrink-0 accent-accent" />
         <span>
           This is me and I&rsquo;m 18 or over. I agree to my photo being stored privately and sent to an AI service to
           create my looks.
         </span>
       </label>
       {state?.error && (
-        <p role="alert" className="bg-white px-4 py-3 text-tomato">
+        <p role="alert" className={alertBox}>
           {state.error}
         </p>
       )}
@@ -70,7 +70,7 @@ export function DeleteEverything() {
         if (window.confirm("Delete your photo, clothes and looks? This can't be undone."))
           startTransition(() => deleteEverything());
       }}
-      className={`${quietButton} text-tomato`}
+      className={`${quietButton} text-alert`}
     >
       {pending ? "Deleting" : "Delete everything"}
     </button>

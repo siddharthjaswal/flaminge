@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { primaryButton } from "@/components/button";
+import { primaryButton, screenTitle } from "@/components/button";
 import { DressingRoom } from "@/components/dressing-room";
 import { Hanger, HangerLoading } from "@/components/hanger";
+import { Sunset } from "@/components/sunset";
 import { getBodyPhotoUrl, getCloset } from "@/lib/data";
 
 // Try-ons started here finish after the response is sent, within this limit.
@@ -21,19 +22,20 @@ async function Closet() {
   if (garments.length) {
     // Next.js keeps visited pages alive, so remount when the closet changes or old picks would linger.
     const key = garments.map((g) => g.id).join();
-    return <DressingRoom key={key} garments={garments} hasBodyPhoto={Boolean(bodyPhoto)} />;
+    return <DressingRoom key={key} garments={garments} bodyPhoto={bodyPhoto} />;
   }
 
   return (
     <div className="flex flex-1 flex-col">
-      <div aria-hidden className="relative mt-8 flex justify-center gap-6 overflow-hidden pt-2">
-        <div className="absolute inset-x-0 top-3 h-2 bg-ink" />
-        {[0, 1, 2, 3, 4].map((i) => (
-          <Hanger key={i} className="w-28 shrink-0" />
+      <div aria-hidden className="relative mt-4 flex h-[min(38dvh,20rem)] justify-center gap-10 overflow-hidden pt-2">
+        <Sunset className="absolute inset-x-0 top-3.5 h-[calc(100%-0.875rem)] w-full" />
+        <div className="absolute inset-x-0 top-3 h-1 bg-brass" />
+        {[0, 1, 2].map((i) => (
+          <Hanger key={i} className="relative h-fit w-20 shrink-0" />
         ))}
       </div>
-      <div className="mx-auto mt-12 w-full max-w-md px-5">
-        <h1 className="font-display text-5xl leading-[1.05] text-balance">Your closet is empty</h1>
+      <div className="mx-auto mt-8 w-full max-w-md px-5">
+        <h1 className={`${screenTitle} text-balance`}>Your closet is empty</h1>
         <p className="mt-4 mb-8 text-lg">
           Add a top and a bottom, then a photo of yourself. You&rsquo;ll see the outfit on you before you put it on.
         </p>

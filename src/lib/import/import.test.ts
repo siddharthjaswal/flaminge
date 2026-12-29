@@ -59,10 +59,10 @@ test("product data wins over the social preview, and relative links resolve", ()
 
 test("falls back to the social preview", () => {
   const page = readProductPage(
-    `<meta property="og:title" content="Boots"><meta property="og:image" content="https://x.com/i.jpg">`,
+    `<meta property="og:title" content="Chelsea boots | Shop US"><meta property="og:image" content="https://x.com/i.jpg">`,
     "https://x.com",
   );
-  assert.deepEqual(page, { name: "Boots", images: ["https://x.com/i.jpg"] });
+  assert.deepEqual(page, { name: "Chelsea boots", images: ["https://x.com/i.jpg"] });
 });
 
 test("finds the link inside shared text", () => {

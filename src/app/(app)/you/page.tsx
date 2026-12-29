@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { screenTitle } from "@/components/button";
 import { HangerLoading } from "@/components/hanger";
 import { Photo } from "@/components/photo";
+import { ThemeSwitch } from "@/components/theme";
 import { getBodyPhotoUrl, getCloset } from "@/lib/data";
 import { BodyPhotoForm, DeleteEverything, RemoveGarment } from "./forms";
 
@@ -10,7 +12,7 @@ export const metadata: Metadata = { title: "You" };
 export default function YouPage() {
   return (
     <div className="mx-auto mt-6 w-full max-w-md px-5">
-      <h1 className="font-display text-4xl">Your photo</h1>
+      <h1 className={screenTitle}>Your photo</h1>
       <Suspense fallback={<HangerLoading label="Finding your photo" />}>
         <You />
       </Suspense>
@@ -24,7 +26,7 @@ async function You() {
     <>
       {photo ? (
         <>
-          <div className="mt-6 bg-white p-2">
+          <div className="mt-6 bg-card p-2">
             <Photo src={photo} alt="Your current photo" className="max-h-[60vh] w-full object-contain" />
           </div>
           <details className="mt-4">
@@ -38,10 +40,10 @@ async function You() {
 
       {garments.length > 0 && (
         <section className="mt-12">
-          <h2 className="font-display text-2xl">Everything in your closet</h2>
+          <h2 className="text-xl font-extrabold">Everything in your closet</h2>
           <ul className="mt-4 flex flex-col gap-1">
             {garments.map((g) => (
-              <li key={g.id} className="flex items-center gap-4 bg-white p-2 pr-4">
+              <li key={g.id} className="flex items-center gap-4 bg-panel p-2 pr-4">
                 <Photo src={g.imageUrl} alt="" className="h-16 w-13 object-cover" />
                 <span className="min-w-0 flex-1 truncate">{g.name}</span>
                 <RemoveGarment id={g.id} name={g.name} />
@@ -51,9 +53,14 @@ async function You() {
         </section>
       )}
 
+      <section className="mt-12">
+        <h2 className="mb-4 text-xl font-extrabold">Theme</h2>
+        <ThemeSwitch />
+      </section>
+
       {(photo || garments.length > 0) && (
         <section className="mt-12">
-          <h2 className="font-display text-2xl">Delete everything</h2>
+          <h2 className="text-xl font-extrabold">Delete everything</h2>
           <p className="mt-2 mb-2">
             Removes your photo, clothes and looks from our servers. This can&rsquo;t be undone.
           </p>
