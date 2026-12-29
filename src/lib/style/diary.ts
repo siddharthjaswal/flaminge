@@ -31,6 +31,13 @@ export const addMonths = (month: Day, n: number): Day => {
   return date.toISOString().slice(0, 10);
 };
 
+/** The same date in another month, or its last day when that's too short. */
+export function sameDate(day: Day, months: number): Day {
+  const wanted = addMonths(day, months).slice(0, 8) + day.slice(8);
+  const last = addDays(addMonths(day, months + 1), -1);
+  return wanted > last ? last : wanted;
+}
+
 /** Days since each piece was last worn, for the picks. Plans for later don't count. */
 export function lastWorn(entries: Entry[], today: Day): Record<string, number> {
   const last: Record<string, number> = {};

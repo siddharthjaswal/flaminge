@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Category } from "../categories.ts";
-import { addDays, addMonths, costPerWear, daysBetween, isDay, lastWorn, monthGrid, readPrice, timesWorn } from "./diary.ts";
+import { addDays, addMonths, costPerWear, daysBetween, isDay, lastWorn, monthGrid, readPrice, sameDate, timesWorn } from "./diary.ts";
 import { packFor } from "./pack.ts";
 
 test("counts days across months, years and clock changes", () => {
@@ -62,4 +62,10 @@ test("packs a big closet quickly", () => {
   const { outfits } = packFor(many, { weather: "mild", outfits: { work: 5, everyday: 5, party: 4 } });
   assert.equal(new Set(outfits.map((o) => [...o.ids].sort().join())).size, 14);
   assert.ok(performance.now() - started < 1500, `${performance.now() - started}`);
+});
+
+test("keeps the date from month to month", () => {
+  assert.equal(sameDate("2027-01-07", -1), "2026-12-07");
+  assert.equal(sameDate("2027-01-31", 1), "2027-02-28");
+  assert.equal(sameDate("2026-12-31", 1), "2027-01-31");
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { unwear, wear } from "@/app/actions";
 import { alertBox, primaryButton, quietButton } from "@/components/button";
 import { FlatLay } from "@/components/flat-lay";
@@ -12,7 +12,7 @@ import { Scene } from "@/components/scene";
 import { useToday } from "@/components/use-today";
 import type { Garment } from "@/lib/closet";
 import { OCCASIONS, type Occasion } from "@/lib/occasions";
-import { addDays, addMonths, costPerWear, daysBetween, lastWorn, monthGrid, timesWorn, type Day, type Entry } from "@/lib/style/diary";
+import { addDays, addMonths, costPerWear, daysBetween, lastWorn, monthGrid, sameDate, timesWorn, type Day, type Entry } from "@/lib/style/diary";
 import { topPicks } from "@/lib/style/picks";
 import type { StylePiece } from "@/lib/style/score";
 import { useWeather } from "@/lib/weather";
@@ -36,6 +36,12 @@ function Board({ entries, garments, noted, looks, pieces, today }: Props & { tod
   const [day, setDay] = useState(today);
   const [month, setMonth] = useState(today);
   const panel = useRef<HTMLDivElement>(null);
+  const selected = useRef<HTMLButtonElement>(null);
+  const moved = useRef(false);
+  useEffect(() => {
+    if (moved.current) selected.current?.focus();
+    moved.current = false;
+  }, [day]);
   const piecesOf = (entry: Entry) => entry.garmentIds.flatMap((id) => noted.find((g) => g.id === id) ?? []);
   const on = (d: Day) => entries.filter((entry) => entry.day === d);
   return (
@@ -59,7 +65,17 @@ function Board({ entries, garments, noted, looks, pieces, today }: Props & { tod
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody
+              onKeyDown={(e) => {
+                const by = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 7, ArrowUp: -7 }[e.key];
+                const next = by ? addDays(day, by) : e.key === "PageUp" ? sameDate(day, -1) : e.key === "PageDown" ? sameDate(day, 1) : null;
+                if (!next) return;
+                e.preventDefault();
+                setDay(next);
+                setMonth(next);
+                moved.current = true;
+              }}
+            >
               {monthGrid(month).map((week) => (
                 <tr key={week[0]}>
                   {week.map((d) => {
@@ -69,6 +85,9 @@ function Board({ entries, garments, noted, looks, pieces, today }: Props & { tod
                       <td key={d} className="p-0">
                         <button
                           type="button"
+                          ref={d === day ? selected : undefined}
+                          // One stop for the month. The arrow keys go from day to day.
+                          tabIndex={d === (monthGrid(month).flat().includes(day) ? day : month.slice(0, 8) + "01") ? 0 : -1}
                           aria-pressed={d === day}
                           aria-label={`${LONG.format(at(d))}${first ? `, ${first.day > today ? "planned" : "worn"}: ${piecesOf(first).map((g) => g.name).join(", ") || GONE}` : ""}`}
                           onClick={() => {

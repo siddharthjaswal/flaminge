@@ -62,6 +62,13 @@ export function Rail({ label, garments, emptyHanger, selected, onSelect }: Props
     onSelect(id);
   };
 
+  function choose(index: number) {
+    target.current = index;
+    pick(items[index]?.id ?? null);
+    (scroller.current?.children[index] as HTMLElement | undefined)?.focus({ preventScroll: true });
+    slideTo(index, "smooth");
+  }
+
   // Next.js hides visited pages instead of removing them, and hiding resets the scroll position.
   // This runs each time the page is shown, so the outfit is still there when you come back.
   const showSelected = useEffectEvent(() =>
@@ -129,6 +136,13 @@ export function Rail({ label, garments, emptyHanger, selected, onSelect }: Props
           onScroll={pickCentre}
           onPointerDown={() => (target.current = null)}
           onWheel={() => (target.current = null)}
+          onKeyDown={(e) => {
+            const now = items.findIndex((g) => (g?.id ?? null) === selected);
+            const next = { ArrowRight: now + 1, ArrowDown: now + 1, ArrowLeft: now - 1, ArrowUp: now - 1, Home: 0, End: items.length - 1 }[e.key];
+            if (next === undefined) return;
+            e.preventDefault();
+            choose(Math.min(items.length - 1, Math.max(0, next)));
+          }}
           className="rail relative flex items-start overflow-x-auto pt-2 pb-3"
         >
           {items.map((garment, i) => {
@@ -140,11 +154,9 @@ export function Rail({ label, garments, emptyHanger, selected, onSelect }: Props
                 role="radio"
                 aria-checked={on}
                 aria-label={garment?.name ?? "Nothing"}
-                onClick={() => {
-                  target.current = i;
-                  pick(garment?.id ?? null);
-                  slideTo(i, "smooth");
-                }}
+                // One stop for the whole rail, like any set of radio buttons. The arrow keys move along it.
+                tabIndex={on || (i === 0 && !items.some((g) => (g?.id ?? null) === selected)) ? 0 : -1}
+                onClick={() => choose(i)}
                 className={`w-(--slot) shrink-0 snap-center px-2 -outline-offset-2 transition duration-200 ${on ? "" : "scale-[.84] opacity-60 lg:scale-100 lg:opacity-100"}`}
                 style={{ transformOrigin: shelf ? "50% var(--shoe)" : "50% 0.375rem" }}
               >

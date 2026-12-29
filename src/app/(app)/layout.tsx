@@ -9,6 +9,12 @@ import { currentSession } from "@/lib/auth";
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <>
+      <a
+        href="#page"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-1/2 focus:z-10 focus:-translate-x-1/2 focus:rounded-pill focus:bg-pick focus:px-5 focus:py-3 focus:font-semibold focus:text-on-pick"
+      >
+        Skip the menu
+      </a>
       <header className="mx-auto flex w-full max-w-7xl items-center justify-between px-5 pt-[max(1rem,env(safe-area-inset-top))] lg:px-8">
         <Link href="/" className="flex items-center gap-2.5 logo-text font-display text-(length:--logo-size) leading-tight text-title">
           <Logo className="size-10" />
@@ -31,7 +37,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           </Link>
         </div>
       </header>
-      <main className="flex flex-1 flex-col pb-28 lg:pb-10">{children}</main>
+      <main id="page" tabIndex={-1} className="flex flex-1 flex-col pb-28 outline-none lg:pb-10">{children}</main>
     </>
   );
 }
