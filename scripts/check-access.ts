@@ -157,6 +157,22 @@ try {
   await b.closet.saveSuggestions({ shopsFor: "men", items: [], basedOn: "" });
   assert.equal(await e.closet.suggestions(), null);
 
+  // Outfit ideas belong to one person, and the saved ones survive a new question.
+  const ask = { occasion: "work", weather: "mild", note: "" } as const;
+  const [bootsB] = await b.closet.garments();
+  const oneIdea = (name: string) => ({ name, why: "", garmentIds: [bootsB.id] });
+  await b.closet.saveIdeas(ask, [oneIdea("first"), oneIdea("second")], { name: "Black belt", why: "" });
+  const firstIdeas = await b.closet.ideas();
+  assert.deepEqual(firstIdeas.ideas.map((i) => i.name), ["first", "second"]);
+  assert.deepEqual(await e.closet.ideas(), { last: null, ideas: [] });
+  await e.closet.keepIdea(firstIdeas.ideas[0].id, true);
+  assert.equal((await b.closet.ideas()).ideas[0].saved, false, "Someone else saved B's idea");
+  await b.closet.keepIdea(firstIdeas.ideas[1].id, true);
+  await b.closet.saveIdeas(ask, [oneIdea("third"), { name: "lost", why: "", garmentIds: [bootsB.id, wish] }], null);
+  const nextIdeas = await b.closet.ideas();
+  assert.deepEqual(nextIdeas.ideas.map((i) => i.name).sort(), ["second", "third"], "Wrong ideas were kept");
+  assert.equal(nextIdeas.last!.missing, null);
+
   // Sharing: nothing before both agree.
   await b.closet.setBodyPhoto(jpeg);
   const { bodyPhotoId: bodyB, garments: ofB } = await b.closet.outfit([wish]);

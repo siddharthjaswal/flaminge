@@ -8,6 +8,8 @@ import {
   friendInvite,
   friendship,
   garment,
+  idea,
+  ideaAsk,
   pictureUse,
   render,
   renderGarment,
@@ -16,6 +18,8 @@ import {
   user,
   type Suggestion,
 } from "./db/schema.ts";
+import type { Missing, NewIdea } from "./ideas.ts";
+import type { Ask } from "./occasions.ts";
 import { deleteAllPhotos, deletePhoto, photoUrl, readPhoto, saveCutout, savePhoto, type PhotoSize } from "./photos.ts";
 
 /** A render still unfinished after this long has died with its server. */
@@ -64,6 +68,7 @@ export type Look = {
   madeAt: Date;
   garments: Garment[];
 };
+export type Idea = { id: string; ask: Ask; name: string; why: string; saved: boolean; garments: Garment[] };
 /** What a cut-out is made of: one garment, or the photo of the person. */
 export type CutoutTarget = { garmentId: string } | "body";
 type RenderRow = typeof render.$inferSelect;
@@ -443,6 +448,42 @@ export function closetOf(userId: string) {
         .insert(suggestion)
         .values({ userId, ...next })
         .onConflictDoUpdate({ target: suggestion.userId, set: next });
+    },
+
+    /** Outfits thought up for this person. One that lost a piece is left out, since it can't be worn. */
+    async ideas(): Promise<{ last: { ask: Ask; missing: Missing | null } | null; ideas: Idea[] }> {
+      const [[last], rows, owned] = await Promise.all([
+        db().select().from(ideaAsk).where(eq(ideaAsk.userId, userId)),
+        db().select().from(idea).where(eq(idea.userId, userId)).orderBy(desc(idea.createdAt), idea.place),
+        this.garments(),
+      ]);
+      const byId = new Map(owned.map((g) => [g.id, g]));
+      return {
+        last: last ? { ask: last.ask, missing: last.missing } : null,
+        ideas: rows.flatMap(({ garmentIds, id, ask, name, why, saved }) => {
+          const garments = garmentIds.flatMap((g) => byId.get(g) ?? []);
+          return garments.length === garmentIds.length ? [{ id, ask, name, why, saved, garments }] : [];
+        }),
+      };
+    },
+
+    /** Replaces the last ideas, except the saved ones. */
+    async saveIdeas(ask: Ask, ideas: NewIdea[], missing: Missing | null) {
+      await db().transaction(async (tx) => {
+        await tx.delete(idea).where(and(eq(idea.userId, userId), eq(idea.saved, false)));
+        await tx.insert(idea).values(ideas.map((one, place) => ({ ...one, userId, ask, place })));
+        await tx
+          .insert(ideaAsk)
+          .values({ userId, ask, missing })
+          .onConflictDoUpdate({ target: ideaAsk.userId, set: { ask, missing } });
+      });
+    },
+
+    async keepIdea(id: string, saved: boolean) {
+      await db()
+        .update(idea)
+        .set({ saved })
+        .where(and(eq(idea.userId, userId), eq(idea.id, id)));
     },
 
     // ---- Sharing. Friends see clothes and wishes. Photos of the person and looks are never shared. ----

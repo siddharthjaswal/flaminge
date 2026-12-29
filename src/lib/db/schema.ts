@@ -15,6 +15,8 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { Missing } from "../ideas";
+import type { Ask } from "../occasions";
 
 /** A tidy picture with a see-through background, made from a photo. No status means nobody asked for one. */
 const cutout = () => ({
@@ -177,6 +179,31 @@ export type Suggestion = {
   /** Pieces it would go with. */
   goesWith: string[];
 };
+
+/** The last thing someone asked for ideas about, and what would have helped. */
+export const ideaAsk = pgTable("idea_ask", {
+  userId: owner().primaryKey(),
+  ask: jsonb("ask").$type<Ask>().notNull(),
+  missing: jsonb("missing").$type<Missing>(),
+});
+
+/** Outfits put together for an occasion. A new question replaces the ones nobody saved. */
+export const idea = pgTable(
+  "idea",
+  {
+    id: id(),
+    userId: owner(),
+    ask: jsonb("ask").$type<Ask>().notNull(),
+    name: text("name").notNull(),
+    why: text("why").notNull(),
+    garmentIds: uuid("garment_ids").array().notNull(),
+    saved: boolean("saved").notNull().default(false),
+    /** Keeps the stylist's order, best first. */
+    place: integer("place").notNull(),
+    createdAt: at("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("idea_user_idx").on(t.userId, t.createdAt.desc())],
+);
 
 // ---- Sharing closets. ----
 

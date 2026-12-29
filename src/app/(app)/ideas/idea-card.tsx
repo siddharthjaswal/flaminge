@@ -1,0 +1,89 @@
+"use client";
+
+import Link from "next/link";
+import { useState, useTransition } from "react";
+import { keepIdea, tryHere } from "@/app/actions";
+import { quietButton } from "@/components/button";
+import { FlatLay } from "@/components/flat-lay";
+import { Scene } from "@/components/scene";
+import type { Idea, Look } from "@/lib/closet";
+import { occasionName } from "@/lib/occasions";
+
+type Props = { idea: Idea; look: Look | null; hasPhoto: boolean; showOccasion?: boolean };
+
+const pill =
+  "flex min-h-12 w-full items-center justify-center rounded-full bg-accent px-4 text-center text-lg font-semibold text-on-accent disabled:opacity-60";
+
+export function IdeaCard({ idea, look, hasPhoto, showOccasion }: Props) {
+  const [error, setError] = useState<string | null>(null);
+  const [trying, startTrying] = useTransition();
+  const [keeping, startKeeping] = useTransition();
+  const ids = idea.garments.map((g) => g.id);
+  const worn = look?.state === "done" && look.imageUrl;
+  const working = trying || look?.state === "working";
+
+  return (
+    <article className="flex h-full flex-col">
+      <div className="relative">
+        {worn ? (
+          <Link href={`/looks/${look.id}`} aria-label={`Open the look: ${idea.name}`} className="block">
+            <Scene src={worn} alt={`You in ${idea.name}`} isCutout={look.isCutout} className="aspect-[4/5] w-full" />
+          </Link>
+        ) : (
+          <FlatLay garments={idea.garments} className={`aspect-[4/5] w-full ${working ? "opacity-60" : ""}`} />
+        )}
+        {working && (
+          <p
+            role="status"
+            className="absolute inset-x-0 bottom-5 mx-auto w-fit rounded-full bg-pick px-4 py-1.5 font-semibold text-on-pick"
+          >
+            Getting dressed
+          </p>
+        )}
+      </div>
+      {showOccasion && <p className="mt-4 -mb-3">{occasionName(idea.ask.occasion)}</p>}
+      <h3 className="mt-4 text-xl leading-snug font-semibold">{idea.name}</h3>
+      <p className="mt-1">{idea.why}</p>
+      <p className="mt-2 text-sm">{idea.garments.map((g) => g.name).join(", ")}</p>
+      {error && (
+        <p role="alert" className="mt-2 font-semibold text-alert">
+          {error}
+        </p>
+      )}
+      <div className="mt-auto pt-4">
+        {!hasPhoto ? (
+          <Link href="/you" className={pill}>
+            Add your photo to try it on
+          </Link>
+        ) : worn ? (
+          <Link href={`/looks/${look.id}`} className={pill}>
+            Open this look
+          </Link>
+        ) : (
+          <button
+            type="button"
+            disabled={working}
+            onClick={() => startTrying(async () => setError((await tryHere(ids))?.error ?? null))}
+            className={pill}
+          >
+            {look?.state === "failed" ? "Try again" : "Try it on"}
+          </button>
+        )}
+        <div className="flex gap-x-6">
+          <button
+            type="button"
+            aria-pressed={idea.saved}
+            disabled={keeping}
+            onClick={() => startKeeping(() => keepIdea(idea.id, !idea.saved))}
+            className={quietButton}
+          >
+            {idea.saved ? "Saved" : "Save for later"}
+          </button>
+          <Link href={`/?wear=${ids.join()}`} className={`${quietButton} inline-flex items-center`}>
+            Change it
+          </Link>
+        </div>
+      </div>
+    </article>
+  );
+}

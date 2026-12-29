@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { gotWish, tryWish } from "@/app/actions";
+import { gotWish, tryHere } from "@/app/actions";
 import { Photo } from "@/components/photo";
 import { Scene } from "@/components/scene";
 import type { Look, Wish } from "@/lib/closet";
@@ -81,7 +81,7 @@ export function WishCard({ wish, look, hasPhoto, hasClothes }: Props) {
           <button
             type="button"
             disabled={working}
-            onClick={() => startTrying(async () => setError((await tryWish(wish.id))?.error ?? null))}
+            onClick={() => startTrying(async () => setError((await tryHere([wish.id]))?.error ?? null))}
             className={pill}
           >
             {look?.state === "failed" ? "Try again" : "Try it on"}

@@ -36,6 +36,13 @@
       "when": 1798555116424,
       "tag": "0004_wishlist_and_friends",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798557282274,
+      "tag": "0005_outfit_ideas",
+      "breakpoints": true
     }
   ]
 }

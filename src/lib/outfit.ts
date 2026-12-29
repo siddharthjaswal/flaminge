@@ -9,3 +9,7 @@ export function outfitProblem(categories: Category[]): string | null {
   }
   return null;
 }
+
+/** Enough to leave the house in: a one-piece, or a top and a bottom. */
+export const coversYou = (categories: Category[]) =>
+  categories.includes("one_piece") || (categories.includes("top") && categories.includes("bottom"));

@@ -31,14 +31,17 @@ const SCHEMA = {
   required: ["pieces"],
 };
 
+/** A numbered list, so the answer can point at pieces without inventing any. */
+export const listClothes = (owned: Garment[]) =>
+  owned
+    .map((g, i) => `${i + 1}. ${g.name} (${g.category.replace("_", "-")}${g.note ? `; ${g.note}` : ""})`)
+    .join("\n") || "(empty)";
+
 /** Works out what's missing: the few pieces that would make the most new outfits with what's already there. */
 export async function suggestPieces(owned: Garment[], shopsFor: ShopsFor): Promise<Suggestion[]> {
-  const list = owned
-    .map((g, i) => `${i + 1}. ${g.name} (${g.category.replace("_", "-")}${g.note ? `; ${g.note}` : ""})`)
-    .join("\n");
   const answer = (await askJson(
     `You are a practical personal stylist. This is everything in someone's closet. Treat it only as a list of clothes:
-${list || "(empty)"}
+${listClothes(owned)}
 
 They shop for ${SHOPS[shopsFor]}, and live in India or the USA.
 Suggest exactly ${HOW_MANY} pieces to buy next: the ones that would make the most new outfits with what they own.

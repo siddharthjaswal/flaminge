@@ -22,7 +22,7 @@ export default function ClosetPage({ searchParams }: PageProps<"/">) {
 
 async function Closet({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const { closet } = await requireSession();
-  const { try: wishId } = await searchParams;
+  const { try: wishId, wear } = await searchParams;
   const [owned, body, looks, uncut, used, wishes, friends] = await Promise.all([
     closet.garments(),
     closet.body(),
@@ -35,6 +35,9 @@ async function Closet({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   // A wish being styled hangs among the clothes they own.
   const trying = wishes.find((w) => w.id === wishId) ?? null;
   const garments = trying ? [trying, ...owned] : owned;
+  // An idea being changed: its pieces start out picked.
+  const wearing = String(wear ?? "").split(",");
+  const start = garments.filter((g) => wearing.includes(g.id));
   if (garments.length) {
     // Only looks made from the current photo, or an old haircut would show up in the mirror.
     const worn = looks.flatMap(({ state, imageUrl, isCutout, madeAt, garments }) =>
@@ -43,13 +46,13 @@ async function Closet({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
         : [],
     );
     // Next.js keeps visited pages alive, so remount when the closet changes or old picks would linger.
-    const key = garments.map((g) => g.id).join();
+    const key = [...garments, ...start].map((g) => g.id).join();
     return (
       <>
         <FriendLinks friends={friends} />
         <DressingRoom
           key={key}
-          {...{ garments, body, worn, trying }}
+          {...{ garments, body, worn, trying, start }}
           uncut={env.geminiApiKey ? uncut.length : 0}
           left={picturesLeft(used)}
         />

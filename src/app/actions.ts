@@ -22,7 +22,9 @@ import { readProductPage } from "@/lib/import/product-page";
 import { parsePublicUrl, safeFetch } from "@/lib/import/safe-fetch";
 import { guessCategory } from "@/lib/guess-category";
 import { nextPath } from "@/lib/next-path";
-import { outfitProblem } from "@/lib/outfit";
+import { coversYou, outfitProblem } from "@/lib/outfit";
+import { thinkOfOutfits } from "@/lib/ideas";
+import { isOccasion, isWeather, type Ask } from "@/lib/occasions";
 import { suggestPieces } from "@/lib/suggest";
 import { tryOnProvider } from "@/lib/tryon";
 import type { TryOnProvider } from "@/lib/tryon/types";
@@ -293,10 +295,10 @@ export async function createLook(garmentIds: string[]): Promise<FormState> {
   redirect(`/looks/${started.lookId}`);
 }
 
-/** Shows one wish on the person, without leaving the wishlist. */
-export async function tryWish(id: string): Promise<FormState> {
+/** Starts a try-on without leaving the page: for wishes and outfit ideas. */
+export async function tryHere(garmentIds: string[]): Promise<FormState> {
   const { closet } = await requireSession();
-  const started = await startLook(closet, [id]);
+  const started = await startLook(closet, garmentIds);
   refresh();
   return "error" in started ? started : null;
 }
@@ -411,6 +413,40 @@ export async function suggest(shopsFor: ShopsFor): Promise<FormState> {
   }
   refresh();
   return null;
+}
+
+/** Puts together outfits for an occasion from what they own. */
+export async function askForIdeas({ occasion, weather, note }: Ask): Promise<FormState> {
+  if (!isOccasion(occasion) || !isWeather(weather)) return { error: "Choose an occasion first." };
+  const ask: Ask = { occasion, weather, note: String(note ?? "").trim().slice(0, 140) };
+  const { closet } = await requireSession();
+  if (!env.geminiApiKey) return { error: "Ideas need an AI key, and this copy of the app doesn't have one." };
+  const owned = await closet.garments();
+  if (!coversYou(owned.map((g) => g.category))) return { error: "Add a top and a bottom first, or a one-piece." };
+  if (!(await claimRead(env.readsPerDay))) return { error: "That's all the ideas for today. Come back tomorrow." };
+
+  const { ideas } = await closet.ideas();
+  const seen = ideas.filter((i) => i.ask.occasion === occasion).map((i) => i.garments.map((g) => g.id));
+  try {
+    const found = await thinkOfOutfits(owned, ask, seen);
+    if (!found.ideas.length) {
+      return seen.length
+        ? { error: "That's every outfit your closet can make for this. Add a piece or two for more." }
+        : { error: "No outfits came back this time. Try again." };
+    }
+    await closet.saveIdeas(ask, found.ideas, found.missing);
+  } catch (error) {
+    console.error("Ideas failed:", error);
+    return { error: "No outfits came back this time. Try again." };
+  }
+  refresh();
+  return null;
+}
+
+export async function keepIdea(id: string, saved: boolean) {
+  const { closet } = await requireSession();
+  if (isUuid(id)) await closet.keepIdea(id, Boolean(saved));
+  refresh();
 }
 
 /** Makes a one-time link that joins two closets once the other person agrees. */

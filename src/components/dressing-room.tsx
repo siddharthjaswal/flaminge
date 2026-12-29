@@ -22,22 +22,26 @@ type Props = {
   worn: Worn[];
   /** A piece from the wishlist, being styled with what they own. */
   trying: Wish | null;
+  /** Pieces to start with, instead of the first on each rail. */
+  start: Garment[];
   /** How many pictures still have their old background and could be cut out. */
   uncut: number;
   /** AI pictures this person can still have, or null when there's no limit. */
   left: number | null;
 };
 
-export function DressingRoom({ garments, body, worn, trying, uncut, left }: Props) {
+export function DressingRoom({ garments, body, worn, trying, start, uncut, left }: Props) {
   const of = (category: Category) => garments.filter((g) => g.category === category);
   const hasSeparates = of("top").length + of("bottom").length > 0;
   const hasOnePieces = of("one_piece").length > 0;
 
   const closet = garments.map((g) => g.id).join();
-  const [remembered] = useState(() => recallOutfit(closet));
+  const [remembered] = useState(() => (start.length ? null : recallOutfit(closet)));
   const [style, setStyle] = useState<Style>(
     remembered?.style ??
-      (trying?.category === "one_piece" || (!hasSeparates && hasOnePieces) ? "one_piece" : "separates"),
+      ([trying, ...start].some((g) => g?.category === "one_piece") || (!hasSeparates && hasOnePieces)
+        ? "one_piece"
+        : "separates"),
   );
   const [picks, setPicks] = useState<Picks>(
     remembered?.picks ?? {
@@ -45,6 +49,7 @@ export function DressingRoom({ garments, body, worn, trying, uncut, left }: Prop
       bottom: of("bottom")[0]?.id,
       one_piece: of("one_piece")[0]?.id,
       ...(trying && { [trying.category]: trying.id }),
+      ...Object.fromEntries(start.map((g) => [g.category, g.id])),
     },
   );
   const [error, setError] = useState<string | null>(null);

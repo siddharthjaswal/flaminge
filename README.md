@@ -48,8 +48,8 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
   <tr>
     <td valign="top">
       <img src=".github/readme/icon-looks.svg" width="44" alt=""><br>
-      <b>Remembers every look</b><br>
-      Outfits are saved, and the same one is never paid for twice. We respect a repeat. We don't bill for it.
+      <b>Knows what to wear</b><br>
+      Tell it the occasion and it lays out three outfits from your own clothes. Looks are saved, and the same one is never paid for twice. We respect a repeat. We don't bill for it.
     </td>
     <td valign="top">
       <img src=".github/readme/icon-lock.svg" width="44" alt=""><br>
@@ -110,6 +110,7 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 | Reading colour, brand and size from a photo | `src/lib/describe.ts` |
 | Shop link imports | `src/lib/import` |
 | What your closet is missing | `src/lib/suggest.ts` |
+| Outfit ideas by occasion | `src/lib/ideas.ts` |
 | Every colour, day and night | `src/app/globals.css` |
 | The one door to anyone's data | `src/lib/closet.ts` |
 | Sign-in | `src/lib/auth.ts` |
@@ -126,6 +127,7 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 - **Theme:** the phone decides unless someone picks one on the You tab.
 - **Cut-outs:** one AI picture per piece and one per photo of you, each tried three times at most. The original photo is kept, it's what try-ons use, and you can go back to it.
 - **Shop links:** the shop's photo is shown before anything is saved, and the type is guessed from its name (`src/lib/guess-category.ts`). Some shops block this, so the app asks for a screenshot instead.
+- **Ideas:** the stylist only answers with numbers from your own list of clothes, so it can't invent any. Anything that can't be worn, such as two tops, is dropped. Asking is free; trying one on uses a picture.
 - **Wishlist:** wishes are pieces with `wished` set. They keep the shop's photo, and get cut out when they're bought.
 - **Sharing:** a one-time link, good for 7 days, joins two closets once the other person agrees. Friends see clothes and wishes. Photos of people, looks and the original photo behind a cut-out are never served to them, and `pnpm test:access` checks that.
 - **Data:** screens and actions only get a closet that belongs to the signed-in person. Lint stops them reaching the database directly, and the database refuses looks made of someone else's clothes.

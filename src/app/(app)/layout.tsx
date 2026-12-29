@@ -12,7 +12,18 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <Logo className="size-10" />
           {APP_NAME}
         </Link>
-        <Nav />
+        <div className="flex items-center gap-4">
+          <Nav />
+          <Link
+            href="/add"
+            className="flex min-h-11 items-center gap-1.5 rounded-full bg-accent pr-5 pl-4 font-semibold text-on-accent"
+          >
+            <svg viewBox="0 0 24 24" className="size-5" aria-hidden fill="none" stroke="currentColor" strokeWidth="2.4">
+              <path d="M12 5v14M5 12h14" strokeLinecap="round" />
+            </svg>
+            Add
+          </Link>
+        </div>
       </header>
       <main className="flex flex-1 flex-col pb-28 lg:pb-10">{children}</main>
     </>
