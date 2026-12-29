@@ -49,7 +49,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
     <td valign="top">
       <img src=".github/readme/icon-looks.svg" width="44" alt=""><br>
       <b>Knows what to wear</b><br>
-      Tell it the occasion and it lays out three outfits from your own clothes. Or tap a few pieces, compare the looks side by side, and let the group chat vote. Send an outfit to the group chat as a sticker, before or after you try it on. Friends can try on each other's clothes and borrow them. Event rooms let friends plan a wedding or a trip together and see who's wearing what. A diary keeps what you wore and what you're going to, and a suitcase packs itself. Looks are saved, the ones you love get a heart, and the same one is never paid for twice. See one from the side and the back, or strike a pose. We respect a repeat. We don't bill for it.
+      Tap "Dress me" and it does, on your own photo, before you've blinked. Tell it the occasion and it picks outfits from your own clothes. Every piece shows ways to wear it, and every wish says how much of your closet it goes with. Or tap a few pieces, compare the looks side by side, and let the group chat vote. Send an outfit to the group chat as a sticker, before or after you try it on. Friends can try on each other's clothes and borrow them. Event rooms let friends plan a wedding or a trip together and see who's wearing what. A diary keeps what you wore and what you're going to, and a suitcase packs itself. Looks are saved, the ones you love get a heart, and the same one is never paid for twice. See one from the side and the back, or strike a pose. We respect a repeat. We don't bill for it.
     </td>
     <td valign="top">
       <img src=".github/readme/icon-lock.svg" width="44" alt=""><br>

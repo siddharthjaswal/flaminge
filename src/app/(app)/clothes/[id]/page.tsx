@@ -10,7 +10,9 @@ import { requireSession } from "@/lib/auth";
 import { onShelf } from "@/lib/categories";
 import { env } from "@/lib/env";
 import { isUuid } from "@/lib/uuid";
+import { waysToWear } from "@/lib/style/picks";
 import { EditForm } from "./edit-form";
+import { Ways } from "./ways";
 
 export const metadata: Metadata = { title: "Edit piece" };
 export const maxDuration = 120;
@@ -30,7 +32,15 @@ async function Piece({ params }: Pick<PageProps<"/clothes/[id]">, "params">) {
   if (!garment) notFound();
   const { details, canRetry, isBorrowed, ...shown } = garment;
   const loan = isBorrowed ? (await closet.loans()).find((l) => l.garmentId === id) : null;
+  const [pieces, owned, body] = await Promise.all([closet.stylePieces(), closet.garments(), closet.body()]);
+  const around = [...owned.filter((g) => g.id !== id), { ...shown, imageUrl: shown.thumbUrl }];
+  const ways = waysToWear(pieces.filter((p) => !p.wished || p.id === id), id).map((way) => ({
+    ...way,
+    garments: way.ids.flatMap((each) => around.find((g) => g.id === each) ?? []),
+    href: `/?${garment.wished ? `try=${id}&` : ""}wear=${way.ids.join()}`,
+  }));
   return (
+    <>
     <div className="mx-auto mt-6 grid w-full max-w-5xl grid-cols-1 gap-8 px-5 lg:mt-8 lg:grid-cols-2 lg:gap-14 lg:px-8">
       {garment.cutout === "working" && <KeepChecking />}
       <div className="rails relative flex items-start justify-center self-start overflow-hidden bg-panel pt-6 pb-8 [--hanger-width:8rem] [--shoe:12rem]">
@@ -61,5 +71,12 @@ async function Piece({ params }: Pick<PageProps<"/clothes/[id]">, "params">) {
       />
       )}
     </div>
+    {ways.length > 0 && (
+      <section id="ways" className="mx-auto mt-14 scroll-mt-4 w-full max-w-5xl px-5 lg:px-8">
+        <h2 className="text-3xl font-semibold">{garment.wished ? "What you’d wear it with" : "Ways to wear it"}</h2>
+        <Ways ways={ways} bodyUrl={body?.isCutout ? body.imageUrl : null} />
+      </section>
+    )}
+    </>
   );
 }

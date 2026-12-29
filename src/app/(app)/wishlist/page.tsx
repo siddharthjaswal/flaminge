@@ -6,6 +6,7 @@ import { Loading } from "@/components/logo";
 import { BackdropSwitch } from "@/components/scene";
 import { requireSession } from "@/lib/auth";
 import { adviseSize } from "@/lib/style/sizes";
+import { goesWith } from "@/lib/style/picks";
 import { AddWish } from "./add-wish";
 import { Missing } from "./missing";
 import { WishCard, type Tried } from "./wish-card";
@@ -26,12 +27,12 @@ export default function WishlistPage() {
 
 async function Wishlist() {
   const { closet } = await requireSession();
-  const [wishes, owned, looks, body, pieces, shopsFor, sizes, measured] = await Promise.all([
+  const [wishes, owned, looks, body, all, shopsFor, sizes, measured] = await Promise.all([
     closet.wishes(),
     closet.garments(),
     closet.looks(),
     closet.body(),
-    closet.styleCloset(),
+    closet.stylePieces(),
     closet.mostlyFor(),
     closet.ownedSizes(),
     closet.measured(),
@@ -41,6 +42,11 @@ async function Wishlist() {
   const tried = (id: string): Tried | null => {
     const look = looks.find((l) => l.garments.length === 1 && l.garments[0].id === id && body && l.madeAt >= body.since);
     return look ? { id: look.id, state: look.state, imageUrl: look.imageUrl, isCutout: look.isCutout } : null;
+  };
+  const pieces = all.filter((p) => !p.wished);
+  const partners = (id: string) => {
+    const wish = all.find((p) => p.id === id);
+    return wish ? goesWith(pieces, wish) : 0;
   };
   const cards = wishes.map((wish) => ({ wish, look: tried(wish.id) }));
 
@@ -60,7 +66,7 @@ async function Wishlist() {
         <ul className="mt-6 grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-6 lg:gap-y-10">
           {cards.map(({ wish, look }) => (
             <li key={wish.id}>
-              <WishCard wish={wish} look={look} hasPhoto={Boolean(body)} hasClothes={owned.length > 0} advice={adviseSize(wish, sizes, measured)} />
+              <WishCard wish={wish} look={look} hasPhoto={Boolean(body)} hasClothes={owned.length > 0} advice={adviseSize(wish, sizes, measured)} partners={partners(wish.id)} />
             </li>
           ))}
         </ul>

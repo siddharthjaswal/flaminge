@@ -47,6 +47,21 @@ export function Rail({ label, garments, emptyHanger, selected, onSelect }: Props
       el.scrollTo({ left: item.offsetLeft + item.offsetWidth / 2 - el.clientWidth / 2, behavior });
   }
 
+  /** What this rail last picked by itself. Anything else came from outside, and has to be brought to the middle. */
+  const own = useRef(selected);
+  const follow = useEffectEvent(() => {
+    if (own.current === selected) return;
+    own.current = selected;
+    const index = items.findIndex((g) => (g?.id ?? null) === selected);
+    target.current = index;
+    slideTo(index, "smooth");
+  });
+  useEffect(() => follow(), [selected]);
+  const pick = (id: string | null) => {
+    own.current = id;
+    onSelect(id);
+  };
+
   // Next.js hides visited pages instead of removing them, and hiding resets the scroll position.
   // This runs each time the page is shown, so the outfit is still there when you come back.
   const showSelected = useEffectEvent(() =>
@@ -87,7 +102,7 @@ export function Rail({ label, garments, emptyHanger, selected, onSelect }: Props
       });
       if (target.current !== null && target.current !== best) return;
       target.current = null;
-      onSelect(items[best]?.id ?? null);
+      pick(items[best]?.id ?? null);
     });
   }
 
@@ -127,7 +142,7 @@ export function Rail({ label, garments, emptyHanger, selected, onSelect }: Props
                 aria-label={garment?.name ?? "Nothing"}
                 onClick={() => {
                   target.current = i;
-                  onSelect(garment?.id ?? null);
+                  pick(garment?.id ?? null);
                   slideTo(i, "smooth");
                 }}
                 className={`w-(--slot) shrink-0 snap-center px-2 -outline-offset-2 transition duration-200 ${on ? "" : "scale-[.84] opacity-60 lg:scale-100 lg:opacity-100"}`}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Category } from "../categories.ts";
-import { topPicks } from "./picks.ts";
+import { goesWith, topPicks, waysToWear } from "./picks.ts";
 import type { StylePiece } from "./score.ts";
 
 const piece = (name: string, category: Category, type: string | null = null): StylePiece => ({ id: name, name, category, type, colour: null, swatches: null });
@@ -51,4 +51,22 @@ test("says nothing when there's nothing to say, and stays quick in a big closet"
   const started = performance.now();
   assert.equal(topPicks(big, { occasion: "work", weather: "cold" }).length, 6);
   assert.ok(performance.now() - started < 1500);
+});
+
+test("finds ways to wear one piece", () => {
+  for (const id of ["Navy Polo", "Blue Jeans", "Black Blazer", "Gold Juttis"]) {
+    const ways = waysToWear(closet, id);
+    assert.equal(ways.length, 3, id);
+    for (const way of ways) assert.ok(way.ids.includes(id), `${id} is missing from ${way.ids.join()}`);
+    assert.equal(new Set(ways.map((w) => [...w.ids].sort().join())).size, 3, "The same outfit twice");
+  }
+  const dress = piece("Green Wrap Dress", "one_piece", "dress");
+  for (const { ids } of waysToWear([...closet, dress], dress.id)) assert.ok(ids.includes(dress.id) && !ids.some((id) => /Jeans|Shirt/.test(id)));
+});
+
+test("counts what something would go with", () => {
+  const plain = goesWith(closet, piece("White Shirt", "top", "shirt"));
+  const loud = goesWith(closet, piece("Lime Green Sequin Top", "top", "t-shirt"));
+  assert.ok(plain >= 2 && plain <= 4 && loud < plain, `${plain} and ${loud}`);
+  assert.equal(goesWith([], piece("White Shirt", "top", "shirt")), 0);
 });

@@ -3,10 +3,14 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { createLook, cutOutEverything } from "@/app/actions";
+import { lastWorn, type Entry } from "@/lib/style/diary";
+import { topPicks } from "@/lib/style/picks";
+import type { StylePiece } from "@/lib/style/score";
+import { useToday } from "./use-today";
 import { setQuickPreview, useQuickPreview } from "@/lib/quick-preview";
 import { CATEGORIES, type Category } from "@/lib/categories";
 import type { Body, Garment, Wish } from "@/lib/closet";
-import { toggle } from "@/lib/outfit";
+import { coversYou, toggle } from "@/lib/outfit";
 import { alertBox, primaryButton, quietButton } from "./button";
 import { Extras } from "./extras";
 import { Hanger } from "./hanger";
@@ -30,11 +34,14 @@ type Props = {
   start: Garment[];
   /** How many pictures still have their old background and could be cut out. */
   uncut: number;
+  /** What the style engine can pick from, and when each was last worn. */
+  pieces: StylePiece[];
+  diary: Entry[];
   /** AI pictures this person can still have, or null when there's no limit. */
   left: number | null;
 };
 
-export function DressingRoom({ garments, body, worn, trying, start, uncut, left }: Props) {
+export function DressingRoom({ garments, body, worn, trying, start, uncut, pieces, diary, left }: Props) {
   const of = (category: Category) => garments.filter((g) => g.category === category);
   const hasSeparates = of("top").length + of("bottom").length > 0;
   const hasOnePieces = of("one_piece").length > 0;
@@ -61,6 +68,23 @@ export function DressingRoom({ garments, body, worn, trying, start, uncut, left 
   );
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  const today = useToday();
+  const [shown, setShown] = useState<string[][]>([]);
+  /** Puts together the next good outfit. Starts over once they've all had a turn. */
+  function dressMe() {
+    const context = { occasion: "everyday", weather: "mild", wornDaysAgo: today ? lastWorn(diary, today) : {} } as const;
+    const next = (skip: string[][]) => topPicks(pieces, context, 1, skip, trying?.id)[0]?.ids;
+    const fresh = next(shown);
+    const ids = fresh ?? next([]);
+    if (!ids) return;
+    setShown(fresh ? [...shown, ids] : [ids]);
+    const chosen = garments.filter((g) => ids.includes(g.id));
+    setStyle(chosen.some((g) => g.category === "one_piece") ? "one_piece" : "separates");
+    setPicks((before) => ({ ...before, outerwear: null, shoes: null, ...Object.fromEntries(chosen.map((g) => [g.category, g.id])) }));
+    setExtras(chosen.flatMap((g) => (g.category === "accessory" ? g.id : [])));
+  }
+  const canDress = coversYou(pieces.map((p) => p.category));
 
   const order: Category[] =
     style === "separates" ? ["top", "bottom", "outerwear", "shoes"] : ["one_piece", "outerwear", "shoes"];
@@ -89,7 +113,7 @@ export function DressingRoom({ garments, body, worn, trying, start, uncut, left 
       {making && <KeepChecking />}
 
       <div className="mt-4 lg:sticky lg:top-6 lg:mt-0 lg:self-start">
-        <Mirror body={body} look={look} wearing={chosen} />
+        <Mirror body={body} look={look} wearing={chosen} dressMe={canDress ? dressMe : undefined} />
         <BackdropSwitch className="mt-3 hidden lg:flex" />
         <div className="mt-4 hidden lg:block">
           <TryOn {...{ left, body, look, chosen, pending, error, tryOn }} />
@@ -162,7 +186,9 @@ export function DressingRoom({ garments, body, worn, trying, start, uncut, left 
 }
 
 /** You, wearing the outfit: the finished look if there is one, or a quick preview that keeps up with the rails. */
-function Mirror({ body, look, wearing }: { body: Body | null; look?: Worn; wearing: Garment[] }) {
+type MirrorProps = { body: Body | null; look?: Worn; wearing: Garment[]; /** Left out when there isn't a whole outfit to be made. */ dressMe?: () => void };
+
+function Mirror({ body, look, wearing, dressMe }: MirrorProps) {
   const [dressed, setDressed] = useState(false);
   const preview = useQuickPreview();
   const wide = "w-full lg:h-[min(36rem,calc(100dvh-17.5rem))]";
@@ -188,6 +214,18 @@ function Mirror({ body, look, wearing }: { body: Body | null; look?: Worn; weari
         wearing={look || !preview ? undefined : wearing}
         onDressed={setDressed}
       />
+      {dressMe && (
+        <button
+          type="button"
+          onClick={dressMe}
+          className="absolute bottom-3 left-3 flex min-h-11 items-center gap-2 rounded-pill bg-ground px-4 font-semibold"
+        >
+          <svg viewBox="0 0 24 24" className="size-5" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 7h3.5c5 0 5 10 10 10H20M4 17h3.5c1.6 0 2.7-1 3.5-2.3M13.5 9.3C14.3 8 15.5 7 17.5 7H20M17.5 4.5 20 7l-2.5 2.5M17.5 14.5 20 17l-2.5 2.5" />
+          </svg>
+          Dress me
+        </button>
+      )}
       {!look && shown.isCutout && wearing.length > 0 && (dressed || !preview) && (
         <button
           type="button"

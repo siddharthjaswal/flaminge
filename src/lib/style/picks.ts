@@ -1,4 +1,5 @@
 import type { Category } from "../categories.ts";
+import { OCCASIONS, type Occasion } from "../occasions.ts";
 import { scoreOutfit, style, type Context, type Styled, type StylePiece } from "./score.ts";
 
 export type Pick = { ids: string[]; score: number; title: string; why: string };
@@ -11,10 +12,11 @@ const MOST_BASES = 1500;
 /**
  * The best outfits in a closet for an occasion, without any AI. Tries every top with every bottom, keeps the
  * good ones, finishes them with a layer, shoes and an accessory if that helps, then spreads the answers out
- * so they aren't five versions of the same shirt.
+ * so they aren't five versions of the same shirt. With `must`, only outfits with that piece in them.
  */
-export function topPicks(pieces: StylePiece[], context: Context, howMany = 6, skip: string[][] = []): Pick[] {
-  const styled = pieces.map(style);
+export function topPicks(pieces: StylePiece[], context: Context, howMany = 6, skip: string[][] = [], must?: string): Pick[] {
+  const wanted = pieces.find((p) => p.id === must);
+  const styled = (wanted ? besides(pieces, wanted) : pieces).map(style);
   const of = (category: Category) => styled.filter((s) => s.piece.category === category);
   const [tops, bottoms, layers, shoes, extras] = [of("top"), of("bottom"), of("outerwear"), of("shoes"), of("accessory")];
   const bases = [...tops.flatMap((top) => bottoms.map((bottom) => [top, bottom])), ...of("one_piece").map((one) => [one])];
@@ -28,13 +30,13 @@ export function topPicks(pieces: StylePiece[], context: Context, howMany = 6, sk
       // Each addition has to earn its place, except shoes: nobody goes out without.
       let outfit = base;
       if (shoes.length) outfit = best(shoes.map((s) => [...outfit, s]), rate);
-      if (layers.length && context.weather !== "hot") {
+      if (layers.length && (context.weather !== "hot" || wanted?.category === "outerwear")) {
         const layered = best(layers.map((l) => [...outfit, l]), rate);
-        if (rate(layered) > rate(outfit) + (context.weather === "cold" ? 0 : 0.03)) outfit = layered;
+        if (wanted?.category === "outerwear" || rate(layered) > rate(outfit) + (context.weather === "cold" ? 0 : 0.03)) outfit = layered;
       }
       if (extras.length) {
         const finished = best(extras.map((e) => [...outfit, e]), (o) => accessoryFit(o, context));
-        if (accessoryFit(finished, context) > 0.62) outfit = finished;
+        if (wanted?.category === "accessory" || accessoryFit(finished, context) > 0.62) outfit = finished;
       }
       return { base, outfit, ...scoreOutfit(outfit, context) };
     })
@@ -59,6 +61,48 @@ export function topPicks(pieces: StylePiece[], context: Context, howMany = 6, sk
     for (const o of found.base) used.set(o.piece.id, (used.get(o.piece.id) ?? 0) + 1);
   }
   return picks;
+}
+
+/** Everything that could be worn with a piece: nothing else of its kind, and no top or bottom with a dress. */
+function besides(pieces: StylePiece[], wanted: StylePiece) {
+  const clash: Partial<Record<Category, Category[]>> = { top: ["one_piece"], bottom: ["one_piece"], one_piece: ["top", "bottom"] };
+  return pieces.filter((p) => p.id === wanted.id || (p.category !== wanted.category && !clash[wanted.category]?.includes(p.category)));
+}
+
+export type Way = Pick & { occasion: Occasion };
+/** Different ways to wear one piece, each for the occasion it suits best. */
+export function waysToWear(pieces: StylePiece[], id: string, howMany = 3): Way[] {
+  const all = OCCASIONS.flatMap(([occasion]) =>
+    topPicks(pieces, { occasion, weather: "mild" }, 3, [], id).map((pick) => ({ ...pick, occasion })),
+  ).sort((a, b) => b.score - a.score);
+  const ways: Way[] = [];
+  // First one for each occasion, then whatever else is good.
+  for (const fresh of [true, false])
+    for (const way of all) {
+      if (ways.length >= howMany) return ways;
+      if (ways.some((w) => key(w.ids) === key(way.ids) || (fresh && w.occasion === way.occasion))) continue;
+      ways.push(way);
+    }
+  return ways;
+}
+
+/** Good enough that they'd really wear it. */
+const WEARABLE = 0.66;
+/** How many of their clothes something would go with, to know before buying it. */
+export function goesWith(pieces: StylePiece[], piece: StylePiece): number {
+  const it = style(piece);
+  const partners: Partial<Record<Category, Category[]>> = {
+    top: ["bottom"],
+    bottom: ["top"],
+    one_piece: ["outerwear", "shoes"],
+    outerwear: ["top", "one_piece"],
+    shoes: ["bottom", "one_piece"],
+  };
+  return besides(pieces, piece).filter(
+    (p) =>
+      partners[piece.category]?.includes(p.category) &&
+      OCCASIONS.some(([occasion]) => scoreOutfit([style(p), it], { occasion, weather: "mild" }).score >= WEARABLE),
+  ).length;
 }
 
 const key = (ids: string[]) => [...ids].sort().join();

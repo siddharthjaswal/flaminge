@@ -518,6 +518,7 @@ export function closetOf(userId: string) {
       return {
         ...toGarment(row),
         isBorrowed: Boolean(row.lentBy),
+        thumbUrl: photoUrl(row.cutoutId ?? row.photoId, "thumb"),
         imageUrl: row.cutoutId ? photoUrl(row.cutoutId, "cutout") : photoUrl(row.photoId, "full"),
         canRetry: row.cutoutAttempts < MAX_CUTOUTS,
         details: { name, category, type, wornBy, colour, brand, size, price, sourceUrl } satisfies GarmentDetails,
@@ -603,9 +604,14 @@ export function closetOf(userId: string) {
 
     /** Everything they could wear today, as the style engine sees it. Measures the colours of anything new on the way. */
     async styleCloset(): Promise<StylePiece[]> {
+      return (await this.stylePieces()).flatMap(({ wished, ...piece }) => (wished ? [] : piece));
+    },
+
+    /** The same with wishes and friends' pieces being tried on, to see what those would go with. */
+    async stylePieces(): Promise<(StylePiece & { wished: boolean })[]> {
       const [all, loans] = await Promise.all([garmentsWhere(), loanRows()]);
       const out = loans.flatMap(({ loan }) => (loan.lentAt ? loan.garmentId : []));
-      const rows = all.filter((g) => !g.wished && !out.includes(g.id));
+      const rows = all.filter((g) => !out.includes(g.id));
       const unmeasured = rows.filter((g) => g.cutoutId && !g.swatches).slice(0, 40);
       await Promise.all(
         unmeasured.map(async (g) => {
@@ -618,7 +624,7 @@ export function closetOf(userId: string) {
             .where(and(mine.garment, eq(garment.id, g.id), eq(garment.cutoutId, g.cutoutId!)));
         }),
       );
-      return rows.map(({ id, name, category, type, colour, swatches }) => ({ id, name, category, type, colour, swatches }));
+      return rows.map(({ id, name, category, type, colour, swatches, wished }) => ({ id, name, category, type, colour, swatches, wished }));
     },
 
     async untidyCount() {
