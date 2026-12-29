@@ -14,6 +14,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import type { Missing } from "../ideas";
@@ -137,6 +138,8 @@ export const garment = pgTable(
     /** On the wishlist: seen in a shop, not owned yet. */
     wished: boolean("wished").notNull().default(false),
     price: text("price"),
+    /** Whose it really is, when this is a friend's piece being tried on or borrowed. Goes when they do. */
+    lentBy: uuid("lent_by").references(() => user.id, { onDelete: "cascade" }),
     createdAt: at("created_at").notNull().defaultNow(),
   },
   (t) => [
@@ -284,6 +287,38 @@ export const friendship = pgTable(
     primaryKey({ columns: [t.userId, t.friendId] }),
     index("friendship_friend_idx").on(t.friendId),
     check("friendship_not_self", sql`${t.userId} <> ${t.friendId}`),
+  ],
+);
+
+/**
+ * A friend's piece in someone else's closet. Trying it on needs no yes, since they can already see it. Then it's
+ * asked for, and lent. The borrower works with a copy of the cut-out, so nothing else of the owner's opens up.
+ */
+export const loan = pgTable(
+  "loan",
+  {
+    id: id(),
+    garmentId: uuid("garment_id")
+      .notNull()
+      .references(() => garment.id, { onDelete: "cascade" }),
+    borrowerId: uuid("borrower_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    copyId: uuid("copy_id")
+      .notNull()
+      .references(() => garment.id, { onDelete: "cascade" }),
+    askedAt: at("asked_at"),
+    lentAt: at("lent_at"),
+    /** When it should be back, if anyone said. */
+    until: date("until"),
+    createdAt: at("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("loan_once_key").on(t.garmentId, t.borrowerId),
+    // One dress can't be in two places.
+    uniqueIndex("loan_out_key").on(t.garmentId).where(sql`${t.lentAt} is not null`),
+    index("loan_borrower_idx").on(t.borrowerId),
+    index("loan_copy_idx").on(t.copyId),
   ],
 );
 

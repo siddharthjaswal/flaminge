@@ -48,9 +48,14 @@ async function People() {
           </ul>
         )}
         {friends.length > 0 && (
-          <Link href="/together" className={`${quietButton} mt-3 inline-flex items-center`}>
-            Make a look together
-          </Link>
+          <p className="mt-3 flex flex-wrap gap-x-6">
+            <Link href="/together" className={`${quietButton} inline-flex items-center`}>
+              Make a look together
+            </Link>
+            <Link href="/borrowing" className={`${quietButton} inline-flex items-center`}>
+              Borrowed and lent
+            </Link>
+          </p>
         )}
       </div>
       <div>

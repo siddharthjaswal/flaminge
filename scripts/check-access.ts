@@ -485,6 +485,58 @@ try {
   assert.deepEqual(await host.closet.events(), []);
   await Promise.all([host, guest, plusOne, crasher].map((x) => x.closet.deleteEverything()));
 
+  // Borrowing: friends only, only the owner says yes, one at a time, and copies never outlive the friendship.
+  const [owner, taker, rival, outsider] = await Promise.all([person(), person(), person(), person()]);
+  for (const x of [taker, rival]) await x.closet.acceptInvite((await owner.closet.inviteFriend("bestie"))!);
+  await outsider.closet.acceptInvite((await taker.closet.inviteFriend("friend"))!);
+  const [saree, shawl, uncutTop] = [
+    await hang(owner, "Saree"),
+    await hang(owner, "Shawl"),
+    await owner.closet.addGarment({ name: "Uncut", category: "top" }, jpeg),
+  ];
+  assert.equal(await outsider.closet.tryPiece(owner.id, saree), null, "A stranger tried on someone's saree");
+  assert.equal(await taker.closet.tryPiece(owner.id, uncutTop), null, "A photo was copied, not a cut-out");
+  const { id: loanId, copyId } = (await taker.closet.tryPiece(owner.id, saree))!;
+  assert.equal((await taker.closet.tryPiece(owner.id, saree))!.copyId, copyId, "The same piece was copied twice");
+  assert.equal((await taker.closet.notYetMine(copyId))!.owner!.id, owner.id);
+  assert.deepEqual([await taker.closet.garments(), await taker.closet.wishes(), await owner.closet.loans()], [[], [], []], "Trying on left a trace");
+  assert.equal(await taker.closet.gotWish(copyId), false, "Someone kept a friend's saree");
+  assert.equal(await owner.closet.lend(loanId), false, "Lent without being asked");
+  assert.ok(await taker.closet.askToBorrow(owner.id, saree, "2027-01-10"));
+  assert.ok(await rival.closet.askToBorrow(owner.id, saree, null));
+  assert.equal(await taker.closet.lend(loanId), false, "Someone lent themselves a saree");
+  assert.equal(await rival.closet.lend(loanId), false);
+  assert.ok(await owner.closet.lend(loanId));
+  const rivalLoan = (await rival.closet.loans())[0].id;
+  assert.equal(await owner.closet.lend(rivalLoan), false, "One saree went to two people");
+  assert.equal((await taker.closet.garments())[0].id, copyId);
+  assert.ok((await owner.closet.garments()).find((g) => g.id === saree)!.tag!.startsWith("With "));
+  assert.ok(!(await owner.closet.styleCloset()).some((g) => g.id === saree), "Suggested something that's lent out");
+  assert.deepEqual((await outsider.closet.friendCloset(taker.id))!.garments, [], "A borrowed saree was shown on");
+  const copyPicture = (await taker.closet.garments())[0].imageUrl.split("/")[2];
+  assert.equal(await outsider.closet.friendPhoto(taker.id, copyPicture, "thumb"), null);
+  await taker.closet.removeGarment(copyId);
+  await taker.closet.updateGarment(copyId, { ...(await taker.closet.garment(copyId))!.details, name: "Mine now" });
+  assert.equal((await taker.closet.garments())[0].name, "Saree", "Someone changed or threw out a friend's saree");
+  await outsider.closet.endLoan(loanId);
+  await rival.closet.endLoan(loanId);
+  assert.equal((await taker.closet.garments()).length, 1, "Someone else ended a loan");
+  await owner.closet.endLoan(loanId);
+  assert.deepEqual(await taker.closet.garments(), []);
+  assert.ok(await owner.closet.lend(rivalLoan));
+  await owner.closet.removeGarment(saree);
+  assert.deepEqual([await rival.closet.garments(), await taker.closet.garment(copyId)], [[], null], "A copy outlived the piece");
+  assert.equal(await readPhoto(taker.id, copyPicture, "cutout"), null, "A copy's picture was left behind");
+  const second = (await taker.closet.tryPiece(owner.id, shawl))!;
+  await owner.closet.unfriend(taker.id);
+  assert.equal(await taker.closet.garment(second.copyId), null, "A copy outlived the friendship");
+  const third = (await rival.closet.tryPiece(owner.id, shawl))!;
+  const thirdPicture = (await rival.closet.garment(third.copyId))!.imageUrl.split("/")[2];
+  await owner.closet.deleteEverything();
+  assert.equal(await rival.closet.garment(third.copyId), null);
+  assert.equal(await readPhoto(rival.id, thirdPicture, "cutout"), null, "A copy outlived the account");
+  await Promise.all([taker, rival, outsider].map((x) => x.closet.deleteEverything()));
+
   // Votes: only on your own finished looks, one per browser, and gone when they're ended or a look is deleted.
   const [asker, other] = await Promise.all([person(), person()]);
   const looksOf = async (x: typeof asker, n: number) =>

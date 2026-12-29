@@ -1,7 +1,8 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import sharp from "sharp";
-import { and, count, desc, eq, gt, gte, inArray, isNull, lt, ne, not, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, gte, inArray, isNull, lt, ne, not, notExists, or, sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { Category } from "./categories.ts";
 import type { WornBy } from "./clothing-types.ts";
 import { db } from "./db/index.ts";
@@ -17,6 +18,7 @@ import {
   garment,
   idea,
   ideaAsk,
+  loan,
   lookLove,
   lookView,
   measurements,
@@ -53,6 +55,8 @@ const MAX_VIEWS = 3;
 /** More faces than this in one picture and they start to blend. */
 export const MOST_TOGETHER = 3;
 const MAX_TOGETHERS = 20;
+/** Friends' pieces tried on but not asked for. */
+const MOST_TRIED = 24;
 const MAX_EVENTS = 12;
 export const MOST_PARTS = 8;
 export const MOST_GUESTS = 11;
@@ -93,10 +97,27 @@ export type Garment = {
   /** True when the picture is just the cloth. False when it's a photo with a background. */
   isCutout: boolean;
   cutout: CutoutState;
-  /** On the wishlist, not owned yet. */
+  /** On the wishlist, or a friend's piece being tried on. Not in the closet yet. */
   wished: boolean;
+  /** A word on its hanger, like "Wishlist" or "Maya's". */
+  tag: string | null;
 };
-export type Wish = Garment & { sourceUrl: string | null };
+export type Wish = Garment & { sourceUrl: string | null; /** Set when it's a friend's. */ owner: { id: string; name: string } | null };
+export type Loan = {
+  id: string;
+  state: "asked" | "lent";
+  /** Whether it's this person's piece, or the one they're borrowing. */
+  isMine: boolean;
+  /** First name of the other person. */
+  other: string;
+  /** This person's own row for it: the piece itself, or the copy. */
+  garmentId: string;
+  name: string;
+  imageUrl: string;
+  until: Day | null;
+};
+/** Where a friend's piece is, for whoever is looking at it. */
+export type Whereabouts = "home" | "asked" | "with-me" | "out";
 export type FriendKind = (typeof friendship.$inferSelect)["kind"];
 export type Friend = { id: string; name: string; kind: FriendKind };
 export type Body = { imageUrl: string; isCutout: boolean; cutout: CutoutState; since: Date };
@@ -218,10 +239,12 @@ const toGarment = (g: GarmentRow, url = photoUrl): Garment => ({
   isCutout: Boolean(g.cutoutId),
   cutout: cutoutState(g),
   wished: g.wished,
+  tag: g.lentBy ? "Borrowed" : g.wished ? "Wishlist" : null,
 });
 const toWish = (g: GarmentRow, url = photoUrl): Wish => ({
   ...toGarment(g, url),
   sourceUrl: g.sourceUrl,
+  owner: null,
 });
 
 const INVITE_DAYS = 7;
@@ -275,21 +298,170 @@ export function closetOf(userId: string) {
     await Promise.all(looks.map((l) => l.photoId && deletePhoto(l.userId, l.photoId)));
   }
 
+  const isMyOwn = isNull(garment.lentBy);
+
+  /** Everything asked for or lent, either way. */
+  async function loanRows() {
+    const [owner, borrower] = [alias(user, "owner"), alias(user, "borrower")];
+    return db()
+      .select({ loan, piece: garment, owner: { id: owner.id, name: owner.name }, borrower: { id: borrower.id, name: borrower.name } })
+      .from(loan)
+      .innerJoin(garment, eq(garment.id, loan.garmentId))
+      .innerJoin(owner, eq(owner.id, garment.userId))
+      .innerJoin(borrower, eq(borrower.id, loan.borrowerId))
+      .where(or(eq(garment.userId, userId), eq(loan.borrowerId, userId)))
+      .orderBy(loan.until, loan.createdAt);
+  }
+
+  /** Takes copies of someone's clothes out of the closets they're in, pictures and all. */
+  async function takeBack(where: SQL | undefined) {
+    const copies = await db().delete(garment).where(and(not(isMyOwn), where)).returning();
+    await Promise.all(copies.flatMap((c) => [c.photoId, c.cutoutId].map((id) => id && deletePhoto(c.userId, id))));
+  }
+
   // Both tables have the same photo and cut-out columns, and those are all this touches.
   const cutoutPlace = (target: CutoutTarget) =>
     target === "body"
       ? { table: bodyPhoto as unknown as typeof garment, where: mine.body }
-      : { table: garment, where: and(mine.garment, eq(garment.id, target.garmentId)) };
+      : { table: garment, where: and(mine.garment, isMyOwn, eq(garment.id, target.garmentId)) };
 
   return {
     userId,
-    /** What this person owns. */
-    async garments() {
-      return (await garmentsWhere()).filter((g) => !g.wished).map((g) => toGarment(g));
+    /** What hangs in this person's closet: their own, and what a friend has lent them. */
+    async garments(): Promise<Garment[]> {
+      const [rows, loans] = await Promise.all([garmentsWhere(), loanRows()]);
+      const tags = new Map<string, string>();
+      for (const { loan, owner, borrower } of loans) {
+        if (!loan.lentAt) continue;
+        if (owner.id === userId) tags.set(loan.garmentId, `With ${firstName(borrower.name)}`);
+        else tags.set(loan.copyId, `${firstName(owner.name)}’s`);
+      }
+      return rows.filter((g) => !g.wished).map((g) => ({ ...toGarment(g), tag: tags.get(g.id) ?? null }));
     },
 
     async wishes() {
-      return (await garmentsWhere()).filter((g) => g.wished).map((g) => toWish(g));
+      return (await garmentsWhere()).filter((g) => g.wished && !g.lentBy).map((g) => toWish(g));
+    },
+
+    /** Something that isn't theirs yet, to style with what is: a wish, or a friend's piece. */
+    async notYetMine(id: string): Promise<Wish | null> {
+      const [row] = await garmentsWhere([id]);
+      if (!row?.wished) return null;
+      if (!row.lentBy) return toWish(row);
+      const [owner] = await db().select({ id: user.id, name: user.name }).from(user).where(eq(user.id, row.lentBy));
+      const name = firstName(owner.name);
+      return { ...toWish(row), tag: `${name}’s`, owner: { id: owner.id, name } };
+    },
+
+    // ---- Borrowing. ----
+
+    /** Copies a friend's cut-out in here to try on. Null when it isn't a friend's, or has no cut-out to copy. */
+    async tryPiece(friendId: string, garmentId: string) {
+      const [piece] = await db()
+        .select({ row: garment })
+        .from(garment)
+        .innerJoin(friendship, and(eq(friendship.userId, userId), eq(friendship.friendId, garment.userId)))
+        .where(and(eq(garment.id, garmentId), eq(garment.userId, friendId), eq(garment.wished, false), isMyOwn));
+      if (!piece?.row.cutoutId) return null;
+      const had = () =>
+        db()
+          .select({ id: loan.id, copyId: loan.copyId })
+          .from(loan)
+          .where(and(eq(loan.garmentId, garmentId), eq(loan.borrowerId, userId)))
+          .then(([row]) => row);
+      const before = await had();
+      if (before) return before;
+      const webp = await readPhoto(friendId, piece.row.cutoutId, "cutout");
+      if (!webp) return null;
+
+      // The oldest one only tried on makes room, so this never grows without end.
+      const tried = await db()
+        .select({ copyId: loan.copyId })
+        .from(loan)
+        .where(and(eq(loan.borrowerId, userId), isNull(loan.askedAt), isNull(loan.lentAt)))
+        .orderBy(desc(loan.createdAt))
+        .offset(MOST_TRIED - 1);
+      if (tried.length) await takeBack(and(mine.garment, inArray(garment.id, tried.map((t) => t.copyId))));
+
+      const { name, category, type, wornBy, swatches, colour, brand, size } = piece.row;
+      const [photoId, cutoutId] = await Promise.all([savePhoto(userId, await flatten(webp)), saveCutout(userId, webp)]);
+      try {
+        return await db().transaction(async (tx) => {
+          const [copy] = await tx
+            .insert(garment)
+            .values({
+              ...{ userId, photoId, cutoutId, name, category, type, wornBy, swatches, colour, brand, size },
+              ...{ wished: true, lentBy: friendId, cutoutStatus: "done", cutoutStartedAt: new Date(), cutoutAttempts: MAX_CUTOUTS },
+            })
+            .returning();
+          const [row] = await tx.insert(loan).values({ garmentId, borrowerId: userId, copyId: copy.id }).returning();
+          return { id: row.id, copyId: copy.id };
+        });
+      } catch (error) {
+        await Promise.all([photoId, cutoutId].map((id) => deletePhoto(userId, id)));
+        const theirs = await had(); // A double tap got here first.
+        if (theirs) return theirs;
+        throw error;
+      }
+    },
+
+    async askToBorrow(friendId: string, garmentId: string, until: Day | null) {
+      const tried = await this.tryPiece(friendId, garmentId);
+      if (!tried) return false;
+      await db()
+        .update(loan)
+        .set({ askedAt: new Date(), until })
+        .where(and(eq(loan.id, tried.id), eq(loan.borrowerId, userId), isNull(loan.lentAt)));
+      return true;
+    },
+
+    async loans(): Promise<Loan[]> {
+      const rows = (await loanRows()).filter(({ loan }) => loan.askedAt);
+      const copies = rows.length ? await garmentsWhere(rows.map((r) => r.loan.copyId)) : [];
+      return rows.flatMap(({ loan, piece, owner, borrower }) => {
+        const isMine = owner.id === userId;
+        const shown = isMine ? piece : copies.find((c) => c.id === loan.copyId);
+        if (!shown) return [];
+        return {
+          id: loan.id,
+          state: loan.lentAt ? "lent" : "asked",
+          isMine,
+          other: firstName((isMine ? borrower : owner).name),
+          garmentId: shown.id,
+          name: shown.name,
+          imageUrl: photoUrl(shown.cutoutId ?? shown.photoId, "thumb"),
+          until: loan.until,
+        } satisfies Loan;
+      });
+    },
+
+    /** Only the owner can say yes, once it was asked for, and only while nobody else has it. */
+    async lend(loanId: string) {
+      const theirs = db().select({ id: garment.id }).from(garment).where(mine.garment);
+      const others = alias(loan, "others");
+      const out = db().select({ id: others.id }).from(others).where(and(eq(others.garmentId, loan.garmentId), not(isNull(others.lentAt))));
+      return db().transaction(async (tx) => {
+        const [row] = await tx
+          .update(loan)
+          .set({ lentAt: new Date() })
+          .where(and(eq(loan.id, loanId), inArray(loan.garmentId, theirs), not(isNull(loan.askedAt)), notExists(out)))
+          .returning();
+        if (row) await tx.update(garment).set({ wished: false, createdAt: new Date() }).where(eq(garment.id, row.copyId));
+        return Boolean(row);
+      });
+    },
+
+    /** "Not this time", "never mind" or "it's back". The copy stays to try on, so looks made with it don't break. */
+    async endLoan(loanId: string) {
+      const theirs = db().select({ id: garment.id }).from(garment).where(mine.garment);
+      await db().transaction(async (tx) => {
+        const [row] = await tx
+          .update(loan)
+          .set({ askedAt: null, lentAt: null, until: null })
+          .where(and(eq(loan.id, loanId), or(eq(loan.borrowerId, userId), inArray(loan.garmentId, theirs))))
+          .returning();
+        if (row) await tx.update(garment).set({ wished: true }).where(eq(garment.id, row.copyId));
+      });
     },
 
     /** Moves a piece from the wishlist to the closet. False when it wasn't on the wishlist. */
@@ -297,7 +469,7 @@ export function closetOf(userId: string) {
       const rows = await db()
         .update(garment)
         .set({ wished: false, createdAt: new Date() })
-        .where(and(mine.garment, eq(garment.id, id), eq(garment.wished, true)))
+        .where(and(mine.garment, isMyOwn, eq(garment.id, id), eq(garment.wished, true)))
         .returning({ id: garment.id });
       return rows.length > 0;
     },
@@ -345,6 +517,7 @@ export function closetOf(userId: string) {
       const { name, category, type, wornBy, colour, brand, size, price, sourceUrl } = row;
       return {
         ...toGarment(row),
+        isBorrowed: Boolean(row.lentBy),
         imageUrl: row.cutoutId ? photoUrl(row.cutoutId, "cutout") : photoUrl(row.photoId, "full"),
         canRetry: row.cutoutAttempts < MAX_CUTOUTS,
         details: { name, category, type, wornBy, colour, brand, size, price, sourceUrl } satisfies GarmentDetails,
@@ -356,7 +529,7 @@ export function closetOf(userId: string) {
       return db()
         .select()
         .from(garment)
-        .where(and(mine.garment, isNull(garment.type)))
+        .where(and(mine.garment, isMyOwn, isNull(garment.type)))
         .orderBy(garment.createdAt)
         .limit(limit);
     },
@@ -413,7 +586,7 @@ export function closetOf(userId: string) {
       return db()
         .select({ category: garment.category, brand: garment.brand, size: garment.size })
         .from(garment)
-        .where(and(mine.garment, not(garment.wished), not(isNull(garment.size))));
+        .where(and(mine.garment, isMyOwn, not(garment.wished), not(isNull(garment.size))));
     },
 
     /** Whose section most of their clothes come from. Null until there are enough to say. */
@@ -421,16 +594,18 @@ export function closetOf(userId: string) {
       const rows = await db()
         .select({ wornBy: garment.wornBy, n: count() })
         .from(garment)
-        .where(and(mine.garment, inArray(garment.wornBy, ["men", "women"])))
+        .where(and(mine.garment, isMyOwn, inArray(garment.wornBy, ["men", "women"])))
         .groupBy(garment.wornBy);
       const all = rows.reduce((sum, row) => sum + row.n, 0);
       const most = rows.find((row) => row.n >= 3 && row.n / all >= 0.75)?.wornBy;
       return most === "men" || most === "women" ? most : null;
     },
 
-    /** Everything they own, as the style engine sees it. Measures the colours of anything new on the way. */
+    /** Everything they could wear today, as the style engine sees it. Measures the colours of anything new on the way. */
     async styleCloset(): Promise<StylePiece[]> {
-      const rows = (await garmentsWhere()).filter((g) => !g.wished);
+      const [all, loans] = await Promise.all([garmentsWhere(), loanRows()]);
+      const out = loans.flatMap(({ loan }) => (loan.lentAt ? loan.garmentId : []));
+      const rows = all.filter((g) => !g.wished && !out.includes(g.id));
       const unmeasured = rows.filter((g) => g.cutoutId && !g.swatches).slice(0, 40);
       await Promise.all(
         unmeasured.map(async (g) => {
@@ -450,7 +625,7 @@ export function closetOf(userId: string) {
       const [row] = await db()
         .select({ n: count() })
         .from(garment)
-        .where(and(mine.garment, isNull(garment.type)));
+        .where(and(mine.garment, isMyOwn, isNull(garment.type)));
       return row.n;
     },
 
@@ -458,10 +633,14 @@ export function closetOf(userId: string) {
       await db()
         .update(garment)
         .set(details)
-        .where(and(mine.garment, eq(garment.id, id)));
+        .where(and(mine.garment, isMyOwn, eq(garment.id, id)));
     },
 
+    /** Only their own. A friend's goes back with `endLoan`. */
     async removeGarment(id: string) {
+      const [own] = await db().select({ id: garment.id }).from(garment).where(and(mine.garment, isMyOwn, eq(garment.id, id)));
+      if (!own) return;
+      await takeBack(inArray(garment.id, db().select({ id: loan.copyId }).from(loan).where(eq(loan.garmentId, id))));
       const [row] = await db()
         .delete(garment)
         .where(and(mine.garment, eq(garment.id, id)))
@@ -477,7 +656,7 @@ export function closetOf(userId: string) {
       ]);
       return [
         ...(body && isUncut(body) ? (["body"] as const) : []),
-        ...pieces.filter((g) => !g.wished && isUncut(g)).map((g) => ({ garmentId: g.id })),
+        ...pieces.filter((g) => !g.wished && !g.lentBy && isUncut(g)).map((g) => ({ garmentId: g.id })),
       ];
     },
 
@@ -545,7 +724,7 @@ export function closetOf(userId: string) {
     /** Goes back to the photo, for when the cut-out got the piece wrong. */
     async dropCutout(garmentId: string) {
       const [before] = await garmentsWhere([garmentId]);
-      if (!before?.cutoutId) return;
+      if (!before?.cutoutId || before.lentBy) return;
       await db()
         .update(garment)
         .set({ cutoutId: null, cutoutStatus: null, swatches: null })
@@ -1089,6 +1268,9 @@ export function closetOf(userId: string) {
     /** Ends it for both, straight away, along with any pictures they are in together. */
     async unfriend(friendId: string) {
       await deleteTogethers(await sharedTogethers(friendId));
+      await takeBack(
+        or(and(mine.garment, eq(garment.lentBy, friendId)), and(eq(garment.userId, friendId), eq(garment.lentBy, userId))),
+      );
       // Out of each other's rooms too. In somebody else's, both may stay.
       for (const [host, guest] of [
         [userId, friendId],
@@ -1113,16 +1295,29 @@ export function closetOf(userId: string) {
     async friendCloset(friendId: string) {
       const friend = (await this.friends()).find((f) => f.id === friendId);
       if (!friend) return null;
-      const rows = await db()
-        .select()
-        .from(garment)
-        .where(eq(garment.userId, friendId))
-        .orderBy(desc(garment.createdAt));
+      // What they've borrowed is somebody else's to show.
+      const [rows, loans] = await Promise.all([
+        db()
+          .select()
+          .from(garment)
+          .where(and(eq(garment.userId, friendId), isMyOwn))
+          .orderBy(desc(garment.createdAt)),
+        db()
+          .select({ garmentId: loan.garmentId, borrowerId: loan.borrowerId, askedAt: loan.askedAt, lentAt: loan.lentAt })
+          .from(loan)
+          .innerJoin(garment, and(eq(garment.id, loan.garmentId), eq(garment.userId, friendId))),
+      ]);
+      const whereIs = (id: string): Whereabouts => {
+        const of = loans.filter((l) => l.garmentId === id);
+        const out = of.find((l) => l.lentAt);
+        if (out) return out.borrowerId === userId ? "with-me" : "out";
+        return of.some((l) => l.borrowerId === userId && l.askedAt) ? "asked" : "home";
+      };
       const url = (photoId: string, size: PhotoSize) => friendUrl(friendId, photoId, size);
       return {
         ...friend,
         // What someone paid is their own business. A wish shows its price, since that's for buying it.
-        garments: rows.filter((g) => !g.wished).map((g) => ({ ...toGarment(g, url), price: null })),
+        garments: rows.filter((g) => !g.wished).map((g) => ({ ...toGarment(g, url), price: null, whereabouts: whereIs(g.id) })),
         wishes: rows.filter((g) => g.wished).map((g) => toWish(g, url)),
       };
     },
@@ -1140,6 +1335,7 @@ export function closetOf(userId: string) {
           and(
             eq(friendship.userId, userId),
             eq(friendship.friendId, friendId),
+            isMyOwn,
             or(eq(garment.cutoutId, photoId), and(isNull(garment.cutoutId), eq(garment.photoId, photoId))),
           ),
         )
@@ -1538,7 +1734,12 @@ export function closetOf(userId: string) {
     async deleteEverything() {
       // Pictures with others in them are kept in someone else's folder, so they need finding first.
       await deleteTogethers(await sharedTogethers());
-      await db().delete(user).where(eq(user.id, userId));
+      await takeBack(eq(garment.lentBy, userId));
+      await db().transaction(async (tx) => {
+        // One account at a time: two friends leaving at once would each wait for the other's shared rows.
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext('delete account'))`);
+        await tx.delete(user).where(eq(user.id, userId));
+      });
       await deleteAllPhotos(userId);
     },
   };

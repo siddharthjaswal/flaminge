@@ -671,6 +671,36 @@ export async function wearToEvent(partId: string, garmentIds: string[]): Promise
   return null;
 }
 
+/** Styles a friend's piece with your own clothes, before asking for it. */
+export async function tryFriendsPiece(friendId: string, garmentId: string): Promise<FormState> {
+  const { closet } = await requireSession();
+  const tried = isUuid(friendId) && isUuid(garmentId) ? await closet.tryPiece(friendId, garmentId) : null;
+  if (!tried) return { error: "That piece has just left their closet." };
+  redirect(`/?try=${tried.copyId}`);
+}
+
+export async function askToBorrow(friendId: string, garmentId: string, until: string | null): Promise<FormState> {
+  const { closet } = await requireSession();
+  const asked =
+    isUuid(friendId) && isUuid(garmentId) && (await closet.askToBorrow(friendId, garmentId, isDay(until) ? until : null));
+  refresh();
+  return asked ? null : { error: "That piece has just left their closet." };
+}
+
+export async function lend(loanId: string): Promise<FormState> {
+  const { closet } = await requireSession();
+  const lent = isUuid(loanId) && (await closet.lend(loanId));
+  refresh();
+  return lent ? null : { error: "Someone else has it, or they've changed their mind." };
+}
+
+/** "Not this time", "never mind" and "it's back" all end it. */
+export async function endLoan(loanId: string) {
+  const { closet } = await requireSession();
+  if (isUuid(loanId)) await closet.endLoan(loanId);
+  refresh();
+}
+
 /** Saves measurements, or forgets them when all are left empty. */
 export async function saveMeasured(next: Measured): Promise<FormState> {
   const { closet } = await requireSession();

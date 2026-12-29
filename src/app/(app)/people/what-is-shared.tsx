@@ -7,6 +7,10 @@ export function WhatIsShared({ className = "" }: { className?: string }) {
         <dd>Each other&rsquo;s clothes and wishlists, with their brands, sizes and shop links.</dd>
       </div>
       <div>
+        <dt className="font-semibold">You can both do</dt>
+        <dd>Try each other&rsquo;s clothes on your own photo, and ask to borrow them.</dd>
+      </div>
+      <div>
         <dt className="font-semibold">Stays private</dt>
         <dd>
           Photos of you, and every look you try on, unless you choose to show that look to besties or friends. You choose

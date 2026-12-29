@@ -8,6 +8,7 @@ import { Sunset } from "@/components/sunset";
 import { TogetherInvites } from "@/components/together-invites";
 import { requireSession } from "@/lib/auth";
 import { env, picturesLeft } from "@/lib/env";
+import { isUuid } from "@/lib/uuid";
 import { FriendLinks } from "./people/friend-links";
 
 // Try-ons started here finish after the response is sent, within this limit.
@@ -24,19 +25,19 @@ export default function ClosetPage({ searchParams }: PageProps<"/">) {
 async function Closet({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const { closet } = await requireSession();
   const { try: wishId, wear } = await searchParams;
-  const [owned, body, looks, uncut, used, wishes, friends, togethers, events] = await Promise.all([
+  const [owned, body, looks, uncut, used, trying, friends, togethers, events, loans] = await Promise.all([
     closet.garments(),
     closet.body(),
     closet.looks(),
     closet.uncut(),
     closet.picturesUsed(),
-    wishId ? closet.wishes() : [],
+    typeof wishId === "string" && isUuid(wishId) ? closet.notYetMine(wishId) : null,
     closet.friends(),
     closet.togethers(),
     closet.events(),
+    closet.loans(),
   ]);
-  // A wish being styled hangs among the clothes they own.
-  const trying = wishes.find((w) => w.id === wishId) ?? null;
+  // A wish or a friend's piece being styled hangs among the clothes they own.
   const garments = trying ? [trying, ...owned] : owned;
   // An idea being changed: its pieces start out picked.
   const wearing = String(wear ?? "").split(",");
@@ -53,7 +54,7 @@ async function Closet({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
     return (
       <>
         <FriendLinks friends={friends} pieces={owned.length} />
-        <TogetherInvites togethers={togethers} events={events} className="mx-auto mt-3 w-full max-w-7xl px-5 lg:px-8" />
+        <TogetherInvites togethers={togethers} events={events} loans={loans} className="mx-auto mt-3 w-full max-w-7xl px-5 lg:px-8" />
         <DressingRoom
           key={key}
           {...{ garments, body, worn, trying, start }}
@@ -67,7 +68,7 @@ async function Closet({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   return (
     <div className="flex flex-1 flex-col">
       <FriendLinks friends={friends} pieces={owned.length} />
-        <TogetherInvites togethers={togethers} events={events} className="mx-auto mt-3 w-full max-w-7xl px-5 lg:px-8" />
+      <TogetherInvites togethers={togethers} events={events} loans={loans} className="mx-auto mt-3 w-full max-w-7xl px-5 lg:px-8" />
       <div aria-hidden className="relative mt-4 flex h-[min(38dvh,20rem)] justify-center gap-10 overflow-hidden pt-2">
         <Sunset className="absolute inset-x-0 top-3.5 h-[calc(100%-0.875rem)] w-full" />
         <div className="absolute inset-x-0 top-3 h-1 bg-rail" />

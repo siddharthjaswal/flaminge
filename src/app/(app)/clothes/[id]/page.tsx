@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { quietButton, screenTitle } from "@/components/button";
 import { Cloth } from "@/components/cloth";
 import { KeepChecking } from "@/components/keep-checking";
 import { Loading } from "@/components/logo";
@@ -26,7 +28,8 @@ async function Piece({ params }: Pick<PageProps<"/clothes/[id]">, "params">) {
   const { closet } = await requireSession();
   const garment = isUuid(id) ? await closet.garment(id) : null;
   if (!garment) notFound();
-  const { details, canRetry, ...shown } = garment;
+  const { details, canRetry, isBorrowed, ...shown } = garment;
+  const loan = isBorrowed ? (await closet.loans()).find((l) => l.garmentId === id) : null;
   return (
     <div className="mx-auto mt-6 grid w-full max-w-5xl grid-cols-1 gap-8 px-5 lg:mt-8 lg:grid-cols-2 lg:gap-14 lg:px-8">
       {garment.cutout === "working" && <KeepChecking />}
@@ -36,6 +39,17 @@ async function Piece({ params }: Pick<PageProps<"/clothes/[id]">, "params">) {
           <Cloth garment={shown} onRail eager />
         </div>
       </div>
+      {isBorrowed ? (
+        <div>
+          <h1 className={screenTitle}>{garment.name}</h1>
+          <p className="mt-2 text-lg">
+            {loan?.state === "lent" ? `This is ${loan.other}’s. You have it on loan.` : "This is a friend’s piece you tried on."}
+          </p>
+          <Link href="/borrowing" className={`${quietButton} mt-3 inline-flex items-center`}>
+            See what you&rsquo;ve borrowed
+          </Link>
+        </div>
+      ) : (
       <EditForm
         key={id}
         id={id}
@@ -45,6 +59,7 @@ async function Piece({ params }: Pick<PageProps<"/clothes/[id]">, "params">) {
         wished={garment.wished}
         canRetry={canRetry && Boolean(env.geminiApiKey)}
       />
+      )}
     </div>
   );
 }

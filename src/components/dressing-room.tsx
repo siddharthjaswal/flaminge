@@ -101,8 +101,11 @@ export function DressingRoom({ garments, body, worn, trying, start, uncut, left 
             <span className="min-w-0 truncate">
               Styling <strong className="font-semibold">{trying.name}</strong>
             </span>
-            <Link href="/wishlist" className={`${quietButton} inline-flex shrink-0 items-center`}>
-              Back to wishlist
+            <Link
+              href={trying.owner ? `/people/${trying.owner.id}` : "/wishlist"}
+              className={`${quietButton} inline-flex shrink-0 items-center`}
+            >
+              Back to {trying.owner ? `${trying.owner.name}’s closet` : "wishlist"}
             </Link>
           </p>
         )}
