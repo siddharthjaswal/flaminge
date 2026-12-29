@@ -164,6 +164,18 @@ export type Match = { score: number; why: "neutral" | "tonal" | "neighbours" | "
 
 /** How well two colours sit together, from 0 to 1, and what makes it so. */
 export function harmony(one: string, two: string): Match {
+  const key = one < two ? one + two : two + one;
+  const known = matches.get(key);
+  if (known) return known;
+  // The same few colours meet over and over: a big closet asks this a hundred thousand times.
+  if (matches.size > 20_000) matches.clear();
+  const match = compare(one, two);
+  matches.set(key, match);
+  return match;
+}
+const matches = new Map<string, Match>();
+
+function compare(one: string, two: string): Match {
   const [x, y] = [toLch(one), toLch(two)];
   const [fx, fy] = [familyOf(one), familyOf(two)];
   const light = Math.abs(x.l - y.l);

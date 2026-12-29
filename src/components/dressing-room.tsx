@@ -6,6 +6,7 @@ import { createLook, cutOutEverything } from "@/app/actions";
 import { lastWorn, type Entry } from "@/lib/style/diary";
 import { topPicks } from "@/lib/style/picks";
 import type { StylePiece } from "@/lib/style/score";
+import { useWeather } from "@/lib/weather";
 import { useToday } from "./use-today";
 import { setQuickPreview, useQuickPreview } from "@/lib/quick-preview";
 import { CATEGORIES, type Category } from "@/lib/categories";
@@ -70,10 +71,11 @@ export function DressingRoom({ garments, body, worn, trying, start, uncut, piece
   const [pending, startTransition] = useTransition();
 
   const today = useToday();
+  const weather = useWeather();
   const [shown, setShown] = useState<string[][]>([]);
   /** Puts together the next good outfit. Starts over once they've all had a turn. */
   function dressMe() {
-    const context = { occasion: "everyday", weather: "mild", wornDaysAgo: today ? lastWorn(diary, today) : {} } as const;
+    const context = { occasion: "everyday", weather, wornDaysAgo: today ? lastWorn(diary, today) : {} } as const;
     const next = (skip: string[][]) => topPicks(pieces, context, 1, skip, trying?.id)[0]?.ids;
     const fresh = next(shown);
     const ids = fresh ?? next([]);

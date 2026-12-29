@@ -15,6 +15,7 @@ import { OCCASIONS, type Occasion } from "@/lib/occasions";
 import { addDays, addMonths, costPerWear, daysBetween, lastWorn, monthGrid, timesWorn, type Day, type Entry } from "@/lib/style/diary";
 import { topPicks } from "@/lib/style/picks";
 import type { StylePiece } from "@/lib/style/score";
+import { useWeather } from "@/lib/weather";
 
 type LookPicture = { id: string; thumbUrl: string; imageUrl: string; isCutout: boolean };
 type Props = { entries: Entry[]; garments: Garment[]; looks: LookPicture[]; pieces: StylePiece[] };
@@ -131,6 +132,7 @@ type PanelProps = { day: Day; today: Day; worn: Entry[]; garments: Garment[]; lo
 /** One day: what's in it, and a few outfits that would suit it. */
 function DayPanel({ day, today, worn, garments, looks, pieces, entries }: PanelProps) {
   const [occasion, setOccasion] = useState<Occasion>("everyday");
+  const weather = useWeather();
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const ahead = day > today;
@@ -140,8 +142,8 @@ function DayPanel({ day, today, worn, garments, looks, pieces, entries }: PanelP
     return lastWorn(near, day);
   }, [entries, day]);
   const picks = useMemo(
-    () => topPicks(pieces, { occasion, weather: "mild", wornDaysAgo }, 3, worn.map((w) => w.garmentIds)),
-    [pieces, occasion, wornDaysAgo, worn],
+    () => topPicks(pieces, { occasion, weather, wornDaysAgo }, 3, worn.map((w) => w.garmentIds)),
+    [pieces, occasion, weather, wornDaysAgo, worn],
   );
   return (
     <section aria-label={relative(day, today)} className="min-w-0">

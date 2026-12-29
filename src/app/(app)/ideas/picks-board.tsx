@@ -9,6 +9,7 @@ import { useToday } from "@/components/use-today";
 import type { Garment, Look } from "@/lib/closet";
 import { OCCASIONS, WEATHERS, type Ask, type Occasion, type Weather } from "@/lib/occasions";
 import { setQuickPreview, useQuickPreview } from "@/lib/quick-preview";
+import { saveWeather, useWeather } from "@/lib/weather";
 import { lastWorn, type Entry } from "@/lib/style/diary";
 import { topPicks } from "@/lib/style/picks";
 import type { StylePiece } from "@/lib/style/score";
@@ -38,7 +39,7 @@ export function PicksBoard({ pieces, garments, looks, hasPhoto, bodyUrl, last, s
   const preview = useQuickPreview();
   const wornDaysAgo = useMemo(() => (today ? lastWorn(diary, today) : {}), [diary, today]);
   const [occasion, setOccasion] = useState<Occasion>(last?.occasion ?? "everyday");
-  const [weather, setWeather] = useState<Weather>(last?.weather ?? "mild");
+  const weather = useWeather();
   /** What has been shown for this choice so far. Asking for others starts again once everything good has had its turn. */
   const [seen, setSeen] = useState<string[][]>([]);
   const picks = useMemo(
@@ -51,7 +52,7 @@ export function PicksBoard({ pieces, garments, looks, hasPhoto, bodyUrl, last, s
   );
   const choose = (next: { occasion?: Occasion; weather?: Weather }) => {
     if (next.occasion) setOccasion(next.occasion);
-    if (next.weather) setWeather(next.weather);
+    if (next.weather) saveWeather(next.weather);
     setSeen([]);
   };
 
