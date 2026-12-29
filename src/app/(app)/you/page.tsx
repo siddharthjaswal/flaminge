@@ -89,6 +89,11 @@ async function You() {
           </Part>
         )}
 
+        <Part title="Your sizes">
+          <p>Add your measurements and we&rsquo;ll suggest a size for whatever you want to buy.</p>
+          <More href="/you/sizes">See your sizes</More>
+        </Part>
+
         <Part title="Shared closets">
           <p>
             {friends.length

@@ -5,6 +5,7 @@ import { KeepChecking } from "@/components/keep-checking";
 import { Loading } from "@/components/logo";
 import { BackdropSwitch } from "@/components/scene";
 import { requireSession } from "@/lib/auth";
+import { adviseSize } from "@/lib/style/sizes";
 import { AddWish } from "./add-wish";
 import { Missing } from "./missing";
 import { WishCard, type Tried } from "./wish-card";
@@ -25,13 +26,15 @@ export default function WishlistPage() {
 
 async function Wishlist() {
   const { closet } = await requireSession();
-  const [wishes, owned, looks, body, pieces, shopsFor] = await Promise.all([
+  const [wishes, owned, looks, body, pieces, shopsFor, sizes, measured] = await Promise.all([
     closet.wishes(),
     closet.garments(),
     closet.looks(),
     closet.body(),
     closet.styleCloset(),
     closet.mostlyFor(),
+    closet.ownedSizes(),
+    closet.measured(),
   ]);
 
   // The try-on of a wish by itself, on the photo they use now.
@@ -57,7 +60,7 @@ async function Wishlist() {
         <ul className="mt-6 grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-6 lg:gap-y-10">
           {cards.map(({ wish, look }) => (
             <li key={wish.id}>
-              <WishCard wish={wish} look={look} hasPhoto={Boolean(body)} hasClothes={owned.length > 0} />
+              <WishCard wish={wish} look={look} hasPhoto={Boolean(body)} hasClothes={owned.length > 0} advice={adviseSize(wish, sizes, measured)} />
             </li>
           ))}
         </ul>

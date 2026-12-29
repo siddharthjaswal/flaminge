@@ -32,6 +32,8 @@ export default function PrivacyPage() {
             <li>Your name and email address, from your Google account. We don&rsquo;t keep your Google picture.
               Google&rsquo;s proof that it&rsquo;s you is stored scrambled.</li>
             <li>The photo of you, and the version with its background removed.</li>
+            <li>Your measurements, if you add them. They stay on our server, except your height, which goes to Google
+              when you make a look together, so everyone stands at the right height.</li>
             <li>Photos of your clothes and wishes, with their names, colours, brands, sizes and shop links.</li>
             <li>The looks and outfit ideas made for you, and anything you typed about an occasion.</li>
             <li>Who you share closets with, who can see each look, which looks you loved, and any looks together.</li>

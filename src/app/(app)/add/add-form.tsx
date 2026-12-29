@@ -8,7 +8,7 @@ import { DetailFields, field, NO_DETAILS, type DetailValues } from "@/components
 import { PhotoButtons } from "@/components/photo-buttons";
 import { Segmented } from "@/components/segmented";
 import type { Category } from "@/lib/categories";
-import type { UsualSizes } from "@/lib/closet";
+import { adviseSize, type Measured, type Owned } from "@/lib/style/sizes";
 import { OTHER, typeOf } from "@/lib/clothing-types";
 import { guessCategory } from "@/lib/guess-category";
 import { shrinkPhoto } from "@/lib/shrink-photo";
@@ -21,7 +21,7 @@ type Picked = { file: File; preview: string };
 /** Who filled a field in. A later answer only replaces one that is no more certain than itself. The AI sees what the
  *  shop wrote as well as the photo, so it knows better than the shop's page alone. */
 const FROM = { shop: 1, photo: 2, person: 3 };
-type Props = { sharedUrl: string; kind: Category | null; wanted: boolean; usualSizes: UsualSizes };
+type Props = { sharedUrl: string; kind: Category | null; wanted: boolean; owned: Owned[]; measured: Measured | null };
 
 /** Next.js keeps this page alive in the background, so start a clean form after each visit. */
 export function AddForm(props: Props) {
@@ -30,7 +30,7 @@ export function AddForm(props: Props) {
   return <Form key={`${visit} ${props.sharedUrl} ${props.kind} ${props.wanted}`} {...props} />;
 }
 
-function Form({ sharedUrl, kind, wanted, usualSizes }: Props) {
+function Form({ sharedUrl, kind, wanted, owned, measured }: Props) {
   const several = useSeveral();
   const [wished, setWished] = useState(wanted);
   const [price, setPrice] = useState("");
@@ -45,9 +45,9 @@ function Form({ sharedUrl, kind, wanted, usualSizes }: Props) {
   const [reading, startReading] = useTransition();
   const [saving, startSaving] = useTransition();
 
-  // Until someone says otherwise, it's the size they always buy.
-  const usual = !sizeIsKnown && values.category ? usualSizes[values.category] : undefined;
-  const shown = usual ? { ...values, size: usual } : values;
+  // Until someone says otherwise, it's the size they most likely have.
+  const advice = !sizeIsKnown && values.category ? adviseSize({ category: values.category, brand: values.brand }, owned, measured) : null;
+  const shown = advice ? { ...values, size: advice.size } : values;
 
   useEffect(() => () => void (picked && URL.revokeObjectURL(picked.preview)), [picked]);
 
@@ -148,7 +148,7 @@ function Form({ sharedUrl, kind, wanted, usualSizes }: Props) {
     return () => window.removeEventListener("paste", listener);
   }, []);
 
-  if (several.pieces.length) return <Several several={several} wished={wished} onWished={setWished} usualSizes={usualSizes} />;
+  if (several.pieces.length) return <Several several={several} wished={wished} onWished={setWished} owned={owned} measured={measured} />;
   return (
     <form
       noValidate
@@ -251,8 +251,8 @@ function Form({ sharedUrl, kind, wanted, usualSizes }: Props) {
         <p role="status" className="-mt-2 min-h-6">
           {reading
             ? "Reading the photo to fill these in"
-            : usual
-              ? `${usual} is your usual size. Change it if this one's different.`
+            : advice
+              ? `Size ${advice.size}: ${advice.why.charAt(0).toLowerCase()}${advice.why.slice(1)}. Change it if this one's different.`
               : "Google's AI checks photos, reads them and cuts out the piece."}
         </p>
       </div>

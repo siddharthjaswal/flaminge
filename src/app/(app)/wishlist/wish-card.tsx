@@ -6,17 +6,18 @@ import { gotWish, tryHere } from "@/app/actions";
 import { Photo } from "@/components/photo";
 import { Scene } from "@/components/scene";
 import type { Look, Wish } from "@/lib/closet";
+import type { SizeAdvice } from "@/lib/style/sizes";
 import { Busy, Working } from "@/components/loaders";
 
 /** How this wish looked on them, if it has been tried. */
 export type Tried = Pick<Look, "id" | "state" | "imageUrl" | "isCutout">;
-type Props = { wish: Wish; look: Tried | null; hasPhoto: boolean; hasClothes: boolean };
+type Props = { wish: Wish; look: Tried | null; hasPhoto: boolean; hasClothes: boolean; advice: SizeAdvice | null };
 
 const pill =
   "flex min-h-11 w-full items-center justify-center rounded-pill bg-accent px-4 text-center font-semibold text-on-accent disabled:opacity-60";
 const small = "min-h-11 underline decoration-1 underline-offset-4 disabled:opacity-60 inline-flex items-center";
 
-export function WishCard({ wish, look, hasPhoto, hasClothes }: Props) {
+export function WishCard({ wish, look, hasPhoto, hasClothes, advice }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [trying, startTrying] = useTransition();
   const [buying, startBuying] = useTransition();
@@ -54,6 +55,11 @@ export function WishCard({ wish, look, hasPhoto, hasClothes }: Props) {
         </Link>
       </h2>
       {about && <p className="text-sm">{about}</p>}
+      {advice && (
+        <p className="text-sm">
+          <strong className="font-semibold">Get {/^\d/.test(advice.size) ? `size ${advice.size}` : advice.size}.</strong> {advice.why}.
+        </p>
+      )}
       {error && (
         <p role="alert" className="mt-2 text-sm font-semibold text-alert">
           {error}

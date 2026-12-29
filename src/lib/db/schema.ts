@@ -10,6 +10,7 @@ import {
   pgEnum,
   pgTable,
   primaryKey,
+  real,
   text,
   timestamp,
   unique,
@@ -144,6 +145,18 @@ export const garment = pgTable(
     check("garment_name_length", sql`char_length(${t.name}) between 1 and 120`),
   ],
 );
+
+/** Measurements, in centimetres, if someone chose to give them. For size advice, and heights in a look together. */
+export const measurements = pgTable("measurements", {
+  userId: owner().primaryKey(),
+  height: real("height"),
+  chest: real("chest"),
+  waist: real("waist"),
+  hips: real("hips"),
+  foot: real("foot"),
+  section: text("section", { enum: ["men", "women"] }).notNull(),
+  fit: text("fit", { enum: ["fitted", "regular", "loose"] }).notNull(),
+});
 
 export const bodyPhoto = pgTable("body_photo", {
   userId: owner().primaryKey(),

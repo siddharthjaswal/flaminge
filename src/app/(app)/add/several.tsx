@@ -7,7 +7,7 @@ import { Photo } from "@/components/photo";
 import { PhotoButtons } from "@/components/photo-buttons";
 import { Segmented } from "@/components/segmented";
 import { CATEGORIES, type Category } from "@/lib/categories";
-import type { UsualSizes } from "@/lib/closet";
+import { adviseSize, type Measured, type Owned } from "@/lib/style/sizes";
 import { OTHER, SIZES, typesFor } from "@/lib/clothing-types";
 import { MOST, type Piece, type useSeveral } from "./use-several";
 
@@ -17,17 +17,22 @@ type Props = {
   several: ReturnType<typeof useSeveral>;
   wished: boolean;
   onWished: (wished: boolean) => void;
-  usualSizes: UsualSizes;
+  owned: Owned[];
+  measured: Measured | null;
 };
 
 /** One list says both what kind of thing it is and which type, so there's one choice to check and not two. */
 const join = (category: Category, type: string | null) => `${category}/${type ?? OTHER}`;
 
 /** A pile of photos on their way in. The AI names each one, so there's usually nothing to do but check. */
-export function Several({ several, wished, onWished, usualSizes }: Props) {
+export function Several({ several, wished, onWished, owned, measured }: Props) {
   const { pieces, notice, saving, add, save, change, remove } = several;
   const router = useRouter();
-  const sizeOf = (p: Piece) => p.size ?? p.found?.size ?? (p.category && usualSizes[p.category]) ?? "";
+  const sizeOf = (p: Piece) =>
+    p.size ??
+    p.found?.size ??
+    (p.category && adviseSize({ category: p.category, brand: p.found?.brand ?? null }, owned, measured)?.size) ??
+    "";
   const reading = pieces.filter((p) => p.reading).length;
   const count = `${pieces.length} ${pieces.length === 1 ? "piece" : "pieces"}`;
   return (

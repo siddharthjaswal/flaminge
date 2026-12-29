@@ -117,6 +117,7 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 | Reading colour, brand and size from a photo | `src/lib/describe.ts` |
 | Kinds of clothing, and what shops call them | `src/lib/clothing-types.ts` |
 | Neat names, brands and sizes | `src/lib/tidy.ts` |
+| Sizes, from measurements and what someone owns | `src/lib/style/sizes.ts` |
 | Shop link imports | `src/lib/import` |
 | Colours, what goes together, picks and gaps, with no AI | `src/lib/style` |
 | Outfit ideas by occasion | `src/lib/ideas.ts` |
@@ -145,6 +146,7 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 - **Labels:** every piece has a type, such as "Oversized T-Shirt". Names, brands and sizes are put into one style when they're saved, so "OVERSIZED TEE" and "size medium" don't survive. AI may add the missing spaces to a brand but can't change its letters.
 - **Shop links:** the shop's photo is shown before anything is saved, and the type is guessed from its name (`src/lib/guess-category.ts`). Some shops block this, so the app asks for a screenshot instead.
 - **Style engine:** `src/lib/style` works out each piece's colours from its pixels, knows how dressy and warm each kind is, and scores whole outfits. It runs in the browser, so picks change as you tap and cost nothing. "What your closet is missing" puts each thing on a shop's shelf into the closet for a moment and counts the outfits it adds.
+- **Sizes:** the best evidence wins: what they already own in that brand, then their usual size, then their measurements against a middle-of-the-road chart. Measurements stay on the server, apart from height, which goes along for looks together.
 - **Ideas:** the AI stylist is for anything more particular. It only answers with numbers from your own list of clothes, so it can't invent any. Anything that can't be worn, such as two tops, is dropped. Asking is free; trying one on uses a picture.
 - **Wishlist:** wishes are pieces with `wished` set. They keep the shop's photo, and get cut out when they're bought.
 - **Stickers:** from any look, or from an outfit idea before it's been tried on. Made on request as see-through 512 px squares with a white edge, under 100 KB, which is what WhatsApp and Telegram ask for. Sent from a phone's share menu, it arrives in WhatsApp as a sticker. Websites can't install whole sticker packs there.

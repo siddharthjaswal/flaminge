@@ -5,7 +5,7 @@ import { drawCutout } from "./gemini";
 import { trimCutout } from "./images";
 import { occasionName, type Occasion } from "./occasions";
 
-export type Dressed = { person: Buffer; garments: (Kind & { image: Buffer; name: string })[] };
+export type Dressed = { person: Buffer; /** In centimetres, if they said. */ height: number | null; garments: (Kind & { image: Buffer; name: string })[] };
 
 const ORDER = ["first", "second", "third"];
 const MOOD: Record<Occasion, string> = {
@@ -34,7 +34,7 @@ ${faces.join("\n")}
 Keep each person's own face, expression, hair, skin tone and body shape exactly. Never blend two people, and don't slim, smooth or beautify anyone.
 ${clothes.join("\n")}
 Copy each garment's colour, pattern, logo, neckline, sleeve length and hem faithfully, and never give one person's clothes to another. Ignore anyone else, and any hanger or background, in the clothing images. Leave whatever isn't being replaced as it is.${people.some((p) => p.garments.some((g) => g.category === "accessory")) ? ` ${WEAR_EXTRAS}` : ""}
-They stand side by side in the order given, close and relaxed, with an arm around each other where it looks natural, facing the camera, at believable relative heights.
+They stand side by side in the order given, close and relaxed, with an arm around each other where it looks natural, facing the camera, ${people.every((p) => p.height) ? `with their true heights next to each other: ${people.map((p, i) => `the ${ORDER[i]} person is ${Math.round(p.height!)} cm`).join(", ")}.` : "at believable relative heights."}
 Show everyone head to toe, filling the height of the frame with a small margin. Soft, neutral daylight. Photorealistic. The background is fully transparent, with no floor, shadow, border or text.`,
     images,
     "1:1",

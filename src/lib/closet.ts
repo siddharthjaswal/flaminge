@@ -14,6 +14,7 @@ import {
   ideaAsk,
   lookLove,
   lookView,
+  measurements,
   pictureUse,
   poll,
   pollVote,
@@ -30,6 +31,7 @@ import type { Ask } from "./occasions.ts";
 import { VIEW_KINDS, VIEWS, type ViewKind } from "./views.ts";
 import { measureColours } from "./style/measure.ts";
 import type { StylePiece } from "./style/score.ts";
+import type { Measured, Owned } from "./style/sizes.ts";
 import { deleteAllPhotos, deletePhoto, photoUrl, readPhoto, saveCutout, savePhoto, type PhotoSize } from "./photos.ts";
 
 /** Try-ons are made from JPEGs. Pale grey, so a white tee doesn't vanish into it. */
@@ -81,7 +83,6 @@ export type Garment = {
   /** On the wishlist, not owned yet. */
   wished: boolean;
 };
-export type UsualSizes = Partial<Record<Category, string>>;
 export type Wish = Garment & { price: string | null; sourceUrl: string | null };
 export type FriendKind = (typeof friendship.$inferSelect)["kind"];
 export type Friend = { id: string; name: string; kind: FriendKind };
@@ -327,6 +328,30 @@ export function closetOf(userId: string) {
         .limit(limit);
     },
 
+    async measured(): Promise<Measured | null> {
+      const [row] = await db().select().from(measurements).where(eq(measurements.userId, userId));
+      if (!row) return null;
+      const { height, chest, waist, hips, foot, section, fit } = row;
+      return { height, chest, waist, hips, foot, section, fit };
+    },
+
+    async setMeasured(next: Measured | null) {
+      if (!next) await db().delete(measurements).where(eq(measurements.userId, userId));
+      else
+        await db()
+          .insert(measurements)
+          .values({ ...next, userId })
+          .onConflictDoUpdate({ target: measurements.userId, set: next });
+    },
+
+    /** Sizes of what they own, for working out what to buy. */
+    async ownedSizes(): Promise<Owned[]> {
+      return db()
+        .select({ category: garment.category, brand: garment.brand, size: garment.size })
+        .from(garment)
+        .where(and(mine.garment, not(garment.wished), not(isNull(garment.size))));
+    },
+
     /** Whose section most of their clothes come from. Null until there are enough to say. */
     async mostlyFor() {
       const rows = await db()
@@ -355,18 +380,6 @@ export function closetOf(userId: string) {
         }),
       );
       return rows.map(({ id, name, category, type, colour, swatches }) => ({ id, name, category, type, colour, swatches }));
-    },
-
-    /** The size they always buy, for each kind they have two or more of. Nothing where they vary. */
-    async usualSizes(): Promise<UsualSizes> {
-      const rows = await db()
-        .select({ category: garment.category, sizes: sql<string[]>`array_agg(${garment.size})` })
-        .from(garment)
-        .where(and(mine.garment, not(garment.wished), not(isNull(garment.size))))
-        .groupBy(garment.category);
-      return Object.fromEntries(
-        rows.filter(({ sizes }) => sizes.length > 1 && new Set(sizes).size === 1).map((r) => [r.category, r.sizes[0]]),
-      );
     },
 
     async untidyCount() {
@@ -1168,8 +1181,9 @@ export function closetOf(userId: string) {
       const members = await db().select().from(togetherMember).where(eq(togetherMember.togetherId, id));
       return Promise.all(
         members.map(async (member) => {
-          const [[body], pieces] = await Promise.all([
+          const [[body], [tape], pieces] = await Promise.all([
             db().select().from(bodyPhoto).where(eq(bodyPhoto.userId, member.userId)),
+            db().select({ height: measurements.height }).from(measurements).where(eq(measurements.userId, member.userId)),
             member.garmentIds.length
               ? db()
                   .select()
@@ -1186,7 +1200,7 @@ export function closetOf(userId: string) {
               return { image, name: g.name, category: g.category, type: g.type, wornBy: g.wornBy };
             }),
           );
-          return { person, garments };
+          return { person, garments, height: tape?.height ?? null };
         }),
       );
     },

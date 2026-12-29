@@ -421,6 +421,18 @@ try {
   assert.equal(await filesOfP(), before, "Deleting an account left its face in someone else's folder");
   await Promise.all([p, r].map((x) => x.closet.deleteEverything()));
 
+  // Measurements belong to one person, and can be forgotten.
+  const [tape, nosy] = await Promise.all([person(), person()]);
+  const numbers = { height: 178, chest: 98, waist: 84, hips: null, foot: 26.5, section: "men", fit: "regular" } as const;
+  await tape.closet.setMeasured(numbers);
+  assert.deepEqual(await tape.closet.measured(), numbers);
+  assert.equal(await nosy.closet.measured(), null, "Someone else read B's measurements");
+  await nosy.closet.setMeasured(null);
+  assert.ok(await tape.closet.measured(), "Someone else deleted B's measurements");
+  await tape.closet.setMeasured(null);
+  assert.equal(await tape.closet.measured(), null);
+  await Promise.all([tape, nosy].map((x) => x.closet.deleteEverything()));
+
   // Votes: only on your own finished looks, one per browser, and gone when they're ended or a look is deleted.
   const [asker, other] = await Promise.all([person(), person()]);
   const looksOf = async (x: typeof asker, n: number) =>

@@ -85,8 +85,8 @@ async function TogetherLook({ params }: Pick<PageProps<"/together/[id]">, "param
 
         {!iAmReady && !look.isMine && (
           <p className="text-lg">
-            {look.starter} wants you in this picture. If you say yes, Google&rsquo;s AI gets your photo and the clothes you
-            pick, and {names} will see the result. Say yes only if you&rsquo;re happy with that.
+            {look.starter} wants you in this picture. If you say yes, Google&rsquo;s AI gets your photo, the clothes you
+            pick and your height if you&rsquo;ve added it, and {names} will see the result. Say yes only if you&rsquo;re happy with that.
           </p>
         )}
 

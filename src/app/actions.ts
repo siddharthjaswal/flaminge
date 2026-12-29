@@ -33,6 +33,7 @@ import { coversYou, MOST_AT_ONCE, outfitProblem, outfitsFrom } from "@/lib/outfi
 import { thinkOfOutfits } from "@/lib/ideas";
 import { isOccasion, isWeather, type Ask, type Occasion, type Weather } from "@/lib/occasions";
 import { scoreOutfit, style } from "@/lib/style/score";
+import { NO_BODY, plausible, type Body, type Measured } from "@/lib/style/sizes";
 import { screenClothes, screenPerson, screenSelfie } from "@/lib/screen";
 import { drawFromSelfie, readSelfie, type SelfiePiece } from "@/lib/selfie";
 import { finishJob, readJob, startJob, type SelfieJob } from "@/lib/selfie-jobs";
@@ -603,6 +604,19 @@ async function makeCutout(closet: Closet, { target, photoId }: CutoutJob) {
     await closet.failCutout(target, photoId);
     return false;
   }
+}
+
+/** Saves measurements, or forgets them when all are left empty. */
+export async function saveMeasured(next: Measured): Promise<FormState> {
+  const { closet } = await requireSession();
+  const keys = Object.keys(NO_BODY) as (keyof Body)[];
+  const body = Object.fromEntries(keys.map((key) => [key, typeof next[key] === "number" ? Math.round(next[key] * 10) / 10 : null])) as Body;
+  const odd = keys.find((key) => body[key] !== null && !plausible(key, body[key]));
+  if (odd) return { error: `That ${odd === "foot" ? "foot length" : odd} doesn't look right. Check it, and whether it's centimetres or inches.` };
+  if (!["men", "women"].includes(next.section) || !["fitted", "regular", "loose"].includes(next.fit)) return { error: "Choose a section and a fit." };
+  await closet.setMeasured(keys.some((key) => body[key] !== null) ? { ...body, section: next.section, fit: next.fit } : null);
+  refresh();
+  return null;
 }
 
 export async function saveBodyPhoto(_: FormState, formData: FormData): Promise<FormState> {
