@@ -426,6 +426,18 @@ export async function saveBodyPhoto(_: FormState, formData: FormData): Promise<F
   redirect("/");
 }
 
+export async function favouriteLook(id: string, favourite: boolean) {
+  const { closet } = await requireSession();
+  if (isUuid(id)) await closet.favouriteLook(id, favourite === true);
+  refresh();
+}
+
+export async function deleteLook(id: string): Promise<FormState> {
+  const { closet } = await requireSession();
+  if (isUuid(id) && !(await closet.deleteLook(id))) return { error: "It's still being made. Try again in a minute." };
+  redirect("/looks");
+}
+
 /** Starts a try-on, or opens the existing one if this exact look was already made. */
 export async function createLook(garmentIds: string[]): Promise<FormState> {
   const { closet } = await requireSession();

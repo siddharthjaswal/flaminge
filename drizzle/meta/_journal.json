@@ -71,6 +71,13 @@
       "when": 1798563355486,
       "tag": "0009_monitoring",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798564168480,
+      "tag": "0010_favourite_looks",
+      "breakpoints": true
     }
   ]
 }

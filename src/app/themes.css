@@ -161,10 +161,11 @@
   --rail: light-dark(#141414, #6d6d6a);
   --hanger: light-dark(#8d8d88, #a3a39f);
   --alert: light-dark(#a8242f, #ffb3a8);
-  --logo-tile: light-dark(#141414, #f2f2f0);
-  --logo-bird: light-dark(#ffffff, #121212);
-  --logo-beak: light-dark(#ffffff, #121212);
-  --logo-dark: light-dark(#8d8d88, #8d8d88);
+  /* The one splash of colour: a flamingo is pink, whatever the time of day. */
+  --logo-tile: #f2f2f0;
+  --logo-bird: #ff6fb1;
+  --logo-beak: #ffffff;
+  --logo-dark: #141414;
   --cloth-edge: light-dark(#00000022, #ffffff44);
   --cloth-shadow: light-dark(#00000026, #00000099);
   --floor-shadow: light-dark(#00000033, #000000a6);

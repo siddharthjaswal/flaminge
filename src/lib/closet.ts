@@ -68,6 +68,7 @@ export type Look = {
   thumbUrl: string | null;
   imageUrl: string | null;
   isCutout: boolean;
+  favourite: boolean;
   madeAt: Date;
   /** The secret part of its link, while it is being shared. */
   shareToken: string | null;
@@ -353,11 +354,11 @@ export function closetOf(userId: string) {
       return { bodyPhotoId: body?.photoId ?? null, garments };
     },
 
-    async looks(id?: string): Promise<Look[]> {
+    async looks(id?: string, onlyFavourites = false): Promise<Look[]> {
       const rows = await db()
         .select()
         .from(render)
-        .where(id ? and(mine.render, eq(render.id, id)) : mine.render)
+        .where(and(mine.render, id ? eq(render.id, id) : undefined, onlyFavourites ? render.favourite : undefined))
         .orderBy(desc(render.createdAt))
         .limit(60);
       if (!rows.length) return [];
@@ -382,6 +383,7 @@ export function closetOf(userId: string) {
         thumbUrl: r.photoId && photoUrl(r.photoId, "thumb"),
         imageUrl: r.photoId && photoUrl(r.photoId, r.isCutout ? "cutout" : "full"),
         isCutout: r.isCutout,
+        favourite: r.favourite,
         madeAt: r.createdAt,
         shareToken: r.shareToken,
         garments: worn
@@ -389,6 +391,32 @@ export function closetOf(userId: string) {
           .map((w) => toGarment(w.garment))
           .sort((x, y) => HEAD_TO_TOE.indexOf(x.category) - HEAD_TO_TOE.indexOf(y.category)),
       }));
+    },
+
+    async favouriteLook(id: string, favourite: boolean) {
+      await db()
+        .update(render)
+        .set({ favourite })
+        .where(and(mine.render, eq(render.id, id)));
+    },
+
+    /** Removes a look, its extra views and its link. Not while it's being made, so nobody pays for one they threw away. */
+    async deleteLook(id: string) {
+      const [look] = await db()
+        .select()
+        .from(render)
+        .where(and(mine.render, eq(render.id, id)));
+      if (!look || (["queued", "running"].includes(look.status) && !isStale(look))) return false;
+      const views = await db()
+        .select({ photoIds: lookView.photoIds })
+        .from(lookView)
+        .where(and(mine.view, eq(lookView.renderId, id)));
+      await db()
+        .delete(render)
+        .where(and(mine.render, eq(render.id, id)));
+      const photoIds = [look.photoId, ...views.flatMap((v) => v.photoIds ?? [])];
+      await Promise.all(photoIds.map((photoId) => photoId && deletePhoto(userId, photoId)));
+      return true;
     },
 
     /** Starts sharing a finished look, or returns the link it already has. */
@@ -551,8 +579,8 @@ export function closetOf(userId: string) {
         .set({ status: "done", photoId, isCutout })
         .where(and(mine.render, eq(render.id, id)))
         .returning();
-      // The person deleted their account while this was running, so don't leave the picture behind.
-      if (!row) await deleteAllPhotos(userId);
+      // The look or the whole account was deleted while this was running, so don't leave the picture behind.
+      if (!row) await deletePhoto(userId, photoId);
     },
 
     async failRender(id: string, error: string) {

@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { quietButton, screenTitle } from "@/components/button";
 import { Loading } from "@/components/logo";
 import { KeepChecking } from "@/components/keep-checking";
-import { PieceRow } from "@/components/piece-row";
 import { BackdropSwitch, Scene } from "@/components/scene";
 import { ThemePicker } from "@/components/theme";
 import { requireSession } from "@/lib/auth";
@@ -15,8 +14,7 @@ export const metadata: Metadata = { title: "You" };
 
 export default function YouPage() {
   return (
-    <div className="mx-auto mt-6 w-full max-w-md px-5">
-      <h1 className={screenTitle}>Your photo</h1>
+    <div className="mx-auto mt-6 w-full max-w-md px-5 lg:mt-8 lg:max-w-5xl lg:px-8">
       <Suspense fallback={<Loading label="Finding your photo" />}>
         <You />
       </Suspense>
@@ -26,7 +24,7 @@ export default function YouPage() {
 
 async function You() {
   const { closet, email } = await requireSession();
-  const [body, garments, used, friends] = await Promise.all([
+  const [body, { length: pieces }, used, friends] = await Promise.all([
     closet.body(),
     closet.garments(),
     closet.picturesUsed(),
@@ -34,99 +32,108 @@ async function You() {
   ]);
   const left = picturesLeft(used);
   return (
-    <>
-      {body ? (
-        <>
-          {body.cutout === "working" && <KeepChecking />}
-          <Scene
-            src={body.imageUrl}
-            alt="Your current photo"
-            isCutout={body.isCutout}
-            className="mt-6 aspect-[3/4] w-full"
-          />
-          <p role="status" className="mt-2 empty:hidden">
-            {body.cutout === "working" && "Cutting you out of the background"}
-            {body.cutout === "failed" && "We couldn't cut you out of this photo. Try again from your closet, or use one with a plainer background."}
+    <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-14">
+      <div className="min-w-0 lg:sticky lg:top-6 lg:self-start">
+        <h1 className={screenTitle}>Your photo</h1>
+        {body ? (
+          <>
+            {body.cutout === "working" && <KeepChecking />}
+            <Scene
+              src={body.imageUrl}
+              alt="Your current photo"
+              isCutout={body.isCutout}
+              className="mt-6 aspect-[3/4] w-full lg:aspect-auto lg:h-[calc(100dvh-20rem)] lg:min-h-100"
+            />
+            <p role="status" className="mt-2 empty:hidden">
+              {body.cutout === "working" && "Cutting you out of the background"}
+              {body.cutout === "failed" &&
+                "We couldn't cut you out of this photo. Try again from your closet, or use one with a plainer background."}
+            </p>
+            <BackdropSwitch className="mt-4" />
+            <details className="mt-4">
+              <summary className="min-h-11 font-semibold">Use a different photo</summary>
+              <BodyPhotoForm />
+            </details>
+          </>
+        ) : (
+          <BodyPhotoForm />
+        )}
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-10">
+        <Part title="Theme">
+          <ThemePicker />
+        </Part>
+
+        {left !== null && (
+          <Part title="AI pictures">
+            <p className="text-lg">
+              {left} of {env.picturesPerPerson} left
+            </p>
+            <p className="mt-1">
+              Each new piece, each photo of you, each new look and each set of extra views uses one. Add clothes together
+              and four pieces use only two. Opening a saved look is free, and one that doesn&rsquo;t work is given back.
+            </p>
+          </Part>
+        )}
+
+        {pieces > 0 && (
+          <Part title="Your clothes">
+            <p>
+              {pieces} {pieces === 1 ? "piece" : "pieces"} in your closet.
+            </p>
+            <More href="/clothes">See and edit them all</More>
+          </Part>
+        )}
+
+        <Part title="Shared closets">
+          <p>
+            {friends.length
+              ? `You share with ${friends.map((f) => f.name).join(", ")}.`
+              : "See your partner's or a friend's clothes, and let them see yours."}
           </p>
-          <BackdropSwitch className="mt-4" />
-          <details className="mt-4">
-            <summary className="min-h-11 font-bold">Use a different photo</summary>
-            <BodyPhotoForm />
-          </details>
-        </>
-      ) : (
-        <BodyPhotoForm />
-      )}
+          <More href="/people">{friends.length ? "Manage sharing" : "Invite someone"}</More>
+        </Part>
 
-      {garments.length > 0 && (
-        <section className="mt-12">
-          <h2 className="text-xl font-extrabold">Everything in your closet</h2>
-          <ul className="mt-4 flex flex-col gap-1">
-            {garments.map((g) => (
-              <li key={g.id}>
-                <PieceRow garment={g} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+        <Part title="Privacy">
+          <p>What we keep, who can see it, and what goes to Google.</p>
+          <More href="/privacy">Read how it works</More>
+        </Part>
 
-      <section className="mt-12">
-        <h2 className="text-xl font-extrabold">Shared closets</h2>
-        <p className="mt-2">
-          {friends.length
-            ? `You share with ${friends.map((f) => f.name).join(", ")}.`
-            : "See your partner's or a friend's clothes, and let them see yours."}
-        </p>
-        <Link href="/people" className={`${quietButton} inline-flex items-center`}>
-          {friends.length ? "Manage sharing" : "Invite someone"}
-        </Link>
-      </section>
+        {email && (
+          <Part title="Account">
+            <p className="break-words">Signed in as {email}</p>
+            <SignOut />
+          </Part>
+        )}
 
-      {left !== null && (
-        <section className="mt-12">
-          <h2 className="text-xl font-extrabold">AI pictures</h2>
-          <p className="mt-2 text-lg">
-            {left} of {env.picturesPerPerson} left
-          </p>
-          <p className="mt-1">
-            Each new piece, each photo of you and each new look uses one. Add clothes together and four pieces use only
-            two. Opening a saved look is free, and one that doesn&rsquo;t work is given back.
-          </p>
-        </section>
-      )}
+        {(email || body || pieces > 0) && (
+          <Part title="Delete everything">
+            <p className="mb-2">
+              Removes your account, photo, clothes and looks straight away, and from our backups within 14 days. Google
+              forgets what it was sent within 55 days. This can&rsquo;t be undone.
+            </p>
+            <DeleteEverything />
+          </Part>
+        )}
+      </div>
+    </div>
+  );
+}
 
-      <section className="mt-12">
-        <h2 className="mb-4 text-xl font-extrabold">Theme</h2>
-        <ThemePicker />
-      </section>
+function Part({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <h2 className="mb-3 text-xl font-semibold">{title}</h2>
+      {children}
+    </section>
+  );
+}
 
-      {email && (
-        <section className="mt-12">
-          <h2 className="text-xl font-extrabold">Account</h2>
-          <p className="mt-2 break-words">Signed in as {email}</p>
-          <SignOut />
-        </section>
-      )}
-
-      <section className="mt-12">
-        <h2 className="text-xl font-extrabold">Privacy</h2>
-        <p className="mt-2">What we keep, who can see it, and what goes to Google.</p>
-        <Link href="/privacy" className={`${quietButton} inline-flex items-center`}>
-          Read how it works
-        </Link>
-      </section>
-
-      {(email || body || garments.length > 0) && (
-        <section className="mt-12">
-          <h2 className="text-xl font-extrabold">Delete everything</h2>
-          <p className="mt-2 mb-2">
-            Removes your account, photo, clothes and looks straight away, and from our backups within 14 days. Google
-            forgets what it was sent within 55 days. This can&rsquo;t be undone.
-          </p>
-          <DeleteEverything />
-        </section>
-      )}
-    </>
+function More({ href, children }: { href: string; children: string }) {
+  return (
+    <Link href={href} className={`${quietButton} inline-flex items-center`}>
+      {children}
+    </Link>
   );
 }

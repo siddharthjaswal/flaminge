@@ -49,7 +49,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
     <td valign="top">
       <img src=".github/readme/icon-looks.svg" width="44" alt=""><br>
       <b>Knows what to wear</b><br>
-      Tell it the occasion and it lays out three outfits from your own clothes. Send an outfit to the group chat as a sticker, before or after you try it on. Looks are saved, and the same one is never paid for twice. See one from the side and the back, or strike a pose. We respect a repeat. We don't bill for it.
+      Tell it the occasion and it lays out three outfits from your own clothes. Send an outfit to the group chat as a sticker, before or after you try it on. Looks are saved, the ones you love get a heart, and the same one is never paid for twice. See one from the side and the back, or strike a pose. We respect a repeat. We don't bill for it.
     </td>
     <td valign="top">
       <img src=".github/readme/icon-lock.svg" width="44" alt=""><br>

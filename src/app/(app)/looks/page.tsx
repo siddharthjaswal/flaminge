@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { primaryButton, screenTitle } from "@/components/button";
 import { Hanger } from "@/components/hanger";
+import { Heart } from "@/components/look-buttons";
 import { KeepChecking } from "@/components/keep-checking";
 import { Loading } from "@/components/logo";
 import { Photo } from "@/components/photo";
@@ -13,20 +14,21 @@ import { lookName } from "@/lib/look-name";
 
 export const metadata: Metadata = { title: "Looks" };
 
-export default function LooksPage() {
+export default function LooksPage({ searchParams }: PageProps<"/looks">) {
   return (
     <div className="mx-auto mt-6 flex w-full max-w-7xl flex-1 flex-col px-5 lg:mt-8 lg:px-8">
       <Suspense fallback={<Loading label="Getting your looks" />}>
-        <Looks />
+        <Looks searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Looks() {
+async function Looks({ searchParams }: Pick<PageProps<"/looks">, "searchParams">) {
   const { closet } = await requireSession();
-  const looks = await closet.looks();
-  if (!looks.length) {
+  const onlyFavourites = (await searchParams).show === "favourites";
+  const looks = await closet.looks(undefined, onlyFavourites);
+  if (!looks.length && !onlyFavourites) {
     return (
       <div className="max-w-md">
         <h1 className={screenTitle}>Your looks</h1>
@@ -44,15 +46,46 @@ async function Looks() {
         <h1 className={screenTitle}>Your looks</h1>
         {looks.some((look) => look.isCutout) && <BackdropSwitch className="w-full sm:w-80" />}
       </div>
+      {(onlyFavourites || looks.some((look) => look.favourite)) && (
+        <nav aria-label="Which looks" className="mt-4 flex gap-2">
+          <Show href="/looks" current={!onlyFavourites}>
+            All
+          </Show>
+          <Show href="/looks?show=favourites" current={onlyFavourites}>
+            Favourites
+          </Show>
+        </nav>
+      )}
+      {!looks.length && <p className="mt-6 text-lg">No favourites yet. Tap the heart on a look to keep it here.</p>}
       <ul className="mt-6 grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-6 lg:gap-y-10">
         {looks.map((look, i) => (
           // The newest look gets the most room.
-          <li key={look.id} className={i ? "" : "col-span-2 lg:row-span-2"}>
+          <li key={look.id} className={`relative ${i ? "" : "col-span-2 lg:row-span-2"}`}>
             <LookCard look={look} big={!i} />
+            {look.state === "done" && (
+              <Heart
+                lookId={look.id}
+                name={lookName(look.garments)}
+                on={look.favourite}
+                className="absolute top-2 right-2"
+              />
+            )}
           </li>
         ))}
       </ul>
     </>
+  );
+}
+
+function Show({ href, current, children }: { href: string; current: boolean; children: string }) {
+  return (
+    <Link
+      href={href}
+      aria-current={current ? "page" : undefined}
+      className="flex min-h-11 items-center rounded-pill bg-panel px-4 aria-[current=page]:bg-pick aria-[current=page]:font-semibold aria-[current=page]:text-on-pick"
+    >
+      {children}
+    </Link>
   );
 }
 

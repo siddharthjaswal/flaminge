@@ -233,6 +233,27 @@ try {
   assert.equal((await views()).pictures.length, 2, "A failed second go lost the first set");
   assert.equal(await b.closet.startViews(own, "turn"), null, "A fourth try was allowed");
 
+  // Favourites and deleting: only their owner's, and deleting one while it's being made can't touch anything else.
+  await e.closet.favouriteLook(own, true);
+  assert.deepEqual(await b.closet.looks(undefined, true), [], "Someone else picked B's favourites");
+  await b.closet.favouriteLook(own, true);
+  assert.equal((await b.closet.looks(undefined, true)).length, 1);
+  assert.equal(await e.closet.deleteLook(own), false, "Someone else deleted B's look");
+  const doomed = (await b.closet.startRender("doomed", "sample", [wish]))!;
+  assert.equal(await b.closet.deleteLook(doomed), false, "A look was deleted while it was being made");
+  await b.closet.finishRender(doomed, webp, true);
+  assert.ok(await b.closet.startViews(doomed, "turn"));
+  await b.closet.finishViews(doomed, "turn", [webp]);
+  const ofDoomed = (await b.closet.lookViews(doomed))[0].pictures[0].id;
+  const [doomedLook] = await b.closet.looks(doomed);
+  assert.equal(await b.closet.deleteLook(doomed), true);
+  assert.deepEqual(await b.closet.looks(doomed), []);
+  assert.equal(await readPhoto(b.id, ofDoomed, "cutout"), null, "A deleted look left its views behind");
+  assert.equal(await readPhoto(b.id, doomedLook.imageUrl!.split("/")[2], "cutout"), null, "A deleted look left its picture behind");
+  await b.closet.finishRender(doomed, webp, true);
+  assert.ok(await readPhoto(b.id, wishPhotoOf(await b.closet.wishes()), "thumb"), "A late picture wiped B's other photos");
+  assert.equal((await b.closet.looks()).length, 1);
+
   // The Stats page counts things, and never says what they are or shows them.
   await noteVisit(b.id);
   await report("Access check", new Error("Failed query: insert\nparams: B's secret"), b.id);

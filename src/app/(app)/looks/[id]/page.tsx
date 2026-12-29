@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { primaryButton, screenTitle } from "@/components/button";
+import { DeleteLook, Heart } from "@/components/look-buttons";
 import { KeepChecking } from "@/components/keep-checking";
 import { Loading } from "@/components/logo";
 import { Photo } from "@/components/photo";
@@ -50,6 +51,7 @@ async function LookDetail({ params }: Pick<PageProps<"/looks/[id]">, "params">) 
         <h1 className={screenTitle}>That look didn&rsquo;t work</h1>
         <p className="mt-3 mb-6 text-lg">{look.error ?? "It took too long to finish."}</p>
         {look.garments.length > 0 && <TryAgain garmentIds={look.garments.map((g) => g.id)} />}
+        <DeleteLook lookId={look.id} failed />
         <Pieces look={look} />
       </div>
     );
@@ -77,7 +79,10 @@ async function LookDetail({ params }: Pick<PageProps<"/looks/[id]">, "params">) 
           />
         )}
         <div className="lg:pt-4">
-          <h1 className={`${screenTitle} text-balance`}>{name}</h1>
+          <div className="flex items-start justify-between gap-4">
+            <h1 className={`${screenTitle} text-balance`}>{name}</h1>
+            <Heart lookId={look.id} name={name} on={look.favourite} className="shrink-0" />
+          </div>
           <p className="mt-3">
             {look.isSample
               ? "This is a sample layout, not a real try-on. Add a Gemini API key to see the clothes on you."
@@ -99,6 +104,7 @@ async function LookDetail({ params }: Pick<PageProps<"/looks/[id]">, "params">) 
                 ]}
               />
             )}
+            <DeleteLook lookId={look.id} />
           </div>
         </div>
       </div>

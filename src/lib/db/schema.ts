@@ -153,6 +153,7 @@ export const render = pgTable(
     isCutout: boolean("is_cutout").notNull().default(false),
     /** Anyone with a link containing this can see the look. Null means nobody but its owner can. */
     shareToken: text("share_token").unique(),
+    favourite: boolean("favourite").notNull().default(false),
     error: text("error"),
     attempts: integer("attempts").notNull().default(1),
     createdAt: at("created_at").notNull().defaultNow(),
