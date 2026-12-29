@@ -6,6 +6,7 @@ import { Loading } from "@/components/logo";
 import { BackdropSwitch } from "@/components/scene";
 import { requireSession } from "@/lib/auth";
 import { adviseSize } from "@/lib/style/sizes";
+import { nearlyOwned } from "@/lib/style/gaps";
 import { goesWith } from "@/lib/style/picks";
 import { AddWish } from "./add-wish";
 import { Missing } from "./missing";
@@ -48,6 +49,11 @@ async function Wishlist() {
     const wish = all.find((p) => p.id === id);
     return wish ? goesWith(pieces, wish) : 0;
   };
+  const twin = (id: string) => {
+    const wish = all.find((p) => p.id === id);
+    const own = wish && nearlyOwned(pieces, wish);
+    return own ? { id: own.id, name: own.name } : null;
+  };
   const cards = wishes.map((wish) => ({ wish, look: tried(wish.id) }));
 
   return (
@@ -66,7 +72,7 @@ async function Wishlist() {
         <ul className="mt-6 grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-6 lg:gap-y-10">
           {cards.map(({ wish, look }) => (
             <li key={wish.id}>
-              <WishCard wish={wish} look={look} hasPhoto={Boolean(body)} hasClothes={owned.length > 0} advice={adviseSize(wish, sizes, measured)} partners={partners(wish.id)} />
+              <WishCard wish={wish} look={look} hasPhoto={Boolean(body)} hasClothes={owned.length > 0} advice={adviseSize(wish, sizes, measured)} partners={partners(wish.id)} twin={twin(wish.id)} />
             </li>
           ))}
         </ul>

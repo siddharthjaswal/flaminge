@@ -6,6 +6,7 @@ import { EmptyRail } from "@/components/empty-rail";
 import { Loading } from "@/components/logo";
 import { requireSession } from "@/lib/auth";
 import { env } from "@/lib/env";
+import { palette } from "@/lib/style/palette";
 import { FindClothes } from "./find-clothes";
 import { Tidying } from "./tidy-offer";
 
@@ -24,11 +25,12 @@ export default function AllClothesPage() {
 
 async function AllClothes() {
   const { closet } = await requireSession();
-  const [garments, untidy, body, looks] = await Promise.all([
+  const [garments, untidy, body, looks, pieces] = await Promise.all([
     closet.garments(),
     closet.untidyCount(),
     closet.body(),
     closet.looks(),
+    closet.styleCloset(),
   ]);
   // These open for free. Only looks in the photo they use now, or they'd be paid for again.
   const made = looks
@@ -37,7 +39,7 @@ async function AllClothes() {
   if (garments.length) {
     return (
       <Tidying untidy={env.geminiApiKey ? untidy : 0}>
-        <FindClothes garments={garments} made={made} hasPhoto={Boolean(body)} />
+        <FindClothes garments={garments} shades={palette(pieces)} made={made} hasPhoto={Boolean(body)} />
       </Tidying>
     );
   }

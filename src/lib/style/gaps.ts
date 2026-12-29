@@ -1,7 +1,7 @@
 import type { Category } from "../categories.ts";
-import { TYPES } from "../clothing-types.ts";
+import { guessType, TYPES } from "../clothing-types.ts";
 import type { Occasion, Weather } from "../occasions.ts";
-import { FAMILIES, harmony, isNeutral, type Family } from "./colour.ts";
+import { FAMILIES, harmony, isNeutral, toLch, type Family } from "./colour.ts";
 import { scoreOutfit, style, type Styled, type StylePiece } from "./score.ts";
 
 /** The versatile things shops always have, in the colours they come in. */
@@ -127,6 +127,27 @@ const alike = (own: Styled, candidate: Styled) => {
   const sameKind = own.piece.type === candidate.piece.type || (own.piece.category === candidate.piece.category && own.piece.name.toLowerCase().includes(candidate.piece.type!.replaceAll("-", " ")));
   return sameKind && own.family === candidate.family;
 };
+
+/**
+ * Something they own that's nearly the same: the same kind of thing in the same colour, and about as light. For a
+ * second thought before buying it twice. Accessories are left out, since those are bought for how they differ.
+ */
+export function nearlyOwned(owned: StylePiece[], wish: StylePiece): StylePiece | null {
+  if (wish.category === "accessory") return null;
+  const kindOf = (p: StylePiece) => p.type ?? guessType(p.name)?.id ?? null;
+  const wanted = style(wish);
+  const kind = kindOf(wish);
+  if (!kind || kind === "other" || !wanted.family || wanted.patterned) return null;
+  const lightness = (o: Styled) => toLch(o.swatches[0].hex).l;
+  const close = owned
+    .filter((p) => p.id !== wish.id && p.category === wish.category && kindOf(p) === kind)
+    .map(style)
+    .filter((o) => !o.patterned && o.family === wanted.family)
+    .map((o) => ({ o, off: Math.abs(lightness(o) - lightness(wanted)) }))
+    .filter(({ off }) => off < 0.12)
+    .sort((a, b) => a.off - b.off);
+  return close[0]?.o.piece ?? null;
+}
 
 /** Every good outfit this one piece would be part of, for the places people go most. */
 function outfitsWith(candidate: Styled, owned: Styled[]): Styled[][] {

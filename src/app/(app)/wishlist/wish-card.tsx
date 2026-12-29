@@ -11,13 +11,13 @@ import { Busy, Working } from "@/components/loaders";
 
 /** How this wish looked on them, if it has been tried. */
 export type Tried = Pick<Look, "id" | "state" | "imageUrl" | "isCutout">;
-type Props = { wish: Wish; look: Tried | null; hasPhoto: boolean; hasClothes: boolean; advice: SizeAdvice | null; /** How many of their clothes it goes with. */ partners: number };
+type Props = { wish: Wish; look: Tried | null; hasPhoto: boolean; hasClothes: boolean; advice: SizeAdvice | null; /** How many of their clothes it goes with. */ partners: number; /** Something nearly the same that they own. */ twin: { id: string; name: string } | null };
 
 const pill =
   "flex min-h-11 w-full items-center justify-center rounded-pill bg-accent px-4 text-center font-semibold text-on-accent disabled:opacity-60";
 const small = "min-h-11 underline decoration-1 underline-offset-4 disabled:opacity-60 inline-flex items-center";
 
-export function WishCard({ wish, look, hasPhoto, hasClothes, advice, partners }: Props) {
+export function WishCard({ wish, look, hasPhoto, hasClothes, advice, partners, twin }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [trying, startTrying] = useTransition();
   const [buying, startBuying] = useTransition();
@@ -55,6 +55,14 @@ export function WishCard({ wish, look, hasPhoto, hasClothes, advice, partners }:
         </Link>
       </h2>
       {about && <p className="text-sm">{about}</p>}
+      {twin && (
+        <p className="text-sm">
+          A lot like your{" "}
+          <Link href={`/clothes/${twin.id}`} className={`${small} font-semibold`}>
+            {twin.name}
+          </Link>
+        </p>
+      )}
       {partners > 0 && (
         <p className="text-sm">
           <Link href={`/clothes/${wish.id}#ways`} className={`${small} leading-snug`}>

@@ -9,16 +9,19 @@ import { Photo } from "@/components/photo";
 import { CATEGORIES, type Category } from "@/lib/categories";
 import type { Garment } from "@/lib/closet";
 import { matches } from "@/lib/find";
+import type { Shade } from "@/lib/style/palette";
 
-type Props = { garments: Garment[]; /** Outfits already tried on, which open for free. */ made: string[][]; hasPhoto: boolean };
+type Props = { garments: Garment[]; /** The closet as its colours. */ shades: Shade[]; /** Outfits already tried on, which open for free. */ made: string[][]; hasPhoto: boolean };
 
 /** Every piece at once, narrowed down by typing or by kind. Tapping pieces puts them in a pile to try on. */
-export function FindClothes({ garments, made, hasPhoto }: Props) {
+export function FindClothes({ garments, shades, made, hasPhoto }: Props) {
   const [pile, setPile] = useState<string[]>([]);
   const [words, setWords] = useState("");
   const [kind, setKind] = useState<Category | null>(null);
+  const [family, setFamily] = useState<string | null>(null);
+  const shade = shades.find((s) => s.family === family);
   const kinds = CATEGORIES.filter((c) => garments.some((g) => g.category === c.value));
-  const found = garments.filter((g) => (!kind || g.category === kind) && matches(g, words));
+  const found = garments.filter((g) => (!kind || g.category === kind) && (!shade || shade.ids.includes(g.id)) && matches(g, words));
   const chip = (value: Category | null, label: string) => (
     <label
       key={label}
@@ -49,9 +52,35 @@ export function FindClothes({ garments, made, hasPhoto }: Props) {
           </fieldset>
         )}
       </div>
+      {shades.length > 2 && (
+        <fieldset className="mt-3 min-w-0">
+          <legend className="sr-only">Colour</legend>
+          <div className="flex h-11 gap-0.5 overflow-hidden rounded-pill">
+            {shades.map(({ family: name, hex, ids }) => (
+              <label
+                key={name}
+                title={`${name}, ${ids.length}`}
+                // As wide as there is of it, but never too thin to tap.
+                style={{ flexGrow: ids.length, backgroundColor: hex }}
+                className={`relative min-w-7 basis-0 cursor-pointer has-focus-visible:outline-3 has-focus-visible:-outline-offset-3 ${shade && shade.family !== name ? "opacity-35" : ""}`}
+              >
+                <input
+                  type="checkbox"
+                  className="sr-only"
+                  checked={shade?.family === name}
+                  onChange={() => setFamily((now) => (now === name ? null : name))}
+                />
+                <span className="sr-only">
+                  {name}, {ids.length}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <p role="status" className="mt-4">
         {found.length
-          ? `${found.length} ${found.length === 1 ? "piece" : "pieces"}. Tap a few to try them on together.`
+          ? `${found.length} ${shade ? `${shade.family} ` : ""}${found.length === 1 ? "piece" : "pieces"}. Tap a few to try them on together.`
           : "Nothing matches that."}
       </p>
       {!found.length && (
@@ -60,6 +89,7 @@ export function FindClothes({ garments, made, hasPhoto }: Props) {
           onClick={() => {
             setWords("");
             setKind(null);
+            setFamily(null);
           }}
           className={quietButton}
         >
