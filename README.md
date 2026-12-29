@@ -49,7 +49,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
     <td valign="top">
       <img src=".github/readme/icon-looks.svg" width="44" alt=""><br>
       <b>Knows what to wear</b><br>
-      Tap "Dress me" and it does, on your own photo, before you've blinked. Tell it the occasion and it picks outfits from your own clothes. Every piece shows ways to wear it, and every wish says how much of your closet it goes with. Or tap a few pieces, compare the looks side by side, and let the group chat vote. Send an outfit to the group chat as a sticker, before or after you try it on. Friends can try on each other's clothes and borrow them. Event rooms let friends plan a wedding or a trip together and see who's wearing what. A diary keeps what you wore and what you're going to, and a suitcase packs itself. Looks are saved, the ones you love get a heart, and the same one is never paid for twice. See one from the side and the back, or strike a pose. We respect a repeat. We don't bill for it.
+      Tap "Dress me" and it does, on your own photo, before you've blinked. Say where you're going and it picks from your own clothes. Every piece shows ways to wear it, and every wish admits how much of your closet it goes with. Can't decide? Compare a few and let the group chat vote.
     </td>
     <td valign="top">
       <img src=".github/readme/icon-lock.svg" width="44" alt=""><br>
@@ -62,6 +62,23 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
       Four themes: Vice, Summer, Gatsby and Minimal. Hot pink one day, black and gold the next. It follows your phone, or your mood.
     </td>
   </tr>
+  <tr>
+    <td valign="top">
+      <img src=".github/readme/icon-friends.svg" width="44" alt=""><br>
+      <b>Raids their closets too</b><br>
+      Try on your bestie's skirt, ask to borrow it, and get a nudge when it's due back. Planning a wedding or a trip? Open a room for it, see who's wearing what, and find out about the matching emeralds before the photographer does.
+    </td>
+    <td valign="top">
+      <img src=".github/readme/icon-diary.svg" width="44" alt=""><br>
+      <b>Remembers so you don't</b><br>
+      A diary of what you wore and what's planned, what each wear has cost, and which pieces are sulking at the back. Going away? The suitcase packs itself, with the fewest pieces that cover it.
+    </td>
+    <td valign="top">
+      <img src=".github/readme/icon-sticker.svg" width="44" alt=""><br>
+      <b>Shows off</b><br>
+      Turn a look into a sticker for the group chat, see it from the side and the back, or strike a pose. The same look is never paid for twice. We respect a repeat. We don't bill for it.
+    </td>
+  </tr>
 </table>
 
 <p align="center">
@@ -72,7 +89,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
   <img src=".github/readme/phone-closet.webp" width="31%" alt="The same kurta in the closet: flat, front-on and on a hanger, and worn with jeans in the mirror above.">
 </p>
 <p align="center">
-  <img src=".github/readme/phone-ideas.webp" width="31%" alt="An outfit idea for a festival: the kurta, cream trousers and embroidered juttis laid out flat.">
+  <img src=".github/readme/phone-ideas.webp" width="31%" alt="An outfit idea shown straight away on the person's own photo: the kurta with cream trousers and embroidered juttis.">
   &nbsp;
   <img src=".github/readme/phone-views.webp" width="31%" alt="A green dress seen from the side, with small pictures of the other views underneath.">
   &nbsp;
@@ -84,6 +101,13 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
   <img src=".github/readme/phone-clothes.webp" width="31%" alt="Every piece on one page, with a search box and a filter for each kind.">
   &nbsp;
   <img src=".github/readme/phone-shared.webp" width="31%" alt="A partner's shared closet, with their tops and jeans on rails.">
+</p>
+<p align="center">
+  <img src=".github/readme/phone-event.webp" width="31%" alt="A wedding planned with friends: the haldi on Friday, with three people's outfits side by side.">
+  &nbsp;
+  <img src=".github/readme/phone-diary.webp" width="31%" alt="A diary month with small pictures of what was worn on each day.">
+  &nbsp;
+  <img src=".github/readme/phone-borrow.webp" width="31%" alt="A friend's pleated skirt, with buttons to style it with your own clothes or ask to borrow it.">
 </p>
 
 <p align="center"><sub>Real screenshots, sample clothes. Yes, that's the same kurta. The model was made by AI and has never once complained about the lighting.</sub></p>
