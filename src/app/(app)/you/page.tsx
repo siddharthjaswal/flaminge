@@ -63,7 +63,8 @@ async function You() {
         <section className="mt-12">
           <h2 className="text-xl font-extrabold">Delete everything</h2>
           <p className="mt-2 mb-2">
-            Removes your photo, clothes and looks from our servers. This can&rsquo;t be undone.
+            Removes your photo, clothes and looks straight away, and from our backups within 14 days. This can&rsquo;t
+            be undone.
           </p>
           <DeleteEverything />
         </section>

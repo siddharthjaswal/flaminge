@@ -18,6 +18,8 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  // pm2 only reads CommonJS.
+  { files: ["**/*.cjs"], rules: { "@typescript-eslint/no-require-imports": "off" } },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

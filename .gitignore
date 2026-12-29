@@ -44,3 +44,6 @@ next-env.d.ts
 
 # photos people upload
 /.data/
+
+# where this machine deploys to
+.deploy.env
