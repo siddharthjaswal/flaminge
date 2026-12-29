@@ -5,6 +5,7 @@ import { primaryButton, screenTitle } from "@/components/button";
 import { FriendLooks } from "@/components/friend-looks";
 import { Hanger } from "@/components/hanger";
 import { Heart } from "@/components/look-buttons";
+import { EmptyRail } from "@/components/empty-rail";
 import { KeepChecking } from "@/components/keep-checking";
 import { HangerRail } from "@/components/loaders";
 import { Loading } from "@/components/logo";
@@ -89,14 +90,16 @@ async function Looks({ searchParams }: Pick<PageProps<"/looks">, "searchParams">
 
   if (!looks.length && !onlyFavourites) {
     return (
-      <div className="max-w-md">
+      <>
         <h1 className={screenTitle}>Your looks</h1>
         {hasTabs && tabs}
-        <p className="mt-4 mb-8 text-lg">Outfits you try on are kept here, so you can compare them later.</p>
-        <Link href="/" className={primaryButton}>
-          Go to your closet
-        </Link>
-      </div>
+        <EmptyRail>
+          <p className="mb-6 text-lg">Outfits you try on are kept here, so you can compare them later.</p>
+          <Link href="/" className={primaryButton}>
+            Go to your closet
+          </Link>
+        </EmptyRail>
+      </>
     );
   }
   return (

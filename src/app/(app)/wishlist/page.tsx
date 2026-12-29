@@ -72,7 +72,8 @@ async function Wishlist() {
         </ul>
       )}
 
-      <Missing pieces={pieces} garments={owned} shopsFor={shopsFor ?? "both"} />
+      {/* With next to nothing hung up, everything is missing. */}
+      {pieces.length > 2 && <Missing pieces={pieces} garments={owned} shopsFor={shopsFor ?? "both"} />}
     </>
   );
 }

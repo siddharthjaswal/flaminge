@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { Suspense } from "react";
-import { primaryButton, screenTitle } from "@/components/button";
+import { screenTitle } from "@/components/button";
 import { DressingRoom } from "@/components/dressing-room";
+import { GettingStarted } from "@/components/getting-started";
 import { Hanger } from "@/components/hanger";
 import { Loading } from "@/components/logo";
 import { Sunset } from "@/components/sunset";
@@ -57,6 +57,14 @@ async function Closet({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
       <>
         <FriendLinks friends={friends} pieces={owned.length} />
         <TogetherInvites togethers={togethers} events={events} loans={loans} className="mx-auto mt-3 w-full max-w-7xl px-5 lg:px-8" />
+        {/* Not while a wish or a friend's piece is being styled: that's a visit with a purpose. */}
+        {!trying && (
+          <GettingStarted
+            owned={owned.map((g) => g.category)}
+            hasPhoto={Boolean(body)}
+            className="mx-auto mt-3 w-full max-w-7xl px-5 lg:px-8"
+          />
+        )}
         <DressingRoom
           key={key}
           {...{ garments, body, worn, trying, start, diary }}
@@ -81,12 +89,8 @@ async function Closet({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
       </div>
       <div className="mx-auto mt-8 w-full max-w-md px-5">
         <h1 className={`${screenTitle} text-balance`}>Your closet is empty</h1>
-        <p className="mt-4 mb-8 text-lg">
-          Add a top and a bottom, then a photo of yourself. You&rsquo;ll see the outfit on you before you put it on.
-        </p>
-        <Link href="/add" className={primaryButton}>
-          Add your first piece
-        </Link>
+        <p className="mt-4 mb-6 text-lg">Three things, and you&rsquo;ll see yourself dressed before you get dressed.</p>
+        <GettingStarted owned={[]} hasPhoto={Boolean(body)} />
       </div>
     </div>
   );

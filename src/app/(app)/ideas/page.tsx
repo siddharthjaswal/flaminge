@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { primaryButton, screenTitle } from "@/components/button";
+import { EmptyRail } from "@/components/empty-rail";
 import { KeepChecking } from "@/components/keep-checking";
 import { Loading } from "@/components/logo";
 import { BackdropSwitch } from "@/components/scene";
@@ -42,8 +43,8 @@ async function Ideas() {
   if (!coversYou(kinds)) {
     const need = kinds.includes("top") ? "bottom" : kinds.includes("bottom") ? "top" : null;
     return (
-      <div className="mt-4 max-w-md">
-        <p className="mb-8 text-lg">
+      <EmptyRail>
+        <p className="mb-6 text-lg">
           {need
             ? `Add a ${need} and we can start putting outfits together from your own clothes.`
             : "Add a top and a bottom, and we can start putting outfits together from your own clothes."}
@@ -51,7 +52,7 @@ async function Ideas() {
         <Link href={`/add${need ? `?kind=${need}` : ""}`} className={primaryButton}>
           {need ? `Add a ${need}` : "Add clothes"}
         </Link>
-      </div>
+      </EmptyRail>
     );
   }
 

@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
-import { screenTitle } from "@/components/button";
+import { primaryButton, screenTitle } from "@/components/button";
+import { EmptyRail } from "@/components/empty-rail";
 import { Loading } from "@/components/logo";
 import { requireSession } from "@/lib/auth";
+import { coversYou } from "@/lib/outfit";
 import { Suitcase } from "./suitcase";
 
 export const metadata: Metadata = { title: "Packing" };
@@ -24,5 +27,14 @@ export default function PackingPage() {
 async function Packing() {
   const { closet } = await requireSession();
   const [garments, pieces] = await Promise.all([closet.garments(), closet.styleCloset()]);
+  if (!coversYou(pieces.map((p) => p.category)))
+    return (
+      <EmptyRail>
+        <p className="mb-6 text-lg">Hang up a top and a bottom first, and there&rsquo;ll be something to pack.</p>
+        <Link href="/add" className={primaryButton}>
+          Add clothes
+        </Link>
+      </EmptyRail>
+    );
   return <Suitcase garments={garments} pieces={pieces} />;
 }

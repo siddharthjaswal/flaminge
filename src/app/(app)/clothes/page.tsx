@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { primaryButton, screenTitle } from "@/components/button";
+import { EmptyRail } from "@/components/empty-rail";
 import { Loading } from "@/components/logo";
 import { requireSession } from "@/lib/auth";
 import { env } from "@/lib/env";
@@ -41,11 +42,11 @@ async function AllClothes() {
     );
   }
   return (
-    <div className="mt-4 max-w-md">
-      <p className="mb-8 text-lg">There&rsquo;s nothing in your closet yet.</p>
+    <EmptyRail>
+      <p className="mb-6 text-lg">There&rsquo;s nothing in your closet yet.</p>
       <Link href="/add" className={primaryButton}>
         Add your first piece
       </Link>
-    </div>
+    </EmptyRail>
   );
 }
