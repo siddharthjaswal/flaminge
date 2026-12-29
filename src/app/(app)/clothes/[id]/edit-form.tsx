@@ -1,0 +1,89 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useActionState, useState, useTransition } from "react";
+import { cutOutAgain, deleteGarment, showPhotoInstead, updateGarment } from "@/app/actions";
+import { alertBox, primaryButton, quietButton, screenTitle } from "@/components/button";
+import { DetailFields, field, type DetailValues } from "@/components/detail-fields";
+import type { CutoutState, GarmentDetails } from "@/lib/closet";
+
+type Props = { id: string; details: GarmentDetails; cutout: CutoutState; isCutout: boolean; canRetry: boolean };
+
+export function EditForm({ id, details, cutout, isCutout, canRetry }: Props) {
+  const router = useRouter();
+  const [values, setValues] = useState<DetailValues>({
+    name: details.name,
+    category: details.category,
+    colour: details.colour ?? "",
+    brand: details.brand ?? "",
+    size: details.size ?? "",
+  });
+  const [state, submit, saving] = useActionState(updateGarment.bind(null, id), null);
+  const [busy, startBusy] = useTransition();
+  const [problem, setProblem] = useState<string | null>(null);
+  const error = problem ?? state?.error;
+
+  function remove() {
+    if (!window.confirm(`Remove "${details.name}" from your closet?`)) return;
+    startBusy(async () => {
+      await deleteGarment(id);
+      router.replace("/");
+    });
+  }
+
+  return (
+    <form action={submit} className="flex flex-col gap-5">
+      <h1 className={screenTitle}>Edit piece</h1>
+      <DetailFields values={values} onChange={(change) => setValues((current) => ({ ...current, ...change }))} />
+      <label className="block">
+        <span className="mb-2 block font-semibold">Shop link</span>
+        <input
+          name="source_url"
+          type="url"
+          placeholder="https://"
+          className={field}
+          defaultValue={details.sourceUrl ?? ""}
+        />
+      </label>
+      {details.sourceUrl && (
+        <a href={details.sourceUrl} target="_blank" rel="noreferrer" className={`${quietButton} -mt-3 self-start`}>
+          Open in shop
+        </a>
+      )}
+      {cutout === "failed" && <p>We couldn&rsquo;t cut this one out, so it shows your photo.</p>}
+      {error && (
+        <p role="alert" className={alertBox}>
+          {error}
+        </p>
+      )}
+      <button disabled={saving || busy} className={primaryButton}>
+        {saving ? "Saving" : "Save"}
+      </button>
+      <div className="flex flex-wrap gap-x-6">
+        {canRetry && cutout !== "working" && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => startBusy(async () => setProblem((await cutOutAgain(id))?.error ?? null))}
+            className={quietButton}
+          >
+            {isCutout ? "Cut it out again" : "Cut out the cloth"}
+          </button>
+        )}
+        {isCutout && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => startBusy(() => showPhotoInstead(id))}
+            className={quietButton}
+          >
+            Use my photo instead
+          </button>
+        )}
+        <button type="button" disabled={busy} onClick={remove} className={`${quietButton} text-alert`}>
+          Remove
+        </button>
+      </div>
+    </form>
+  );
+}

@@ -6,9 +6,11 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { endSession, requireSession, signInAsGuest, startGoogleSignIn } from "@/lib/auth";
 import { isCategory, type Category } from "@/lib/categories";
-import { claimPaidRender, type Closet } from "@/lib/closet";
+import { claimPaidRender, claimRead, type Closet, type CutoutTarget, type GarmentDetails } from "@/lib/closet";
+import { cutOutGarment, cutOutPerson } from "@/lib/cutouts";
+import { describeGarment, type Details } from "@/lib/describe";
 import { env } from "@/lib/env";
-import { normaliseImage } from "@/lib/images";
+import { normaliseImage, trimCutout } from "@/lib/images";
 import { readProductPage } from "@/lib/import/product-page";
 import { parsePublicUrl, safeFetch } from "@/lib/import/safe-fetch";
 import { nextPath } from "@/lib/next-path";
@@ -43,55 +45,98 @@ async function readPhoto(formData: FormData) {
   return normaliseImage(Buffer.from(await file.arrayBuffer())).catch(() => null);
 }
 
-export async function addGarment(formData: FormData): Promise<FormState> {
+function readDetails(formData: FormData): GarmentDetails | FormState {
+  const read = (key: string, max: number) =>
+    String(formData.get(key) ?? "")
+      .trim()
+      .slice(0, max) || null;
   const category = formData.get("category");
   if (!isCategory(category)) return { error: "Choose what kind of clothing this is." };
+  const link = read("source_url", 2000);
+  let sourceUrl: string | null = null;
+  try {
+    sourceUrl = link && parsePublicUrl(link).href;
+  } catch {
+    return { error: "That shop link doesn't look right. Copy it again, or clear it." };
+  }
+  return {
+    name: read("name", 120) ?? "Untitled",
+    category,
+    colour: read("colour", 40),
+    brand: read("brand", 60),
+    size: read("size", 20),
+    sourceUrl,
+  };
+}
+
+export async function addGarment(formData: FormData): Promise<FormState> {
+  const details = readDetails(formData);
+  if (!details || "error" in details) return details;
   const image = await readPhoto(formData);
   if (!image) return { error: "That photo couldn't be read. Try a JPEG or PNG." };
-  const name = String(formData.get("name") ?? "")
-    .trim()
-    .slice(0, 120);
-  const link = String(formData.get("source_url") ?? "");
   const { closet } = await requireSession();
   if ((await closet.garmentCount()) >= env.maxGarments) {
     return { error: `Your closet is full at ${env.maxGarments} pieces. Remove something you never wear.` };
   }
-  const sourceUrl = link ? parsePublicUrl(link).href : undefined;
-  await closet.addGarment({ name: name || "Untitled", category, sourceUrl }, image);
+  const garmentId = await closet.addGarment(details, image);
+  await cutOut(closet, [{ garmentId }]);
   redirect("/");
 }
 
-export type LinkPhoto = { error: string } | { name: string | null; photo: string };
+export async function updateGarment(id: string, _: FormState, formData: FormData): Promise<FormState> {
+  const details = readDetails(formData);
+  if (!details || "error" in details) return details;
+  const { closet } = await requireSession();
+  await closet.updateGarment(id, details);
+  redirect("/");
+}
 
-/** Finds the photo on a shop's page, so the person can see it before adding it. */
-export async function findLinkPhoto(url: string): Promise<LinkPhoto> {
+/** Reads the colour, brand and so on from a photo. Null when it can't: people can always type them in. */
+export async function describePhoto(formData: FormData): Promise<Details | null> {
+  await requireSession();
+  if (!env.geminiApiKey) return null;
+  const image = await readPhoto(formData);
+  if (!image || !(await claimRead(env.readsPerDay))) return null;
+  return describeGarment(image).catch((error) => {
+    console.warn("Reading a photo failed:", error);
+    return null;
+  });
+}
+
+export type LinkDetails = { error: string } | (Pick<Details, "name" | "brand" | "colour"> & { photo: string | null });
+
+/** Finds the photo and details on a shop's page, so the person can see them before adding the piece. */
+export async function readShopLink(url: string): Promise<LinkDetails> {
   // Signed-in people only, so this can't be used as an open proxy.
   await requireSession();
   const product = await fetchProduct(url).catch((error) => {
     console.warn("Link import failed:", error);
     return null;
   });
-  if (!product) {
-    return { error: "This shop wouldn't share its photo. Take a screenshot of the item and add that instead." };
+  if (!product || !(product.image || product.name)) {
+    return { error: "This shop wouldn't open its page to us. Take a screenshot of the item and add that instead." };
   }
-  return { name: product.name, photo: `data:image/jpeg;base64,${product.image.toString("base64")}` };
+  const { image, ...details } = product;
+  return { ...details, photo: image && `data:image/jpeg;base64,${image.toString("base64")}` };
 }
 
 async function fetchProduct(url: string) {
   const page = await safeFetch(url, { accept: "text/html,image/*;q=0.9", maxBytes: MAX_IMAGE_BYTES });
-  if (page.contentType.startsWith("image/")) return { name: null, image: await normaliseImage(page.body) };
+  if (page.contentType.startsWith("image/")) {
+    return { name: null, brand: null, colour: null, image: await normaliseImage(page.body) };
+  }
   if (page.body.length > MAX_PAGE_BYTES) return null;
 
-  const { name, images } = readProductPage(page.body.toString("utf8"), page.url);
+  const { images, ...details } = readProductPage(page.body.toString("utf8"), page.url);
   for (const src of images.slice(0, 3)) {
     try {
       const { body } = await safeFetch(src, { accept: "image/*", maxBytes: MAX_IMAGE_BYTES });
-      return { name, image: await normaliseImage(body) };
+      return { ...details, image: await normaliseImage(body) };
     } catch (error) {
       console.warn("Product image failed:", error);
     }
   }
-  return null;
+  return { ...details, image: null };
 }
 
 export async function deleteGarment(id: string) {
@@ -100,12 +145,76 @@ export async function deleteGarment(id: string) {
   refresh();
 }
 
+/** Makes cut-outs of everything that hasn't had one: what was added before cut-outs existed. */
+export async function cutOutEverything(): Promise<FormState> {
+  const { closet } = await requireSession();
+  const problem = await cutOut(closet, await closet.uncut());
+  refresh();
+  return problem;
+}
+
+export async function cutOutAgain(garmentId: string): Promise<FormState> {
+  const { closet } = await requireSession();
+  const problem = await cutOut(closet, [{ garmentId }]);
+  refresh();
+  return problem;
+}
+
+export async function showPhotoInstead(garmentId: string) {
+  const { closet } = await requireSession();
+  await closet.dropCutout(garmentId);
+  refresh();
+}
+
+/** Starts cut-outs that finish after the response is sent. Without an AI key, photos simply stay as they are. */
+async function cutOut(closet: Closet, targets: CutoutTarget[]): Promise<FormState> {
+  if (!env.geminiApiKey) return null;
+  const jobs: { target: CutoutTarget; photoId: string }[] = [];
+  let problem: FormState = null;
+  for (const target of targets) {
+    const photoId = await closet.startCutout(target);
+    if (!photoId) continue;
+    if (await claimPaidRender({ perDay: env.rendersTotalPerDay, ever: env.rendersEver })) {
+      await closet.cancelCutout(target, photoId);
+      problem = { error: "Flamingle has made all the pictures it can for today. Your photos still work." };
+      break;
+    }
+    jobs.push({ target, photoId });
+  }
+  after(async () => {
+    // A few at a time, so a full closet doesn't trip Google's rate limit.
+    const next = async (): Promise<void> => {
+      const job = jobs.shift();
+      if (!job) return;
+      await runCutout(closet, job.target, job.photoId);
+      return next();
+    };
+    await Promise.all([next(), next(), next()]);
+  });
+  return problem;
+}
+
+async function runCutout(closet: Closet, target: CutoutTarget, photoId: string) {
+  try {
+    const photo = await closet.photo(photoId);
+    const garment = target === "body" ? null : await closet.garment(target.garmentId);
+    if (target !== "body" && !garment) return; // Removed in the meantime.
+    const picture = await trimCutout(await (garment ? cutOutGarment(photo, garment.category) : cutOutPerson(photo)));
+    if (!picture) throw new Error("The background wasn't see-through");
+    await closet.finishCutout(target, photoId, picture);
+  } catch (error) {
+    console.error("Cut-out failed:", error);
+    await closet.failCutout(target, photoId);
+  }
+}
+
 export async function saveBodyPhoto(_: FormState, formData: FormData): Promise<FormState> {
   if (formData.get("consent") !== "on") return { error: "Tick the box to agree before saving your photo." };
   const image = await readPhoto(formData);
   if (!image) return { error: "That photo couldn't be read. Try a JPEG or PNG." };
   const { closet } = await requireSession();
   await closet.setBodyPhoto(image);
+  await cutOut(closet, ["body"]);
   redirect("/");
 }
 
@@ -156,7 +265,7 @@ async function limitReached(closet: Closet, provider: TryOnProvider) {
   }
   if (provider.id === "sample") return null; // Free, so there's no budget to protect.
   const used = await claimPaidRender({ perDay: env.rendersTotalPerDay, ever: env.rendersEver });
-  if (used === "ever") return "Flamingle has used up its try-on budget for now. Your closet still works.";
+  if (used === "ever") return "Flamingle has used up its picture budget for now. Your closet still works.";
   if (used === "today") return "Try-ons are full for today. Come back tomorrow.";
   return null;
 }
@@ -181,7 +290,8 @@ async function runRender({ closet, provider, renderId, bodyPhotoId, garments }: 
       person,
       garments: garments.map((g, i) => ({ image: images[i], category: g.category, name: g.name })),
     });
-    await closet.finishRender(renderId, await normaliseImage(result));
+    const cutout = await trimCutout(result);
+    await closet.finishRender(renderId, cutout ?? (await normaliseImage(result)), Boolean(cutout));
   } catch (error) {
     console.error(`Render ${renderId} failed:`, error);
     await closet.failRender(renderId, "The try-on didn't work this time.");

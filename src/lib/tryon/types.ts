@@ -9,5 +9,6 @@ export type TryOnRequest = {
 export interface TryOnProvider {
   /** Stored with each render, and part of its cache key. Change it when the output would change. */
   id: string;
+  /** Any image format. A see-through background lets people choose what goes behind them. */
   tryOn(request: TryOnRequest): Promise<Buffer>;
 }

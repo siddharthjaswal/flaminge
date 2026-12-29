@@ -2,16 +2,29 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { createLook } from "@/app/actions";
+import { createLook, cutOutEverything } from "@/app/actions";
 import { CATEGORIES, type Category } from "@/lib/categories";
-import type { Garment } from "@/lib/closet";
-import { alertBox, primaryButton } from "./button";
+import type { Body, Garment } from "@/lib/closet";
+import { alertBox, primaryButton, quietButton } from "./button";
+import { Hanger } from "./hanger";
+import { KeepChecking } from "./keep-checking";
 import { recallOutfit, rememberOutfit, type Picks, type Style } from "./last-outfit";
-import { Photo } from "./photo";
+import { PieceRow } from "./piece-row";
 import { Rail } from "./rail";
+import { Backdrop, BackdropSwitch, Scene } from "./scene";
 import { Segmented } from "./segmented";
 
-export function DressingRoom({ garments, bodyPhoto }: { garments: Garment[]; bodyPhoto: string | null }) {
+/** An outfit that has already been tried on. */
+export type Worn = { garmentIds: string[]; imageUrl: string; isCutout: boolean };
+type Props = {
+  garments: Garment[];
+  body: Body | null;
+  worn: Worn[];
+  /** How many pictures still have their old background and could be cut out. */
+  uncut: number;
+};
+
+export function DressingRoom({ garments, body, worn, uncut }: Props) {
   const of = (category: Category) => garments.filter((g) => g.category === category);
   const hasSeparates = of("top").length + of("bottom").length > 0;
   const hasOnePieces = of("one_piece").length > 0;
@@ -27,12 +40,14 @@ export function DressingRoom({ garments, bodyPhoto }: { garments: Garment[]; bod
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const worn: Category[] =
+  const order: Category[] =
     style === "separates" ? ["top", "bottom", "outerwear", "shoes"] : ["one_piece", "outerwear", "shoes"];
-  const rails = CATEGORIES.filter((c) => worn.includes(c.value) && of(c.value).length).sort(
-    (a, b) => worn.indexOf(a.value) - worn.indexOf(b.value),
-  );
+  const kinds = order.map((value) => CATEGORIES.find((c) => c.value === value)!);
+  const rails = kinds.filter((c) => of(c.value).length);
+  const missing = kinds.filter((c) => !of(c.value).length);
   const chosen = rails.flatMap(({ value }) => garments.filter((g) => g.id === picks[value]));
+  const look = worn.find((w) => w.garmentIds.length === chosen.length && chosen.every((g) => w.garmentIds.includes(g.id)));
+  const making = body?.cutout === "working" || garments.some((g) => g.cutout === "working");
 
   function tryOn() {
     rememberOutfit({ closet, style, picks });
@@ -43,15 +58,25 @@ export function DressingRoom({ garments, bodyPhoto }: { garments: Garment[]; bod
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-14 lg:px-8 lg:pt-6">
+    <div className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 content-start lg:grid-cols-[minmax(20rem,25rem)_minmax(0,1fr)] lg:gap-x-14 lg:px-8 lg:pt-6">
       <h1 className="sr-only">Your closet</h1>
+      {making && <KeepChecking />}
 
-      <div className="flex flex-1 flex-col lg:order-2">
+      <div className="mt-4 lg:sticky lg:top-6 lg:mt-0 lg:self-start">
+        <Mirror body={body} look={look} />
+        <BackdropSwitch className="mt-3 hidden lg:flex" />
+        <div className="mt-4 hidden lg:block">
+          <TryOn {...{ body, look, chosen, pending, error, tryOn }} />
+        </div>
+      </div>
+
+      <div className="min-w-0">
+        {uncut > 0 && <CutOutOffer count={uncut} />}
         {hasSeparates && hasOnePieces && (
           <Segmented
             legend="Outfit type"
             name="style"
-            className="mx-auto mt-4 lg:mx-0 lg:mt-0 lg:self-start"
+            className="mx-auto mt-4 w-fit lg:mx-0 lg:mt-0 lg:mb-4"
             value={style}
             onChange={setStyle}
             options={[
@@ -60,7 +85,7 @@ export function DressingRoom({ garments, bodyPhoto }: { garments: Garment[]; bod
             ]}
           />
         )}
-        <div className="mt-4 flex flex-1 flex-col justify-center gap-3 lg:justify-start lg:gap-5">
+        <div className="mt-4 flex flex-col gap-3 lg:mt-0 lg:gap-6">
           {rails.map(({ value, plural }) => (
             <Rail
               key={value}
@@ -71,55 +96,135 @@ export function DressingRoom({ garments, bodyPhoto }: { garments: Garment[]; bod
               onSelect={(id) => setPicks((p) => (p[value] === id ? p : { ...p, [value]: id }))}
             />
           ))}
+          {missing.length > 0 && <EmptyHangers kinds={missing} />}
         </div>
+        {chosen.length > 0 && (
+          <section className="mx-5 mt-8 mb-10 lg:mx-0">
+            <h2 className="text-lg font-semibold">Your outfit</h2>
+            <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {chosen.map((g) => (
+                <li key={g.id}>
+                  <PieceRow garment={g} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
 
-      <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] -mb-14 bg-ground pt-3 pb-5 lg:top-6 lg:bottom-auto lg:order-1 lg:m-0 lg:p-0">
-        <div className="mx-auto w-full max-w-md px-5 lg:px-0">
-          <OutfitPanel bodyPhoto={bodyPhoto} chosen={chosen} />
-          <p role="alert" className={error ? `mb-2 ${alertBox}` : ""}>
-            {error}
-          </p>
-          {bodyPhoto ? (
-            <button type="button" onClick={tryOn} disabled={pending || !chosen.length} className={primaryButton}>
-              {pending ? "Getting dressed" : "Try it on"}
-            </button>
-          ) : (
-            <Link href="/you" className={primaryButton}>
-              Add your photo to try these on
-            </Link>
-          )}
-        </div>
+      <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] -mb-14 bg-ground px-5 pt-3 pb-5 lg:hidden">
+        <TryOn {...{ body, look, chosen, pending, error, tryOn }} />
       </div>
     </div>
   );
 }
 
-/** Wide screens only: you, and what you've picked so far. */
-function OutfitPanel({ bodyPhoto, chosen }: { bodyPhoto: string | null; chosen: Garment[] }) {
+/** You, wearing the outfit if it has been tried on before. */
+function Mirror({ body, look }: { body: Body | null; look?: Worn }) {
+  const wide = "w-full lg:h-[min(36rem,calc(100dvh-17.5rem))]";
+  if (!body) {
+    return (
+      <div className={`relative isolate grid place-items-center overflow-hidden h-[26dvh] ${wide}`}>
+        <Backdrop />
+        <p className="relative max-w-64 bg-ground px-5 py-3 text-center text-balance">
+          You go here, wearing whatever you pick.
+        </p>
+      </div>
+    );
+  }
+  const size = `h-[42dvh] ${wide}`;
+  const shown = look ?? body;
   return (
-    <div className="mb-5 hidden lg:block">
-      {bodyPhoto ? (
-        <div className="bg-card p-2">
-          <Photo src={bodyPhoto} alt="You" className="h-[min(26rem,calc(100dvh-24rem))] w-full object-contain" />
-        </div>
-      ) : (
-        <div className="grid h-[min(26rem,calc(100dvh-24rem))] place-items-center bg-panel p-8 text-center">
-          <p>Your photo goes here, so you can see the outfit on you.</p>
-        </div>
+    <div className="relative">
+      <Scene
+        src={shown.imageUrl}
+        alt={look ? "You in this outfit" : "You"}
+        isCutout={shown.isCutout}
+        className={size}
+      />
+      {!look && body.cutout === "working" && (
+        <p
+          role="status"
+          className="absolute inset-x-0 bottom-4 mx-auto w-fit rounded-full bg-pick px-4 py-1.5 font-semibold text-on-pick"
+        >
+          Cutting you out
+        </p>
       )}
-      <h2 className="mt-5 font-semibold">Your outfit</h2>
-      {chosen.length ? (
-        <ul className="mt-2 flex gap-2">
-          {chosen.map((g) => (
-            <li key={g.id} className="w-1/4">
-              <Photo src={g.imageUrl} alt={g.name} className="aspect-[4/5] w-full bg-card object-cover p-1" />
-            </li>
-          ))}
-        </ul>
+    </div>
+  );
+}
+
+type TryOnProps = {
+  body: Body | null;
+  look?: Worn;
+  chosen: Garment[];
+  pending: boolean;
+  error: string | null;
+  tryOn: () => void;
+};
+
+function TryOn({ body, look, chosen, pending, error, tryOn }: TryOnProps) {
+  return (
+    <div className="mx-auto w-full max-w-md">
+      <p role="alert" className={error ? `mb-2 ${alertBox}` : ""}>
+        {error}
+      </p>
+      {body ? (
+        <button type="button" onClick={tryOn} disabled={pending || !chosen.length} className={primaryButton}>
+          {look ? "Open this look" : pending ? "Getting dressed" : "Try it on"}
+        </button>
       ) : (
-        <p className="mt-2">Click something on a rail to start.</p>
+        <Link href="/you" className={primaryButton}>
+          Add your photo to try these on
+        </Link>
       )}
+    </div>
+  );
+}
+
+/** What this closet doesn't have yet, as empty hangers that lead to adding it. */
+function EmptyHangers({ kinds }: { kinds: (typeof CATEGORIES)[number][] }) {
+  return (
+    <section aria-label="Add more" className="relative mt-3 pt-2">
+      <div aria-hidden className="absolute inset-x-0 top-3 h-1 bg-rail" />
+      <ul className="relative flex justify-center lg:justify-start">
+        {kinds.map(({ value, plural }) => (
+          <li key={value}>
+            <Link href={`/add?kind=${value}`} className="block w-28 pb-2 text-center lg:w-42">
+              <Hanger onRail clips={value === "bottom"} className="mx-auto w-20" />
+              <span className="mt-2 block text-sm font-semibold underline decoration-1 underline-offset-4">
+                Add {plural.toLowerCase()}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function CutOutOffer({ count }: { count: number }) {
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  return (
+    <div className="mx-5 mt-4 bg-panel px-4 py-3 lg:mx-0 lg:mt-0 lg:mb-6">
+      <p>
+        {count === 1 ? "One photo still has its background." : `${count} photos still have their backgrounds.`} We can
+        cut out the cloth and hang it up properly.
+      </p>
+      {error && (
+        <p role="alert" className="mt-2 font-semibold text-alert">
+          {error}
+        </p>
+      )}
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => startTransition(async () => setError((await cutOutEverything())?.error ?? null))}
+        className={quietButton}
+      >
+        {pending ? "Starting" : count === 1 ? "Cut it out" : "Cut them out"}
+      </button>
     </div>
   );
 }

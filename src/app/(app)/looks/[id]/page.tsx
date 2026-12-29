@@ -2,20 +2,24 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { quietButton, screenTitle } from "@/components/button";
+import { primaryButton, screenTitle } from "@/components/button";
+import { KeepChecking } from "@/components/keep-checking";
 import { Loading } from "@/components/logo";
 import { Photo } from "@/components/photo";
+import { PieceRow } from "@/components/piece-row";
+import { BackdropSwitch, Scene } from "@/components/scene";
 import { requireSession } from "@/lib/auth";
-import { KeepChecking, TryAgain } from "./status";
+import type { Look } from "@/lib/closet";
+import { lookName } from "@/lib/look-name";
+import { isUuid } from "@/lib/uuid";
+import { TryAgain } from "./status";
 
 export const metadata: Metadata = { title: "Look" };
 export const maxDuration = 120;
 
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-
 export default function LookPage({ params }: PageProps<"/looks/[id]">) {
   return (
-    <div className="mx-auto mt-4 flex w-full max-w-md flex-1 flex-col px-5">
+    <div className="mx-auto mt-4 flex w-full max-w-5xl flex-1 flex-col px-5 lg:mt-8 lg:px-8">
       <Suspense fallback={<Loading label="Opening your look" />}>
         <LookDetail params={params} />
       </Suspense>
@@ -26,7 +30,7 @@ export default function LookPage({ params }: PageProps<"/looks/[id]">) {
 async function LookDetail({ params }: Pick<PageProps<"/looks/[id]">, "params">) {
   const { id } = await params;
   const { closet } = await requireSession();
-  const look = UUID.test(id) ? (await closet.looks(id))[0] : undefined;
+  const look = isUuid(id) ? (await closet.looks(id))[0] : undefined;
   if (!look) notFound();
 
   if (look.state === "working") {
@@ -38,42 +42,61 @@ async function LookDetail({ params }: Pick<PageProps<"/looks/[id]">, "params">) 
     );
   }
 
+  if (look.state === "failed" || !look.imageUrl) {
+    return (
+      <div className="mx-auto mt-4 w-full max-w-md">
+        <h1 className={screenTitle}>That look didn&rsquo;t work</h1>
+        <p className="mt-3 mb-6 text-lg">{look.error ?? "It took too long to finish."}</p>
+        {look.garments.length > 0 && <TryAgain garmentIds={look.garments.map((g) => g.id)} />}
+        <Pieces look={look} />
+      </div>
+    );
+  }
+
+  const name = lookName(look.garments);
   return (
-    <>
-      {look.state === "done" && look.imageUrl ? (
-        <div className="bg-card p-2">
-          <Photo
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">
+      {look.isCutout ? (
+        <div>
+          <Scene
             src={look.imageUrl}
-            alt={`You wearing ${look.garments.map((g) => g.name).join(" and ")}`}
-            className="w-full"
+            alt={`You wearing ${name}`}
+            isCutout
+            className="h-[62dvh] w-full lg:h-[calc(100dvh-13rem)] lg:min-h-120"
           />
+          <BackdropSwitch className="mt-3" />
         </div>
       ) : (
-        <div className="mt-8">
-          <h1 className={screenTitle}>That look didn&rsquo;t work</h1>
-          <p className="mt-3 mb-6 text-lg">{look.error ?? "It took too long to finish."}</p>
-          {look.garments.length > 0 && <TryAgain garmentIds={look.garments.map((g) => g.id)} />}
-        </div>
+        <Photo
+          src={look.imageUrl}
+          alt={`You wearing ${name}`}
+          className="mx-auto h-auto max-h-[calc(100dvh-10rem)] w-auto max-w-full self-start"
+        />
       )}
-
-      {look.state === "done" && (
-        <p className="mt-4">
+      <div className="lg:pt-4">
+        <h1 className={`${screenTitle} text-balance`}>{name}</h1>
+        <p className="mt-3">
           {look.isSample
             ? "This is a sample layout, not a real try-on. Add a Gemini API key to see the clothes on you."
             : "Made with AI. It shows the style, not how the size will fit."}
         </p>
-      )}
-      <ul className="mt-6 flex flex-col gap-1">
-        {look.garments.map((g) => (
-          <li key={g.id} className="flex items-center gap-4 bg-panel p-2">
-            <Photo src={g.imageUrl} alt="" className="h-16 w-13 object-cover" />
-            <span className="min-w-0 truncate">{g.name}</span>
-          </li>
-        ))}
-      </ul>
-      <Link href="/" className={`${quietButton} mt-6 flex items-center`}>
-        Try another outfit
-      </Link>
-    </>
+        <Pieces look={look} />
+        <Link href="/" className={`${primaryButton} mt-8`}>
+          Try another outfit
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function Pieces({ look }: { look: Look }) {
+  return (
+    <ul className="mt-6 flex flex-col gap-2">
+      {look.garments.map((g) => (
+        <li key={g.id}>
+          <PieceRow garment={g} />
+        </li>
+      ))}
+    </ul>
   );
 }

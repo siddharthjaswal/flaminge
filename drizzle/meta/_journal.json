@@ -15,6 +15,13 @@
       "when": 1798537336020,
       "tag": "0001_render_tally",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798551970035,
+      "tag": "0002_cut_outs",
+      "breakpoints": true
     }
   ]
 }

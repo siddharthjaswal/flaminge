@@ -1,19 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { createLook } from "@/app/actions";
 import { alertBox, primaryButton } from "@/components/button";
-
-/** Refreshes the page until the look is finished. */
-export function KeepChecking() {
-  const router = useRouter();
-  useEffect(() => {
-    const timer = setInterval(() => router.refresh(), 2500);
-    return () => clearInterval(timer);
-  }, [router]);
-  return null;
-}
 
 export function TryAgain({ garmentIds }: { garmentIds: string[] }) {
   const router = useRouter();

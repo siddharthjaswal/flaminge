@@ -6,6 +6,7 @@ import { Hanger } from "@/components/hanger";
 import { Loading } from "@/components/logo";
 import { Sunset } from "@/components/sunset";
 import { requireSession } from "@/lib/auth";
+import { env } from "@/lib/env";
 
 // Try-ons started here finish after the response is sent, within this limit.
 export const maxDuration = 120;
@@ -20,11 +21,22 @@ export default function ClosetPage() {
 
 async function Closet() {
   const { closet } = await requireSession();
-  const [garments, bodyPhoto] = await Promise.all([closet.garments(), closet.bodyPhotoUrl()]);
+  const [garments, body, looks, uncut] = await Promise.all([
+    closet.garments(),
+    closet.body(),
+    closet.looks(),
+    closet.uncut(),
+  ]);
   if (garments.length) {
+    // Only looks made from the current photo, or an old haircut would show up in the mirror.
+    const worn = looks.flatMap(({ state, imageUrl, isCutout, madeAt, garments }) =>
+      state === "done" && imageUrl && body && madeAt >= body.since
+        ? [{ garmentIds: garments.map((g) => g.id), imageUrl, isCutout }]
+        : [],
+    );
     // Next.js keeps visited pages alive, so remount when the closet changes or old picks would linger.
     const key = garments.map((g) => g.id).join();
-    return <DressingRoom key={key} garments={garments} bodyPhoto={bodyPhoto} />;
+    return <DressingRoom key={key} {...{ garments, body, worn }} uncut={env.geminiApiKey ? uncut.length : 0} />;
   }
 
   return (
@@ -33,7 +45,7 @@ async function Closet() {
         <Sunset className="absolute inset-x-0 top-3.5 h-[calc(100%-0.875rem)] w-full" />
         <div className="absolute inset-x-0 top-3 h-1 bg-rail" />
         {[0, 1, 2].map((i) => (
-          <Hanger key={i} className="relative h-fit w-20 shrink-0" />
+          <Hanger key={i} onRail className="relative h-fit w-20 shrink-0" />
         ))}
       </div>
       <div className="mx-auto mt-8 w-full max-w-md px-5">

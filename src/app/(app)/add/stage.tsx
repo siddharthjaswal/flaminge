@@ -32,11 +32,12 @@ export function Stage({ preview, busy, children, onFile }: Props) {
       }}
       className={`relative flex h-full flex-col items-center overflow-hidden bg-panel px-4 pt-6 pb-5 ${over ? "outline-3 -outline-offset-3 outline-title" : ""}`}
     >
-      <div aria-hidden className="absolute inset-x-0 top-7 h-1 bg-rail" />
-      <Hanger className={`relative w-20 shrink-0 lg:w-32 ${busy ? "sway" : ""}`} />
+      <div aria-hidden className="absolute inset-x-0 top-7 h-1 bg-rail lg:top-[1.9rem] lg:h-[0.4rem]" />
+      <Hanger onRail className={`relative w-20 shrink-0 lg:w-32 ${busy ? "sway" : ""}`} />
       {preview && !busy ? (
         <div className="relative -mt-1 flex min-h-0 flex-1 items-start lg:-mt-2">
           <Photo
+            eager
             src={preview}
             alt="The piece you're adding"
             className="h-auto max-h-full w-auto max-w-full bg-card object-contain p-1.5 lg:p-2"

@@ -33,7 +33,7 @@ function Links({ pathname }: { pathname: string }) {
   return (
     <ul className="mx-auto flex max-w-md lg:gap-2">
       {LINKS.map(({ href, label }) => {
-        const current = href === "/" ? pathname === "/" : pathname.startsWith(href);
+        const current = href === "/" ? pathname === "/" || pathname.startsWith("/clothes") : pathname.startsWith(href);
         return (
           <li key={href} className="flex-1 lg:flex-none">
             <Link

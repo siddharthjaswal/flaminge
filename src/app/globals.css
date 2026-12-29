@@ -22,6 +22,17 @@
   --sun: light-dark(#ffe27a, #ffc043);
   --sea: light-dark(#18c5cc, #1b8c9e);
   --shade: light-dark(#2a0f45, #12041f);
+  --sand: light-dark(#ffe0b0, #43195c);
+  /* The walk-in closet behind people. */
+  --room: light-dark(#ffe3ee, #34175a);
+  --room-lit: light-dark(#fff4f8, #4a2478);
+  --room-deep: light-dark(#ffc4db, #26104a);
+  --room-floor: light-dark(#f3a9c6, #1b0833);
+  --room-rug: light-dark(#ff8fbd, #6a2a86);
+  --wear-1: light-dark(#7fd6d8, #2b7f94);
+  --wear-2: light-dark(#ffd27a, #b98a45);
+  --wear-3: light-dark(#f58db6, #a34a86);
+  --wear-4: light-dark(#a78bd0, #6d4aa3);
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -62,9 +73,21 @@ summary {
   cursor: pointer;
 }
 
-/* The rail: the first and last item can reach the middle of the screen. */
+/* Sizes of what hangs on a rail. In a layer, so a page can set its own to hang something bigger. */
+@layer components {
+  .rails {
+    --hanger-width: 5rem;
+    --slot: min(38vw, 17dvh, 11rem);
+    --shoe: calc((var(--slot) - 1rem) * 0.62);
+  }
+  @media (width >= 64rem) {
+    .rails {
+      --slot: 10.5rem;
+    }
+  }
+}
+/* The first and last item can reach the middle of the screen. */
 .rail {
-  --slot: min(38vw, 17dvh, 11rem);
   padding-inline: calc(50% - var(--slot) / 2);
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
@@ -72,10 +95,17 @@ summary {
 /* Wide screens have room for the whole rail, so nothing needs to slide to the middle. */
 @media (width >= 64rem) {
   .rail {
-    --slot: 9.5rem;
     padding-inline: 0;
     scroll-snap-type: none;
   }
+}
+
+/* Follows the outline of the cloth, so a black tee still shows up at night. */
+.cloth {
+  filter: drop-shadow(0 0 1px light-dark(#2a0f4533, #ffffff66)) drop-shadow(0 6px 7px light-dark(#2a0f4533, #0a021499));
+}
+.floor-shadow {
+  background: radial-gradient(closest-side, light-dark(#2a0f4559, #12041fa6), transparent);
 }
 
 @keyframes sway {

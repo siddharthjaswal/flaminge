@@ -38,15 +38,21 @@ export const env = {
   get geminiImageModel() {
     return process.env.GEMINI_IMAGE_MODEL || "gemini-nano-banana-3";
   },
+  get geminiTextModel() {
+    return process.env.GEMINI_TEXT_MODEL || "gemini-3.5-flash-lite";
+  },
   get rendersPerUserPerDay() {
     return Number(process.env.RENDERS_PER_USER_PER_DAY || 20);
   },
   get rendersTotalPerDay() {
     return Number(process.env.RENDERS_TOTAL_PER_DAY || 200);
   },
-  /** The hard stop on spending: no more AI try-ons once this many have ever been made. */
+  /** The hard stop on spending: no more AI pictures, try-ons or cut-outs, once this many have ever been made. */
   get rendersEver() {
     return Number(process.env.RENDERS_EVER || Infinity);
+  },
+  get readsPerDay() {
+    return Number(process.env.READS_PER_DAY || 300);
   },
   get maxGarments() {
     return Number(process.env.MAX_GARMENTS || 200);

@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
-import { claimPaidRender, closetOf } from "../src/lib/closet.ts";
+import { claimPaidRender, claimRead, closetOf } from "../src/lib/closet.ts";
 import { db } from "../src/lib/db/index.ts";
 import { garment, render, renderGarment, renderTally, user } from "../src/lib/db/schema.ts";
 import { env } from "../src/lib/env.ts";
@@ -24,6 +24,9 @@ async function person() {
 
 const jpeg = await sharp({ create: { width: 800, height: 1000, channels: 3, background: "#3f7f80" } })
   .jpeg()
+  .toBuffer();
+const webp = await sharp({ create: { width: 300, height: 400, channels: 4, background: "#3f7f8080" } })
+  .webp()
   .toBuffer();
 const [a, b] = await Promise.all([person(), person()]);
 const tally = await db().select().from(renderTally);
@@ -44,13 +47,58 @@ try {
 
   // B sees nothing of A's, even knowing every id.
   assert.deepEqual(await b.closet.garments(), []);
-  assert.equal(await b.closet.bodyPhotoUrl(), null);
+  assert.equal(await b.closet.body(), null);
+  assert.equal(await b.closet.garment(tee), null);
   assert.deepEqual(await b.closet.outfit([tee]), { bodyPhotoId: null, garments: [] });
   for (const id of [photoId, bodyPhotoId]) {
     assert.equal(await readPhoto(b.id, id, "full"), null, "B can read A's photo");
     assert.equal(await readPhoto(b.id, id, "thumb"), null, "B can read A's thumbnail");
     await assert.rejects(b.closet.photo(id));
   }
+
+  // Cut-outs: B can't start, finish, fail, drop or edit A's.
+  const target = { garmentId: tee };
+  const details = { name: "Mine now", category: "top", colour: null, brand: null, size: null, sourceUrl: null } as const;
+  assert.equal(await b.closet.startCutout(target), null, "B started A's cut-out");
+  assert.equal(await a.closet.startCutout(target), photoId);
+  assert.equal(await a.closet.startCutout(target), null, "A cut-out was started twice");
+  await b.closet.finishCutout(target, photoId, webp);
+  await b.closet.failCutout(target, photoId);
+  assert.equal(existsSync(folder(b.id)), false, "A refused cut-out left files behind");
+  assert.equal((await a.closet.garments())[0].cutout, "working", "B changed A's cut-out");
+  await a.closet.finishCutout(target, photoId, webp);
+  const cut = (await a.closet.garment(tee))!;
+  assert.equal(cut.isCutout, true);
+  const cutoutId = cut.imageUrl.split("/")[2];
+  assert.ok(await readPhoto(a.id, cutoutId, "cutout"));
+  assert.equal(await readPhoto(b.id, cutoutId, "cutout"), null, "B can read A's cut-out");
+  await b.closet.dropCutout(tee);
+  await b.closet.updateGarment(tee, details);
+  assert.equal((await a.closet.garment(tee))!.isCutout, true, "B dropped A's cut-out");
+  assert.equal((await a.closet.garments())[0].name, "A's tee", "B renamed A's garment");
+
+  // A second try replaces the first, a cancelled one costs nothing, and three is the limit.
+  assert.ok(await a.closet.startCutout(target));
+  await a.closet.finishCutout(target, photoId, webp);
+  assert.equal(await readPhoto(a.id, cutoutId, "cutout"), null, "The old cut-out was left behind");
+  for (let i = 0; i < 4; i++) {
+    assert.ok(await a.closet.startCutout(target));
+    await a.closet.cancelCutout(target, photoId);
+  }
+  assert.equal((await a.closet.garments())[0].cutout, "done", "Cancelling lost the cut-out");
+  assert.ok(await a.closet.startCutout(target));
+  await a.closet.failCutout(target, photoId);
+  assert.equal(await a.closet.startCutout(target), null, "A fourth try was allowed");
+  assert.equal((await a.closet.garments())[0].isCutout, true, "A failed try lost the old cut-out");
+  await a.closet.dropCutout(tee);
+  assert.equal((await a.closet.garments())[0].isCutout, false);
+
+  // A cut-out of a photo that has been replaced meanwhile is thrown away.
+  assert.equal(await a.closet.startCutout("body"), bodyPhotoId);
+  await a.closet.setBodyPhoto(jpeg);
+  await a.closet.finishCutout("body", bodyPhotoId, webp);
+  assert.equal((await a.closet.body())!.isCutout, false, "An old cut-out was put on a new photo");
+  assert.deepEqual(await a.closet.uncut(), ["body"]);
 
   // Tricks with paths go nowhere.
   for (const id of [`../${a.id}/${photoId}`, "..", "", `${photoId}/../x`, `${photoId}\0`, photoId.toUpperCase()]) {
@@ -93,6 +141,7 @@ try {
   await a.closet.deleteEverything();
   assert.equal(existsSync(folder(a.id)), false, "Files were left behind");
   await a.closet.finishRender(late, jpeg);
+  await a.closet.finishCutout(target, photoId, webp);
   assert.equal(existsSync(folder(a.id)), false, "A late picture was left behind");
   assert.equal((await db().select().from(garment).where(eq(garment.userId, a.id))).length, 0);
   assert.equal((await db().select().from(render).where(eq(render.userId, a.id))).length, 0);
@@ -107,6 +156,10 @@ try {
   await db().insert(renderTally).values({ day: "2020-01-01", n: 3 });
   assert.equal(await claimPaidRender({ perDay: 100, ever: 8 }), "ever", "The overall limit was ignored");
   assert.equal(await claimPaidRender({ perDay: 100, ever: 9 }), null);
+
+  assert.equal(await claimRead(1), true);
+  assert.equal(await claimRead(1), false, "The reading limit was ignored");
+  assert.equal(await claimPaidRender({ perDay: 100, ever: 10 }), null, "Reading photos used up the picture budget");
 
   console.log("Access rules and spending limits hold.");
 } finally {

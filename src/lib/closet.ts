@@ -1,14 +1,38 @@
 import "server-only";
-import { and, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNull, lt, not, or, sql } from "drizzle-orm";
 import type { Category } from "./categories.ts";
 import { db } from "./db/index.ts";
 import { bodyPhoto, garment, render, renderGarment, renderTally, user } from "./db/schema.ts";
-import { deleteAllPhotos, deletePhoto, photoUrl, readPhoto, savePhoto } from "./photos.ts";
+import { deleteAllPhotos, deletePhoto, photoUrl, readPhoto, saveCutout, savePhoto } from "./photos.ts";
 
 /** A render still unfinished after this long has died with its server. */
 const STALE_MS = 5 * 60 * 1000;
 
-export type Garment = { id: string; name: string; category: Category; imageUrl: string };
+const HEAD_TO_TOE: Category[] = ["outerwear", "top", "one_piece", "bottom", "shoes"];
+/** After this many tries at a cut-out, the photo stays as it is. */
+const MAX_CUTOUTS = 3;
+
+export type CutoutState = "none" | "working" | "done" | "failed";
+export type GarmentDetails = {
+  name: string;
+  category: Category;
+  colour: string | null;
+  brand: string | null;
+  size: string | null;
+  sourceUrl: string | null;
+};
+export type Garment = {
+  id: string;
+  name: string;
+  category: Category;
+  /** Brand, colour and size, whichever are known. */
+  note: string;
+  imageUrl: string;
+  /** True when the picture is just the cloth. False when it's a photo with a background. */
+  isCutout: boolean;
+  cutout: CutoutState;
+};
+export type Body = { imageUrl: string; isCutout: boolean; cutout: CutoutState; since: Date };
 export type Look = {
   id: string;
   state: "working" | "done" | "failed";
@@ -16,19 +40,42 @@ export type Look = {
   isSample: boolean;
   thumbUrl: string | null;
   imageUrl: string | null;
+  isCutout: boolean;
+  madeAt: Date;
   garments: Garment[];
 };
+/** What a cut-out is made of: one garment, or the photo of the person. */
+export type CutoutTarget = { garmentId: string } | "body";
 type RenderRow = typeof render.$inferSelect;
+type GarmentRow = typeof garment.$inferSelect;
+type CutoutRow = Pick<GarmentRow, "cutoutId" | "cutoutStatus" | "cutoutStartedAt">;
 
 function isStale({ status, startedAt }: Pick<RenderRow, "status" | "startedAt">) {
   return (status === "queued" || status === "running") && Date.now() - startedAt.getTime() > STALE_MS;
 }
 
-const toGarment = (g: { id: string; name: string; category: Category; photoId: string }): Garment => ({
+function cutoutState({ cutoutStatus: status, cutoutStartedAt }: CutoutRow): CutoutState {
+  if (!status || !cutoutStartedAt) return "none";
+  if (status === "done") return "done";
+  return status === "failed" || isStale({ status, startedAt: cutoutStartedAt }) ? "failed" : "working";
+}
+
+/** Someone who went back to their photo has tries behind them but no status, and is left alone. */
+const isUncut = (row: CutoutRow & { cutoutAttempts: number }) =>
+  !row.cutoutId &&
+  (cutoutState(row) === "none" ? !row.cutoutAttempts : cutoutState(row) === "failed" && row.cutoutAttempts < MAX_CUTOUTS);
+
+const toGarment = (g: GarmentRow): Garment => ({
   id: g.id,
   name: g.name,
   category: g.category,
-  imageUrl: photoUrl(g.photoId, "thumb"),
+  note: [g.brand, g.colour, g.size && `size ${g.size}`]
+    .filter(Boolean)
+    .join(", ")
+    .replace(/^./, (first) => first.toUpperCase()),
+  imageUrl: photoUrl(g.cutoutId ?? g.photoId, "thumb"),
+  isCutout: Boolean(g.cutoutId),
+  cutout: cutoutState(g),
 });
 
 /**
@@ -49,6 +96,15 @@ export function closetOf(userId: string) {
       .where(ids ? and(mine.garment, inArray(garment.id, ids)) : mine.garment)
       .orderBy(desc(garment.createdAt));
 
+  const deletePictures = (row: { photoId: string; cutoutId: string | null }) =>
+    Promise.all([row.photoId, row.cutoutId].map((id) => id && deletePhoto(userId, id)));
+
+  // Both tables have the same photo and cut-out columns, and those are all this touches.
+  const cutoutPlace = (target: CutoutTarget) =>
+    target === "body"
+      ? { table: bodyPhoto as unknown as typeof garment, where: mine.body }
+      : { table: garment, where: and(mine.garment, eq(garment.id, target.garmentId)) };
+
   return {
     async garments() {
       return (await garmentsWhere()).map(toGarment);
@@ -59,7 +115,7 @@ export function closetOf(userId: string) {
       return row.n;
     },
 
-    async addGarment(details: { name: string; category: Category; sourceUrl?: string }, jpeg: Buffer) {
+    async addGarment(details: Partial<GarmentDetails> & Pick<GarmentDetails, "name" | "category">, jpeg: Buffer) {
       const photoId = await savePhoto(userId, jpeg);
       try {
         const [row] = await db()
@@ -73,23 +129,139 @@ export function closetOf(userId: string) {
       }
     },
 
+    /** Everything the edit screen shows about one piece. */
+    async garment(id: string) {
+      const [row] = await garmentsWhere([id]);
+      if (!row) return null;
+      const { name, category, colour, brand, size, sourceUrl } = row;
+      return {
+        ...toGarment(row),
+        imageUrl: row.cutoutId ? photoUrl(row.cutoutId, "cutout") : photoUrl(row.photoId, "full"),
+        canRetry: row.cutoutAttempts < MAX_CUTOUTS,
+        details: { name, category, colour, brand, size, sourceUrl } satisfies GarmentDetails,
+      };
+    },
+
+    async updateGarment(id: string, details: GarmentDetails) {
+      await db()
+        .update(garment)
+        .set(details)
+        .where(and(mine.garment, eq(garment.id, id)));
+    },
+
     async removeGarment(id: string) {
       const [row] = await db()
         .delete(garment)
         .where(and(mine.garment, eq(garment.id, id)))
         .returning();
-      if (row) await deletePhoto(userId, row.photoId);
+      if (row) await deletePictures(row);
     },
 
-    async bodyPhotoUrl() {
+    /** What still shows its background: never cut out, or it failed and is worth another try. */
+    async uncut(): Promise<CutoutTarget[]> {
+      const [pieces, [body]] = await Promise.all([
+        garmentsWhere(),
+        db().select().from(bodyPhoto).where(mine.body),
+      ]);
+      return [
+        ...(body && isUncut(body) ? (["body"] as const) : []),
+        ...pieces.filter(isUncut).map((g) => ({ garmentId: g.id })),
+      ];
+    },
+
+    /** Null when one is already being made, or it has been tried too often. */
+    async startCutout(target: CutoutTarget) {
+      const { table, where } = cutoutPlace(target);
+      const [row] = await db()
+        .update(table)
+        .set({
+          cutoutStatus: "running",
+          cutoutStartedAt: new Date(),
+          cutoutAttempts: sql`${table.cutoutAttempts} + 1`,
+        })
+        .where(
+          and(
+            where,
+            lt(table.cutoutAttempts, MAX_CUTOUTS),
+            or(
+              isNull(table.cutoutStatus),
+              not(inArray(table.cutoutStatus, ["queued", "running"])),
+              lt(table.cutoutStartedAt, new Date(Date.now() - STALE_MS)),
+            ),
+          ),
+        )
+        .returning({ photoId: table.photoId });
+      return row?.photoId ?? null;
+    },
+
+    /** `photoId` is the photo it was made from. If that has been replaced meanwhile, the cut-out is thrown away. */
+    async finishCutout(target: CutoutTarget, photoId: string, webp: Buffer) {
+      const { table, where } = cutoutPlace(target);
+      const current = and(where, eq(table.photoId, photoId));
+      const [before] = await db().select({ cutoutId: table.cutoutId }).from(table).where(current);
+      const cutoutId = await saveCutout(userId, webp);
+      const [row] = await db()
+        .update(table)
+        .set({ cutoutId, cutoutStatus: "done" })
+        .where(current)
+        .returning({ photoId: table.photoId });
+      if (!row) await deletePhoto(userId, cutoutId);
+      else if (before?.cutoutId) await deletePhoto(userId, before.cutoutId);
+    },
+
+    async failCutout(target: CutoutTarget, photoId: string) {
+      const { table, where } = cutoutPlace(target);
+      await db()
+        .update(table)
+        .set({ cutoutStatus: "failed" })
+        .where(and(where, eq(table.photoId, photoId)));
+    },
+
+    /** Undoes `startCutout` when the budget is used up, so it doesn't count as a try. */
+    async cancelCutout(target: CutoutTarget, photoId: string) {
+      const { table, where } = cutoutPlace(target);
+      await db()
+        .update(table)
+        .set({
+          cutoutStatus: sql`case when ${table.cutoutId} is null then null else 'done'::render_status end`,
+          cutoutAttempts: sql`${table.cutoutAttempts} - 1`,
+        })
+        .where(and(where, eq(table.photoId, photoId)));
+    },
+
+    /** Goes back to the photo, for when the cut-out got the piece wrong. */
+    async dropCutout(garmentId: string) {
+      const [before] = await garmentsWhere([garmentId]);
+      if (!before?.cutoutId) return;
+      await db()
+        .update(garment)
+        .set({ cutoutId: null, cutoutStatus: null })
+        .where(and(mine.garment, eq(garment.id, garmentId)));
+      await deletePhoto(userId, before.cutoutId);
+    },
+
+    async body(): Promise<Body | null> {
       const [row] = await db().select().from(bodyPhoto).where(mine.body);
-      return row ? photoUrl(row.photoId, "full") : null;
+      if (!row) return null;
+      return {
+        imageUrl: row.cutoutId ? photoUrl(row.cutoutId, "cutout") : photoUrl(row.photoId, "full"),
+        isCutout: Boolean(row.cutoutId),
+        cutout: cutoutState(row),
+        since: row.consentedAt,
+      };
     },
 
     async setBodyPhoto(jpeg: Buffer) {
       const [previous] = await db().select().from(bodyPhoto).where(mine.body);
       const photoId = await savePhoto(userId, jpeg);
-      const next = { photoId, consentedAt: new Date() };
+      const next = {
+        photoId,
+        consentedAt: new Date(),
+        cutoutId: null,
+        cutoutStatus: null,
+        cutoutStartedAt: null,
+        cutoutAttempts: 0,
+      };
       try {
         await db()
           .insert(bodyPhoto)
@@ -99,7 +271,7 @@ export function closetOf(userId: string) {
         await deletePhoto(userId, photoId);
         throw error;
       }
-      if (previous) await deletePhoto(userId, previous.photoId);
+      if (previous) await deletePictures(previous);
     },
 
     /** The photo ids and kinds needed to make a look. Ids that aren't this person's are left out. */
@@ -138,8 +310,13 @@ export function closetOf(userId: string) {
         error: r.error,
         isSample: r.provider === "sample",
         thumbUrl: r.photoId && photoUrl(r.photoId, "thumb"),
-        imageUrl: r.photoId && photoUrl(r.photoId, "full"),
-        garments: worn.filter((w) => w.renderId === r.id).map((w) => toGarment(w.garment)),
+        imageUrl: r.photoId && photoUrl(r.photoId, r.isCutout ? "cutout" : "full"),
+        isCutout: r.isCutout,
+        madeAt: r.createdAt,
+        garments: worn
+          .filter((w) => w.renderId === r.id)
+          .map((w) => toGarment(w.garment))
+          .sort((x, y) => HEAD_TO_TOE.indexOf(x.category) - HEAD_TO_TOE.indexOf(y.category)),
       }));
     },
 
@@ -179,11 +356,11 @@ export function closetOf(userId: string) {
         .where(and(mine.render, eq(render.id, id)));
     },
 
-    async finishRender(id: string, jpeg: Buffer) {
-      const photoId = await savePhoto(userId, jpeg);
+    async finishRender(id: string, picture: Buffer, isCutout = false) {
+      const photoId = await (isCutout ? saveCutout : savePhoto)(userId, picture);
       const [row] = await db()
         .update(render)
-        .set({ status: "done", photoId })
+        .set({ status: "done", photoId, isCutout })
         .where(and(mine.render, eq(render.id, id)))
         .returning();
       // The person deleted their account while this was running, so don't leave the picture behind.
@@ -222,7 +399,7 @@ export function closetOf(userId: string) {
 export type Closet = ReturnType<typeof closetOf>;
 
 /**
- * Counts one AI try-on against the shared budget, or says which limit is used up.
+ * Counts one AI picture against the shared budget, or says which limit is used up.
  * The lock makes simultaneous requests take turns, so the limit can't be overshot.
  */
 export async function claimPaidRender(limits: { perDay: number; ever: number }) {
@@ -238,4 +415,15 @@ export async function claimPaidRender(limits: { perDay: number; ever: number }) 
       .onConflictDoUpdate({ target: renderTally.day, set: { n: sql`${renderTally.n} + 1` } });
     return null;
   });
+}
+
+/** Counts one photo reading. These cost next to nothing, so one daily limit is enough. */
+export async function claimRead(perDay: number) {
+  const day = new Date().toISOString().slice(0, 10);
+  const [row] = await db()
+    .insert(renderTally)
+    .values({ day, n: 0, reads: 1 })
+    .onConflictDoUpdate({ target: renderTally.day, set: { reads: sql`${renderTally.reads} + 1` } })
+    .returning();
+  return row.reads <= perDay;
 }

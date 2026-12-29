@@ -1,0 +1,48 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { Cloth } from "@/components/cloth";
+import { KeepChecking } from "@/components/keep-checking";
+import { Loading } from "@/components/logo";
+import { requireSession } from "@/lib/auth";
+import { env } from "@/lib/env";
+import { isUuid } from "@/lib/uuid";
+import { EditForm } from "./edit-form";
+
+export const metadata: Metadata = { title: "Edit piece" };
+export const maxDuration = 120;
+
+export default function ClothesPage({ params }: PageProps<"/clothes/[id]">) {
+  return (
+    <Suspense fallback={<Loading label="Getting it off the rail" />}>
+      <Piece params={params} />
+    </Suspense>
+  );
+}
+
+async function Piece({ params }: Pick<PageProps<"/clothes/[id]">, "params">) {
+  const { id } = await params;
+  const { closet } = await requireSession();
+  const garment = isUuid(id) ? await closet.garment(id) : null;
+  if (!garment) notFound();
+  const { details, canRetry, ...shown } = garment;
+  return (
+    <div className="mx-auto mt-6 grid w-full max-w-5xl grid-cols-1 gap-8 px-5 lg:mt-8 lg:grid-cols-2 lg:gap-14 lg:px-8">
+      {garment.cutout === "working" && <KeepChecking />}
+      <div className="rails relative flex items-start justify-center self-start overflow-hidden bg-panel pt-6 pb-8 [--hanger-width:8rem] [--shoe:12rem]">
+        {garment.category !== "shoes" && <div aria-hidden className="absolute inset-x-0 top-[1.9rem] h-[0.4rem] bg-rail" />}
+        <div className="w-48 lg:w-72">
+          <Cloth garment={shown} onRail eager />
+        </div>
+      </div>
+      <EditForm
+        key={id}
+        id={id}
+        details={details}
+        cutout={garment.cutout}
+        isCutout={garment.isCutout}
+        canRetry={canRetry && Boolean(env.geminiApiKey)}
+      />
+    </div>
+  );
+}

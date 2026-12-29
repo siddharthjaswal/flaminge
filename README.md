@@ -32,12 +32,12 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
     <td width="33%" valign="top">
       <img src=".github/readme/icon-hanger.svg" width="44" alt=""><br>
       <b>Hangs up your clothes</b><br>
-      Snap a photo, drag one in or paste it. Finally, something in your life is organised.
+      Snap a photo, any angle, any messy bed. AI cuts out the cloth, irons it flat and hangs it up. Finally, something in your life is organised.
     </td>
     <td width="33%" valign="top">
       <img src=".github/readme/icon-link.svg" width="44" alt=""><br>
       <b>Raids the shops</b><br>
-      Paste a product link and it fetches the photo, the name and a good guess at the type. Try it before you buy it.
+      Paste a product link and it fetches the photo, name, brand and colour. Try it before you buy it.
     </td>
     <td width="33%" valign="top">
       <img src=".github/readme/icon-mirror.svg" width="44" alt=""><br>
@@ -88,7 +88,7 @@ pnpm dev
 
 Open http://localhost:3000 and strut.
 
-**No Gemini key?** Still works. Try-ons come back as a sample layout with no AI and no bill. Add `GEMINI_API_KEY` to `.env.local` when you want the real thing.
+**No Gemini key?** Still works. Try-ons come back as a sample layout and clothes keep their photo backgrounds, with no AI and no bill. Add `GEMINI_API_KEY` to `.env.local` when you want the real thing.
 
 ## Under the hood
 
@@ -99,6 +99,8 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 | Screens | `src/app` (`welcome`, and `(app)` for closet, add, looks, you) |
 | Everything that changes data | `src/app/actions.ts` |
 | Try-on models | `src/lib/tryon`, chosen in `index.ts` |
+| Cut-outs of clothes and people | `src/lib/cutouts.ts` |
+| Reading colour, brand and size from a photo | `src/lib/describe.ts` |
 | Shop link imports | `src/lib/import` |
 | Every colour, day and night | `src/app/globals.css` |
 | The one door to anyone's data | `src/lib/closet.ts` |
@@ -112,8 +114,9 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 
 - **The name:** the project is `flaminge`. The name people see is Flamingle, set in `src/lib/app.ts`.
 - **Sign-in:** signed-out visitors see `/welcome`. With Google keys in the settings it's real Google sign-in, for people on the invite list only (`INVITES_FILE`). Without keys the button starts a guest account tied to that browser, so you can try the app anywhere.
-- **Spending:** `RENDERS_PER_USER_PER_DAY`, `RENDERS_TOTAL_PER_DAY` and `RENDERS_EVER` cap the AI try-ons. The last one is a hard stop, and deleting an account doesn't reset it.
+- **Spending:** `RENDERS_PER_USER_PER_DAY`, `RENDERS_TOTAL_PER_DAY` and `RENDERS_EVER` cap the AI pictures: try-ons and cut-outs, about $0.034 each. The last one is a hard stop, and deleting an account doesn't reset it.
 - **Theme:** the phone decides unless someone picks one on the You tab.
+- **Cut-outs:** one AI picture per piece and one per photo of you, each tried three times at most. The original photo is kept, it's what try-ons use, and you can go back to it.
 - **Shop links:** the shop's photo is shown before anything is saved, and the type is guessed from its name (`src/lib/guess-category.ts`). Some shops block this, so the app asks for a screenshot instead.
 - **Data:** screens and actions only get a closet that belongs to the signed-in person. Lint stops them reaching the database directly, and the database refuses looks made of someone else's clothes.
 - **Photos:** kept in `PHOTO_DIR`, one folder per person, with a small thumbnail beside each. The app checks who's asking before it hands one over, and the browser keeps a copy so it loads once.

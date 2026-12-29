@@ -1,0 +1,52 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import { BACKDROPS, onBackdropChange, saveBackdrop, savedBackdrop, type Backdrop as Choice } from "@/lib/backdrop";
+import { ClosetRoom } from "./closet-room";
+import { Photo } from "./photo";
+import { Segmented } from "./segmented";
+import { Sunset } from "./sunset";
+
+const useBackdrop = () => useSyncExternalStore<Choice>(onBackdropChange, savedBackdrop, () => "closet");
+
+export function BackdropSwitch({ className }: { className?: string }) {
+  return (
+    <Segmented
+      legend="Backdrop"
+      name="backdrop"
+      className={className}
+      value={useBackdrop()}
+      onChange={saveBackdrop}
+      options={BACKDROPS}
+    />
+  );
+}
+
+type Props = { src: string; alt: string; isCutout: boolean; className?: string };
+
+/** A person standing in front of the chosen backdrop. Photos that still have their own background are shown whole. */
+export function Scene({ src, alt, isCutout, className = "" }: Props) {
+  if (!isCutout) return <Photo eager src={src} alt={alt} className={`bg-panel object-contain ${className}`} />;
+  return (
+    <div className={`relative isolate overflow-hidden ${className}`}>
+      <Backdrop />
+      <div aria-hidden className="floor-shadow absolute inset-x-[24%] bottom-[3%] h-[5%]" />
+      <Photo eager src={src} alt={alt} className="absolute inset-x-0 bottom-[5%] h-[84%] w-full object-contain object-bottom" />
+    </div>
+  );
+}
+
+/** Fills whatever it is in. */
+export function Backdrop() {
+  const backdrop = useBackdrop();
+  if (backdrop === "plain") return null;
+  if (backdrop === "sunset") {
+    return (
+      <>
+        <Sunset fill className="absolute inset-x-0 top-0 h-[86%] w-full" />
+        <div className="absolute inset-x-0 bottom-0 h-[14.2%] bg-(--sand)" />
+      </>
+    );
+  }
+  return <ClosetRoom className="absolute inset-0 h-full w-full" />;
+}

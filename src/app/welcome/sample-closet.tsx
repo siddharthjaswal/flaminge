@@ -25,12 +25,12 @@ export function SampleCloset() {
         />
       </div>
       <div className="mt-3 flex flex-col gap-3">
-        <Rail label="Sample tops" garments={TOPS} emptyHanger="none" framed={false} selected={top} onSelect={setTop} />
+        <Rail label="Sample tops" garments={TOPS} emptyHanger="none" selected={top} onSelect={setTop} />
         <Rail
           label="Sample bottoms"
           garments={BOTTOMS}
           emptyHanger="none"
-          framed={false}
+         
           selected={bottom}
           onSelect={setBottom}
         />

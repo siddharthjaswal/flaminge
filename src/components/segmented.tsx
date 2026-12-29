@@ -4,7 +4,7 @@ type Props<T extends string> = {
   legend: string;
   name: string;
   value: T;
-  options: [T, string][];
+  options: readonly (readonly [T, string])[];
   onChange: (value: T) => void;
   className?: string;
 };

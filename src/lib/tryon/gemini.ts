@@ -1,34 +1,14 @@
 import "server-only";
-import { GoogleGenAI } from "@google/genai";
 import { CATEGORIES } from "../categories";
+import { RELIGHT, STAND_ALONE } from "../cutouts";
+import { drawCutout } from "../gemini";
 import type { TryOnProvider, TryOnRequest } from "./types";
 
-export function geminiProvider(apiKey: string, model: string): TryOnProvider {
-  const ai = new GoogleGenAI({ apiKey });
-  return {
-    id: `gemini:${model}`,
-    async tryOn(request) {
-      const interaction = await ai.interactions.create({
-        model,
-        // Don't keep people's body photos on Google's side for later retrieval.
-        store: false,
-        input: [
-          { type: "text", text: prompt(request) },
-          image(request.person),
-          ...request.garments.map((garment) => image(garment.image)),
-        ],
-        response_format: { type: "image", mime_type: "image/jpeg", aspect_ratio: "3:4", image_size: "1K" },
-      });
-      const data = interaction.output_image?.data;
-      if (!data) throw new Error("Gemini returned no image");
-      return Buffer.from(data, "base64");
-    },
-  };
-}
-
-function image(buffer: Buffer) {
-  return { type: "image" as const, mime_type: "image/jpeg", data: buffer.toString("base64") };
-}
+export const geminiProvider = (model: string): TryOnProvider => ({
+  // The number goes up whenever the prompt changes what comes out.
+  id: `gemini:${model}:2`,
+  tryOn: (request) => drawCutout(prompt(request), [request.person, ...request.garments.map((g) => g.image)], "9:16"),
+});
 
 function prompt({ garments }: TryOnRequest) {
   const list = garments
@@ -41,8 +21,9 @@ function prompt({ garments }: TryOnRequest) {
 Image 1: the person.
 ${list}
 
-Keep the person's face, hair, skin tone, body shape, pose and the background exactly as they are in image 1. Do not slim, smooth or beautify them.
+Keep the person's face, expression, hair, skin tone, body shape and pose exactly as they are in image 1. Do not slim, smooth or beautify them.
 Copy each garment's colour, pattern, logo, neckline, sleeve length and hem faithfully. Ignore any hanger, mannequin, other person or background in the garment images.
 Replace the clothing each item covers. Leave any clothing that isn't being replaced as it is.
-Drape the clothes naturally on this body, with lighting that matches image 1. Show the full body. Output one photorealistic photo with no text or borders.`;
+Drape the clothes naturally on this body. ${RELIGHT}
+Then cut the person out: remove the background, the floor and any shadow on it, so everything around them is fully transparent. ${STAND_ALONE}`;
 }

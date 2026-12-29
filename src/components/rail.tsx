@@ -2,16 +2,14 @@
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import type { Garment } from "@/lib/closet";
+import { Cloth } from "./cloth";
 import { Hanger } from "./hanger";
-import { Photo } from "./photo";
 
 type Props = {
   label: string;
   garments: Garment[];
   /** Where the "Nothing" hanger goes. First means nothing is picked until the person slides. */
   emptyHanger: "first" | "last" | "none";
-  /** Photos need a white card behind them. Cut-outs hang straight from the hanger. */
-  framed?: boolean;
   selected: string | null;
   onSelect: (id: string | null) => void;
 };
@@ -20,7 +18,7 @@ type Props = {
  * A clothes rail. On phones, whatever hangs in the middle is what you're wearing.
  * On wide screens the whole rail is visible, and you pick by clicking.
  */
-export function Rail({ label, garments, emptyHanger, framed = true, selected, onSelect }: Props) {
+export function Rail({ label, garments, emptyHanger, selected, onSelect }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
   /** The item a tap is sliding towards. Items passed on the way there must not be picked. */
@@ -30,6 +28,9 @@ export function Rail({ label, garments, emptyHanger, framed = true, selected, on
     ...garments,
     ...(emptyHanger === "last" ? [null] : []),
   ];
+
+  // Shoes stand on a shelf. Everything else hangs.
+  const shelf = garments[0]?.category === "shoes";
 
   const picksByCentre = (el: HTMLElement) => getComputedStyle(el).scrollSnapType !== "none";
 
@@ -90,7 +91,7 @@ export function Rail({ label, garments, emptyHanger, framed = true, selected, on
   }
 
   return (
-    <section aria-label={label}>
+    <section aria-label={label} className="rails">
       <div className="hidden min-h-11 items-center justify-between lg:flex">
         <h2 className="text-lg font-semibold">{label}</h2>
         {overflows && (
@@ -101,7 +102,10 @@ export function Rail({ label, garments, emptyHanger, framed = true, selected, on
         )}
       </div>
       <div className="relative">
-        <div aria-hidden className="absolute inset-x-0 top-3 h-1 bg-rail" />
+        <div
+          aria-hidden
+          className={`absolute inset-x-0 h-1 bg-rail ${shelf ? "top-[calc(0.5rem+var(--shoe))]" : "top-3"}`}
+        />
         <div
           ref={scroller}
           role="radiogroup"
@@ -126,30 +130,23 @@ export function Rail({ label, garments, emptyHanger, framed = true, selected, on
                   slideTo(i, "smooth");
                 }}
                 className={`w-(--slot) shrink-0 snap-center px-2 -outline-offset-2 transition duration-200 ${on ? "" : "scale-[.84] opacity-60 lg:scale-100 lg:opacity-100"}`}
-                style={{ transformOrigin: "50% 0.6rem" }}
+                style={{ transformOrigin: shelf ? "50% var(--shoe)" : "50% 0.375rem" }}
               >
-                <Hanger className="mx-auto w-20" />
                 {garment ? (
-                  <>
-                    <span
-                      className={`relative -mt-1 block ${framed ? "bg-card p-1.5" : ""} ${framed && on ? "lg:outline-2 lg:outline-offset-2 lg:outline-ink" : ""}`}
-                    >
-                      <Photo src={garment.imageUrl} alt="" className="aspect-[4/5] w-full object-cover" />
-                    </span>
-                    <span
-                      aria-hidden
-                      className={`mt-2.5 hidden truncate text-sm lg:block ${on ? "font-semibold" : ""}`}
-                    >
-                      {garment.name}
-                    </span>
-                  </>
+                  <Cloth garment={garment} onRail eager={i < 8} />
+                ) : shelf ? (
+                  <span className="block h-(--shoe)" />
                 ) : (
-                  <span
-                    className={`block pt-3 text-center ${on ? "lg:font-semibold lg:underline lg:underline-offset-4" : ""}`}
-                  >
-                    Nothing
-                  </span>
+                  <Hanger onRail className="mx-auto w-20" />
                 )}
+                <span aria-hidden className={`mt-3 text-sm ${garment ? "hidden lg:block" : "block"}`}>
+                  <span
+                    className={`inline-block max-w-full truncate rounded-full px-3 py-1 align-top ${on ? "bg-pick font-semibold text-on-pick" : ""}`}
+                  >
+                    {garment?.name ?? "Nothing"}
+                  </span>
+                  {garment?.note && <span className="block truncate px-3">{garment.note}</span>}
+                </span>
               </button>
             );
           })}

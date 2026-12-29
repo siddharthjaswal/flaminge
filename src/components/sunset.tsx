@@ -1,8 +1,14 @@
 /** The middle always fits the height. Sky and sea run past both sides to fill any width.
+ *  With `fill` it covers the whole box instead, cropping the sides if it has to.
  *  Miami at sunset by day, dusk by night. Decoration for the empty closet. */
-export function Sunset({ className }: { className?: string }) {
+export function Sunset({ className, fill }: { className?: string; fill?: boolean }) {
   return (
-    <svg viewBox="200 0 400 420" className={`overflow-visible ${className}`} aria-hidden>
+    <svg
+      viewBox="200 0 400 420"
+      preserveAspectRatio={fill ? "xMidYMax slice" : undefined}
+      className={`overflow-visible ${className}`}
+      aria-hidden
+    >
       <defs>
         <linearGradient id="sky" x2="0" y2="1">
           <stop style={{ stopColor: "var(--sky-top)" }} />

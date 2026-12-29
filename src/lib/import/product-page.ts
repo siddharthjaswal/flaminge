@@ -1,11 +1,12 @@
 import * as cheerio from "cheerio";
 
-export type ProductPage = { name: string | null; images: string[] };
+export type ProductPage = { name: string | null; brand: string | null; colour: string | null; images: string[] };
+type Found = { name: string | null; brand: string | null; colours: Set<string>; images: string[] };
 
 /** Finds the product name and photos: structured product data first, then the social preview image. */
 export function readProductPage(html: string, pageUrl: string): ProductPage {
   const $ = cheerio.load(html);
-  const found: { name: string | null; images: string[] } = { name: null, images: [] };
+  const found: Found = { name: null, brand: null, colours: new Set(), images: [] };
 
   $('script[type="application/ld+json"]').each((_, el) => {
     try {
@@ -37,10 +38,29 @@ export function readProductPage(html: string, pageUrl: string): ProductPage {
       return [];
     }
   });
-  return { name: name?.replace(/\s+/g, " ").trim().slice(0, 120) || null, images: [...new Set(images)] };
+  const meta = (...properties: string[]) =>
+    properties.map((p) => $(`meta[property="${p}"]`).attr("content")).find((content) => content?.trim());
+  return {
+    name: tidy(name, 120),
+    brand: tidy(found.brand || meta("product:brand", "og:brand"), 60),
+    // A page that sells several colours doesn't say which one you have. The photo does.
+    colour: found.colours.size > 1 ? null : tidy([...found.colours][0] || meta("product:color", "og:color"), 40),
+    images: [...new Set(images)],
+  };
 }
 
-function collectProducts(node: unknown, found: { name: string | null; images: string[] }, depth = 0) {
+const tidy = (value: string | null | undefined, max: number) =>
+  value?.replace(/\s+/g, " ").trim().slice(0, max) || null;
+
+/** Shops write these as plain text, or as an object with a name. */
+function label(value: unknown): string | null {
+  const first = [value].flat()[0];
+  if (typeof first === "string") return first;
+  const name = first && typeof first === "object" ? (first as Record<string, unknown>).name : null;
+  return typeof name === "string" ? name : null;
+}
+
+function collectProducts(node: unknown, found: Found, depth = 0) {
   if (!node || typeof node !== "object" || depth > 6) return;
   if (Array.isArray(node)) return node.forEach((child) => collectProducts(child, found, depth + 1));
 
@@ -48,6 +68,9 @@ function collectProducts(node: unknown, found: { name: string | null; images: st
   const types = [record["@type"]].flat();
   if (types.includes("Product") || types.includes("ProductGroup")) {
     if (typeof record.name === "string") found.name ??= record.name;
+    found.brand ??= label(record.brand);
+    const colour = label(record.color);
+    if (colour) found.colours.add(colour.toLowerCase());
     for (const image of [record.image].flat()) {
       if (typeof image === "string") found.images.push(image);
       else if (image && typeof image === "object") {

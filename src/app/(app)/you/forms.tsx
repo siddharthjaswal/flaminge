@@ -1,9 +1,11 @@
 "use client";
 
 import { useActionState, useEffect, useState, useTransition } from "react";
-import { deleteEverything, deleteGarment, saveBodyPhoto, signOut, type FormState } from "@/app/actions";
+import { deleteEverything, saveBodyPhoto, signOut, type FormState } from "@/app/actions";
 import { alertBox, primaryButton, quietButton } from "@/components/button";
-import { PhotoField } from "@/components/photo-field";
+import { Photo } from "@/components/photo";
+import { PhotoButtons } from "@/components/photo-buttons";
+import { shrinkPhoto } from "@/lib/shrink-photo";
 
 /** Next.js keeps this page alive in the background, so start a clean form after each visit. */
 export function BodyPhotoForm() {
@@ -14,6 +16,17 @@ export function BodyPhotoForm() {
 
 function PhotoForm() {
   const [photo, setPhoto] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [unreadable, setUnreadable] = useState(false);
+  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
+
+  async function choose(file: File) {
+    const small = await shrinkPhoto(file).catch(() => null);
+    setPhoto(small);
+    setPreview(small && URL.createObjectURL(small));
+    setUnreadable(!small);
+  }
+
   const [state, submit, pending] = useActionState(async (previous: FormState, formData: FormData) => {
     if (!photo) return { error: "Choose a photo first." };
     formData.set("photo", photo);
@@ -23,40 +36,27 @@ function PhotoForm() {
   return (
     <form action={submit} className="mt-4 flex flex-col gap-5">
       <p>Stand facing the camera, head to toe, in fitted clothes and good light.</p>
-      <PhotoField label="Take or choose a photo" onPhoto={setPhoto} />
+      <div className={`flex flex-col gap-4 bg-panel p-4 ${preview ? "" : "py-12"}`}>
+        {preview && <Photo src={preview} alt="The photo you chose" className="max-h-[50dvh] w-full object-contain" />}
+        <PhotoButtons onFile={choose} countdown={10} />
+      </div>
+      <p>We cut you out of the background and even out the light, so any backdrop suits you.</p>
       <label className="flex cursor-pointer gap-3">
         <input type="checkbox" name="consent" required className="mt-1 size-5 shrink-0 accent-accent" />
         <span>
           This is me and I&rsquo;m 18 or over. I agree to my photo being stored privately and sent to an AI service to
-          create my looks.
+          cut me out and create my looks.
         </span>
       </label>
-      {state?.error && (
+      {(unreadable || state?.error) && (
         <p role="alert" className={alertBox}>
-          {state.error}
+          {unreadable ? "That photo couldn't be opened. Try a JPEG or PNG." : state?.error}
         </p>
       )}
       <button disabled={pending} className={primaryButton}>
         {pending ? "Saving" : "Save photo"}
       </button>
     </form>
-  );
-}
-
-export function RemoveGarment({ id, name }: { id: string; name: string }) {
-  const [pending, startTransition] = useTransition();
-  return (
-    <button
-      type="button"
-      disabled={pending}
-      aria-label={`Remove ${name}`}
-      onClick={() => {
-        if (window.confirm(`Remove "${name}" from your closet?`)) startTransition(() => deleteGarment(id));
-      }}
-      className={quietButton}
-    >
-      {pending ? "Removing" : "Remove"}
-    </button>
   );
 }
 

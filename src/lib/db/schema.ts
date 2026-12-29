@@ -15,6 +15,14 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+/** A tidy picture with a see-through background, made from a photo. No status means nobody asked for one. */
+const cutout = () => ({
+  cutoutId: uuid("cutout_id"),
+  cutoutStatus: renderStatus("cutout_status"),
+  cutoutStartedAt: at("cutout_started_at"),
+  cutoutAttempts: integer("cutout_attempts").notNull().default(0),
+});
+
 const at = (name: string) => timestamp(name, { withTimezone: true });
 const id = () => uuid("id").primaryKey().defaultRandom();
 
@@ -104,7 +112,11 @@ export const garment = pgTable(
     name: text("name").notNull(),
     category: garmentCategory("category").notNull(),
     photoId: uuid("photo_id").notNull(),
+    ...cutout(),
     sourceUrl: text("source_url"),
+    colour: text("colour"),
+    brand: text("brand"),
+    size: text("size"),
     createdAt: at("created_at").notNull().defaultNow(),
   },
   (t) => [
@@ -117,6 +129,7 @@ export const garment = pgTable(
 export const bodyPhoto = pgTable("body_photo", {
   userId: owner().primaryKey(),
   photoId: uuid("photo_id").notNull(),
+  ...cutout(),
   consentedAt: at("consented_at").notNull().defaultNow(),
 });
 
@@ -130,6 +143,8 @@ export const render = pgTable(
     status: renderStatus("status").notNull().default("queued"),
     provider: text("provider").notNull(),
     photoId: uuid("photo_id"),
+    /** True when the picture has a see-through background, so any backdrop can go behind it. */
+    isCutout: boolean("is_cutout").notNull().default(false),
     error: text("error"),
     attempts: integer("attempts").notNull().default(1),
     createdAt: at("created_at").notNull().defaultNow(),
@@ -143,8 +158,14 @@ export const render = pgTable(
   ],
 );
 
-/** AI try-ons made each day, across everyone. Kept apart from accounts, so deleting one never frees up budget. */
-export const renderTally = pgTable("render_tally", { day: date("day").primaryKey(), n: integer("n").notNull() });
+/** AI use each day, across everyone. Kept apart from accounts, so deleting one never frees up budget. */
+export const renderTally = pgTable("render_tally", {
+  day: date("day").primaryKey(),
+  /** Pictures: try-ons and cut-outs, about $0.034 each. */
+  n: integer("n").notNull(),
+  /** Photos read for colour, brand and so on, about $0.0005 each. */
+  reads: integer("reads").notNull().default(0),
+});
 
 /** Both links include the owner, so the database itself refuses a look made of someone else's clothes. */
 export const renderGarment = pgTable(

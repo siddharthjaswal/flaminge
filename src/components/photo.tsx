@@ -1,6 +1,25 @@
 import Image from "next/image";
 
+type Props = {
+  src: string;
+  alt: string;
+  className?: string;
+  /** For the main picture on a page, so it doesn't wait its turn. */
+  eager?: boolean;
+};
+
 /** Private photos are already sized and need the sign-in cookie, so they skip the shared image optimiser. */
-export function Photo({ src, alt, className }: { src: string; alt: string; className?: string }) {
-  return <Image src={src} alt={alt} width={600} height={800} unoptimized className={className} draggable={false} />;
+export function Photo({ src, alt, className, eager }: Props) {
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      width={600}
+      height={800}
+      unoptimized
+      loading={eager ? "eager" : "lazy"}
+      className={className}
+      draggable={false}
+    />
+  );
 }
