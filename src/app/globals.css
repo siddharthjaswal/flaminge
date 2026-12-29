@@ -1,45 +1,5 @@
 @import "tailwindcss";
-
-/* Every colour is defined once here, for day and for night. Without data-theme, the phone decides. */
-:root {
-  color-scheme: light dark;
-  --ground: light-dark(#ffd0e4, #1f0a36);
-  --panel: light-dark(#ffffff, #3a1a5e);
-  --card: #ffffff;
-  --line: light-dark(#f7a8cb, #5b3385);
-  --ink: light-dark(#2a0f45, #ffffff);
-  --title: light-dark(#b8125f, #ff8cc2);
-  --accent: #ff6fb1;
-  --on-accent: #2a0f45;
-  --pick: light-dark(#18c5cc, #2fe0e6);
-  --on-pick: #2a0f45;
-  --rail: light-dark(#18c5cc, #2fe0e6);
-  --hanger: light-dark(#e0267c, #ff8cc2);
-  --alert: light-dark(#a80f3a, #ffb0c8);
-  --sky-top: light-dark(#ffd0e4, #1f0a36);
-  --sky-mid: light-dark(#ff8fb0, #6a1f7a);
-  --sky-low: light-dark(#ffc36b, #ff5fa8);
-  --sun: light-dark(#ffe27a, #ffc043);
-  --sea: light-dark(#18c5cc, #1b8c9e);
-  --shade: light-dark(#2a0f45, #12041f);
-  --sand: light-dark(#ffe0b0, #43195c);
-  /* The walk-in closet behind people. */
-  --room: light-dark(#ffe3ee, #34175a);
-  --room-lit: light-dark(#fff4f8, #4a2478);
-  --room-deep: light-dark(#ffc4db, #26104a);
-  --room-floor: light-dark(#f3a9c6, #1b0833);
-  --room-rug: light-dark(#ff8fbd, #6a2a86);
-  --wear-1: light-dark(#7fd6d8, #2b7f94);
-  --wear-2: light-dark(#ffd27a, #b98a45);
-  --wear-3: light-dark(#f58db6, #a34a86);
-  --wear-4: light-dark(#a78bd0, #6d4aa3);
-}
-:root[data-theme="light"] {
-  color-scheme: light;
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
-}
+@import "./themes.css";
 
 @theme inline {
   --color-ground: var(--ground);
@@ -56,6 +16,7 @@
   --color-alert: var(--alert);
   --font-sans: var(--font-body);
   --font-display: var(--font-script);
+  --radius-pill: var(--pill);
 }
 
 body {
@@ -102,10 +63,10 @@ summary {
 
 /* Follows the outline of the cloth, so a black tee still shows up at night. */
 .cloth {
-  filter: drop-shadow(0 0 1px light-dark(#2a0f4533, #ffffff66)) drop-shadow(0 6px 7px light-dark(#2a0f4533, #0a021499));
+  filter: drop-shadow(0 0 1px var(--cloth-edge)) drop-shadow(0 6px 7px var(--cloth-shadow));
 }
 .floor-shadow {
-  background: radial-gradient(closest-side, light-dark(#2a0f4559, #12041fa6), transparent);
+  background: radial-gradient(closest-side, var(--floor-shadow), transparent);
 }
 
 @keyframes sway {

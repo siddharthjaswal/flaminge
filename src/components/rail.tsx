@@ -141,7 +141,7 @@ export function Rail({ label, garments, emptyHanger, selected, onSelect }: Props
                 )}
                 <span aria-hidden className={`mt-3 text-sm ${garment ? "hidden lg:block" : "block"}`}>
                   <span
-                    className={`inline-block max-w-full truncate rounded-full px-3 py-1 align-top ${on ? "bg-pick font-semibold text-on-pick" : ""}`}
+                    className={`inline-block max-w-full truncate rounded-pill px-3 py-1 align-top ${on ? "bg-pick font-semibold text-on-pick" : ""}`}
                   >
                     {garment?.name ?? "Nothing"}
                   </span>

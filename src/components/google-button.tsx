@@ -7,7 +7,7 @@ export function GoogleButton() {
   return (
     <button
       disabled={pending}
-      className="flex min-h-14 w-full items-center justify-center gap-3 rounded-full border border-[#747775] bg-white px-6 text-lg font-semibold text-[#1f1f1f] disabled:opacity-60"
+      className="flex min-h-14 w-full items-center justify-center gap-3 rounded-pill border border-[#747775] bg-white px-6 text-lg font-semibold text-[#1f1f1f] disabled:opacity-60"
     >
       <svg viewBox="0 0 48 48" className="size-6" aria-hidden>
         <path

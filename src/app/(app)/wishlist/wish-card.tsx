@@ -12,7 +12,7 @@ export type Tried = Pick<Look, "id" | "state" | "imageUrl" | "isCutout">;
 type Props = { wish: Wish; look: Tried | null; hasPhoto: boolean; hasClothes: boolean };
 
 const pill =
-  "flex min-h-11 w-full items-center justify-center rounded-full bg-accent px-4 text-center font-semibold text-on-accent disabled:opacity-60";
+  "flex min-h-11 w-full items-center justify-center rounded-pill bg-accent px-4 text-center font-semibold text-on-accent disabled:opacity-60";
 const small = "min-h-11 underline decoration-1 underline-offset-4 disabled:opacity-60 inline-flex items-center";
 
 export function WishCard({ wish, look, hasPhoto, hasClothes }: Props) {
@@ -47,7 +47,7 @@ export function WishCard({ wish, look, hasPhoto, hasClothes }: Props) {
         {working && (
           <p
             role="status"
-            className="absolute inset-x-0 bottom-4 mx-auto w-fit rounded-full bg-pick px-3 py-1 text-sm font-semibold text-on-pick"
+            className="absolute inset-x-0 bottom-4 mx-auto w-fit rounded-pill bg-pick px-3 py-1 text-sm font-semibold text-on-pick"
           >
             Getting dressed
           </p>

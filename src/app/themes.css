@@ -1,0 +1,236 @@
+/*
+ * Looks. Each one gives new values to the names below, and nothing else in the app knows which is on.
+ * `data-look` works on any element, so the picker can show all four side by side.
+ * src/lib/themes.test.ts checks that every one is readable.
+ */
+
+/* Looks with a day and a night follow the phone, unless data-theme says otherwise. */
+:root {
+  color-scheme: light dark;
+}
+
+/* Vice: Miami at sunset by day, neon by night. */
+:root,
+[data-look="vice"] {
+  --font-body: var(--font-outfit);
+  --font-script: var(--font-dafoe);
+  --logo-size: 2.25rem;
+  --pill: 999px;
+  --accent-edge: none;
+  --logo-weight: 400;
+  --logo-tracking: 0;
+  --ground: light-dark(#ffd0e4, #1f0a36);
+  --panel: light-dark(#ffffff, #3a1a5e);
+  --card: #ffffff;
+  --line: light-dark(#f7a8cb, #5b3385);
+  --ink: light-dark(#2a0f45, #ffffff);
+  --title: light-dark(#b8125f, #ff8cc2);
+  --accent: #ff6fb1;
+  --on-accent: #2a0f45;
+  --pick: light-dark(#18c5cc, #2fe0e6);
+  --on-pick: #2a0f45;
+  --rail: light-dark(#18c5cc, #2fe0e6);
+  --hanger: light-dark(#e0267c, #ff8cc2);
+  --alert: light-dark(#a80f3a, #ffb0c8);
+  --logo-tile: #ffc043;
+  --logo-bird: #ff6fb1;
+  --logo-beak: #fff3e6;
+  --logo-dark: #2a0f45;
+  /* Around cut-out cloth: a thin edge, so black still shows on black, and a soft shadow. */
+  --cloth-edge: light-dark(#2a0f4533, #ffffff66);
+  --cloth-shadow: light-dark(#2a0f4533, #0a021499);
+  --floor-shadow: light-dark(#2a0f4559, #12041fa6);
+  /* The sunset backdrop. */
+  --sky-top: light-dark(#ffd0e4, #1f0a36);
+  --sky-mid: light-dark(#ff8fb0, #6a1f7a);
+  --sky-low: light-dark(#ffc36b, #ff5fa8);
+  --sun: light-dark(#ffe27a, #ffc043);
+  --sea: light-dark(#18c5cc, #1b8c9e);
+  --shade: light-dark(#2a0f45, #12041f);
+  --sand: light-dark(#ffe0b0, #43195c);
+  /* The walk-in closet, which only this look draws. */
+  --room: light-dark(#ffe3ee, #34175a);
+  --room-lit: light-dark(#fff4f8, #4a2478);
+  --room-deep: light-dark(#ffc4db, #26104a);
+  --room-floor: light-dark(#f3a9c6, #1b0833);
+  --room-rug: light-dark(#ff8fbd, #6a2a86);
+  --wear-1: light-dark(#7fd6d8, #2b7f94);
+  --wear-2: light-dark(#ffd27a, #b98a45);
+  --wear-3: light-dark(#f58db6, #a34a86);
+  --wear-4: light-dark(#a78bd0, #6d4aa3);
+}
+
+/* Summer: poolside, with lemons. Always bright. */
+[data-look="summer"] {
+  color-scheme: light;
+  --font-body: var(--font-outfit);
+  --font-script: var(--font-shrikhand);
+  --logo-size: 1.9rem;
+  --pill: 999px;
+  --accent-edge: none;
+  --logo-weight: 400;
+  --logo-tracking: 0;
+  --ground: #d9f1f6;
+  --panel: #ffffff;
+  --card: #ffffff;
+  --line: #a5d7e2;
+  --ink: #0f3a55;
+  --title: #0a69a6;
+  --accent: #ffdc52;
+  --on-accent: #0f3a55;
+  --pick: #ff9d8c;
+  --on-pick: #0f3a55;
+  --rail: #ff7d69;
+  --hanger: #0a69a6;
+  --alert: #a8242f;
+  --logo-tile: #ffdc52;
+  --logo-bird: #ff8a78;
+  --logo-beak: #ffffff;
+  --logo-dark: #0f3a55;
+  --cloth-edge: #0f3a5533;
+  --cloth-shadow: #0f3a5533;
+  --floor-shadow: #0f3a5566;
+  --sky-top: #bfe9f3;
+  --sky-mid: #8fd7e6;
+  --sky-low: #fff0b8;
+  --sun: #ffdc3a;
+  --sea: #2aa7c6;
+  --shade: #0b5f62;
+  --sand: #ffe9bd;
+}
+
+/* Gatsby: black, gold and 1920s lettering. Always dark. */
+[data-look="gatsby"] {
+  color-scheme: dark;
+  --font-body: var(--font-josefin);
+  --font-script: var(--font-limelight);
+  --logo-size: 1.75rem;
+  --pill: 0px;
+  /* A fine double edge. */
+  --accent-edge: inset 0 0 0 3px var(--accent), inset 0 0 0 4px var(--on-accent);
+  --logo-weight: 400;
+  --logo-tracking: 0;
+  --ground: #0f0e0c;
+  --panel: #1d1a15;
+  --card: #ffffff;
+  --line: #57492c;
+  --ink: #f4ead2;
+  --title: #e6c37c;
+  --accent: #d9b262;
+  --on-accent: #17130a;
+  --pick: #f4ead2;
+  --on-pick: #17130a;
+  --rail: #d9b262;
+  --hanger: #efdcae;
+  --alert: #ffb3a1;
+  --logo-tile: #d9b262;
+  --logo-bird: #f4ead2;
+  --logo-beak: #fffaf0;
+  --logo-dark: #17130a;
+  --cloth-edge: #f4ead255;
+  --cloth-shadow: #000000b3;
+  --floor-shadow: #000000cc;
+  --sky-top: #0f0e0c;
+  --sky-mid: #3a2c14;
+  --sky-low: #a67c35;
+  --sun: #f0dca8;
+  --sea: #241d12;
+  --shade: #0b0a08;
+  --sand: #1d1a15;
+}
+
+/* Minimal: paper and ink. The clothes are the only colour. */
+[data-look="minimal"] {
+  --font-body: var(--font-hanken);
+  --font-script: var(--font-hanken);
+  --logo-size: 1.6rem;
+  --pill: 8px;
+  --accent-edge: none;
+  --logo-weight: 600;
+  --logo-tracking: -0.03em;
+  --ground: light-dark(#ffffff, #121212);
+  --panel: light-dark(#f2f2f0, #1f1f1f);
+  --card: #ffffff;
+  --line: light-dark(#dcdcd8, #3a3a3a);
+  --ink: light-dark(#141414, #f2f2f0);
+  --title: light-dark(#141414, #f2f2f0);
+  --accent: light-dark(#141414, #f2f2f0);
+  --on-accent: light-dark(#ffffff, #121212);
+  --pick: light-dark(#141414, #f2f2f0);
+  --on-pick: light-dark(#ffffff, #121212);
+  --rail: light-dark(#141414, #6d6d6a);
+  --hanger: light-dark(#8d8d88, #a3a39f);
+  --alert: light-dark(#a8242f, #ffb3a8);
+  --logo-tile: light-dark(#141414, #f2f2f0);
+  --logo-bird: light-dark(#ffffff, #121212);
+  --logo-beak: light-dark(#ffffff, #121212);
+  --logo-dark: light-dark(#8d8d88, #8d8d88);
+  --cloth-edge: light-dark(#00000022, #ffffff44);
+  --cloth-shadow: light-dark(#00000026, #00000099);
+  --floor-shadow: light-dark(#00000033, #000000a6);
+  --sky-top: light-dark(#ffffff, #121212);
+  --sky-mid: light-dark(#f0f0ee, #1f1f1f);
+  --sky-low: light-dark(#dededa, #333333);
+  --sun: light-dark(#ffffff, #6d6d6a);
+  --sea: light-dark(#c4c4bf, #262626);
+  --shade: light-dark(#55554f, #0a0a0a);
+  --sand: light-dark(#ececea, #1a1a1a);
+  --room: light-dark(#f2f2f0, #262626);
+  --room-floor: light-dark(#e6e6e3, #1a1a1a);
+}
+
+/* Where people picked day or night themselves. */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* Gatsby's titles are in the logo's lettering. */
+[data-look="gatsby"] :is(h1, h2, h3) {
+  font-family: var(--font-script);
+  font-weight: 400;
+}
+.bg-accent {
+  box-shadow: var(--accent-edge);
+}
+.logo-text {
+  font-weight: var(--logo-weight);
+  letter-spacing: var(--logo-tracking);
+}
+
+/*
+ * The "Closet" backdrop. Vice draws its room, and the others use a picture. A wide, low frame gets
+ * its own version, or the top of the arch would be cut off.
+ */
+.room {
+  container-type: size;
+}
+[data-look="summer"] .room > svg,
+[data-look="gatsby"] .room > svg,
+[data-look="minimal"] .room > svg {
+  display: none;
+}
+.room-picture {
+  background: bottom / cover no-repeat;
+}
+[data-look="summer"] .room-picture {
+  background-image: url("/scenes/lemons.svg"), url("/scenes/summer-tall.svg");
+  background-position: top, bottom;
+  background-size: 100% auto, cover;
+}
+[data-look="gatsby"] .room-picture {
+  background-image: url("/scenes/gatsby-tall.svg");
+}
+[data-look="minimal"] .room-picture {
+  background-image: linear-gradient(var(--room) 88%, var(--room-floor) 88%);
+}
+@container (aspect-ratio > 0.95) {
+  [data-look="summer"] .room-picture {
+    background-image: url("/scenes/lemons.svg"), url("/scenes/summer-wide.svg");
+  }
+  [data-look="gatsby"] .room-picture {
+    background-image: url("/scenes/gatsby-wide.svg");
+  }
+}

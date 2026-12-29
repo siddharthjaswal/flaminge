@@ -12,7 +12,7 @@ import { occasionName } from "@/lib/occasions";
 type Props = { idea: Idea; look: Look | null; hasPhoto: boolean; showOccasion?: boolean };
 
 const pill =
-  "flex min-h-12 w-full items-center justify-center rounded-full bg-accent px-4 text-center text-lg font-semibold text-on-accent disabled:opacity-60";
+  "flex min-h-12 w-full items-center justify-center rounded-pill bg-accent px-4 text-center text-lg font-semibold text-on-accent disabled:opacity-60";
 
 export function IdeaCard({ idea, look, hasPhoto, showOccasion }: Props) {
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +35,7 @@ export function IdeaCard({ idea, look, hasPhoto, showOccasion }: Props) {
         {working && (
           <p
             role="status"
-            className="absolute inset-x-0 bottom-5 mx-auto w-fit rounded-full bg-pick px-4 py-1.5 font-semibold text-on-pick"
+            className="absolute inset-x-0 bottom-5 mx-auto w-fit rounded-pill bg-pick px-4 py-1.5 font-semibold text-on-pick"
           >
             Getting dressed
           </p>

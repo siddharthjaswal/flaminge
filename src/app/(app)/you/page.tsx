@@ -6,7 +6,7 @@ import { Loading } from "@/components/logo";
 import { KeepChecking } from "@/components/keep-checking";
 import { PieceRow } from "@/components/piece-row";
 import { BackdropSwitch, Scene } from "@/components/scene";
-import { ThemeSwitch } from "@/components/theme";
+import { ThemePicker } from "@/components/theme";
 import { requireSession } from "@/lib/auth";
 import { env, picturesLeft } from "@/lib/env";
 import { BodyPhotoForm, DeleteEverything, SignOut } from "./forms";
@@ -98,7 +98,7 @@ async function You() {
 
       <section className="mt-12">
         <h2 className="mb-4 text-xl font-extrabold">Theme</h2>
-        <ThemeSwitch />
+        <ThemePicker />
       </section>
 
       {email && (

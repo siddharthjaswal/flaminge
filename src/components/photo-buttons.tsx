@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { alertBox, primaryButton, quietButton } from "./button";
 
 const outlined =
-  "flex min-h-12 cursor-pointer items-center justify-center rounded-full border border-ink px-4 font-semibold whitespace-nowrap lg:px-6 has-focus-visible:outline-3 has-focus-visible:outline-offset-2";
+  "flex min-h-12 cursor-pointer items-center justify-center rounded-pill border border-ink px-4 font-semibold whitespace-nowrap lg:px-6 has-focus-visible:outline-3 has-focus-visible:outline-offset-2";
 
 type Props = {
   onFile: (file: File) => void;

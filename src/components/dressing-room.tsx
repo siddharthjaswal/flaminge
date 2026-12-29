@@ -170,7 +170,7 @@ function Mirror({ body, look }: { body: Body | null; look?: Worn }) {
       {!look && body.cutout === "working" && (
         <p
           role="status"
-          className="absolute inset-x-0 bottom-4 mx-auto w-fit rounded-full bg-pick px-4 py-1.5 font-semibold text-on-pick"
+          className="absolute inset-x-0 bottom-4 mx-auto w-fit rounded-pill bg-pick px-4 py-1.5 font-semibold text-on-pick"
         >
           Cutting you out
         </p>

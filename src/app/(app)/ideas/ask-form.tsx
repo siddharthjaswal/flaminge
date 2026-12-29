@@ -45,7 +45,7 @@ export function AskForm({ last, shown }: Props) {
           {OCCASIONS.map(([value, label]) => (
             <label
               key={value}
-              className="flex min-h-12 cursor-pointer items-center rounded-full bg-panel px-5 text-lg has-checked:bg-pick has-checked:font-semibold has-checked:text-on-pick has-focus-visible:outline-3 has-focus-visible:outline-offset-2"
+              className="flex min-h-12 cursor-pointer items-center rounded-pill bg-panel px-5 text-lg has-checked:bg-pick has-checked:font-semibold has-checked:text-on-pick has-focus-visible:outline-3 has-focus-visible:outline-offset-2"
             >
               <input
                 type="radio"

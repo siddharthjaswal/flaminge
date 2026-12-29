@@ -59,7 +59,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
     <td valign="top">
       <img src=".github/readme/icon-moon.svg" width="44" alt=""><br>
       <b>Dresses for the hour</b><br>
-      Hot pink by day, neon by night. It follows your phone, or your mood.
+      Four themes: Vice, Summer, Gatsby and Minimal. Hot pink one day, black and gold the next. It follows your phone, or your mood.
     </td>
   </tr>
 </table>
@@ -111,7 +111,7 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 | Shop link imports | `src/lib/import` |
 | What your closet is missing | `src/lib/suggest.ts` |
 | Outfit ideas by occasion | `src/lib/ideas.ts` |
-| Every colour, day and night | `src/app/globals.css` |
+| Every theme's colours, fonts and shapes | `src/app/themes.css` |
 | The one door to anyone's data | `src/lib/closet.ts` |
 | Sign-in | `src/lib/auth.ts` |
 | Photo storage | `src/lib/photos.ts` |
@@ -124,7 +124,7 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 - **The name:** the project is `flaminge`. The name people see is Flamingle, set in `src/lib/app.ts`.
 - **Sign-in:** signed-out visitors see `/welcome`. With Google keys in the settings it's real Google sign-in, for people on the invite list only (`INVITES_FILE`). Without keys the button starts a guest account tied to that browser, so you can try the app anywhere.
 - **Spending:** `RENDERS_PER_USER_PER_DAY`, `RENDERS_TOTAL_PER_DAY` and `RENDERS_EVER` cap the AI pictures: try-ons and cut-outs, about $0.034 each. `RENDERS_EVER` is a hard stop, and deleting an account doesn't reset it. `PICTURES_PER_PERSON` gives everyone a fair share.
-- **Theme:** the phone decides unless someone picks one on the You tab.
+- **Themes:** picked on the You tab and remembered in that browser. Vice and Minimal have a day and a night, which follow the phone unless someone chooses. To add one, copy a block in `src/app/themes.css` and list it in `src/lib/theme.ts`; a test checks that it's readable.
 - **Cut-outs:** one AI picture per piece and one per photo of you, each tried three times at most. The original photo is kept, it's what try-ons use, and you can go back to it.
 - **Shop links:** the shop's photo is shown before anything is saved, and the type is guessed from its name (`src/lib/guess-category.ts`). Some shops block this, so the app asks for a screenshot instead.
 - **Ideas:** the stylist only answers with numbers from your own list of clothes, so it can't invent any. Anything that can't be worn, such as two tops, is dropped. Asking is free; trying one on uses a picture.

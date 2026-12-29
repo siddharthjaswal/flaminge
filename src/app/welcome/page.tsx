@@ -34,7 +34,7 @@ export default function WelcomePage({ searchParams }: PageProps<"/welcome">) {
     <main className="mx-auto w-full max-w-6xl flex-1 pb-44 lg:pb-16">
       <div className="lg:grid lg:grid-cols-2 lg:items-center lg:gap-12 lg:px-8 lg:pt-10">
         <div className="px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-6">
-          <p className="flex items-center gap-2.5 font-display text-4xl text-title">
+          <p className="flex items-center gap-2.5 logo-text font-display text-(length:--logo-size) leading-tight text-title">
             <Logo className="size-11" />
             {APP_NAME}
           </p>

@@ -48,5 +48,10 @@ export function Backdrop() {
       </>
     );
   }
-  return <ClosetRoom className="absolute inset-0 h-full w-full" />;
+  return (
+    <div aria-hidden className="room absolute inset-0">
+      <ClosetRoom className="absolute inset-0 h-full w-full" />
+      <div className="room-picture absolute inset-0" />
+    </div>
+  );
 }

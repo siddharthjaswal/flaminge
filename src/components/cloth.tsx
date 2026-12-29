@@ -49,7 +49,7 @@ export function Cloth({ garment: { category, imageUrl, isCutout, cutout, wished 
 
 function Tag({ children }: { children: string }) {
   return (
-    <span className="absolute inset-x-0 bottom-3 mx-auto w-fit rounded-full bg-pick px-3 py-1 text-sm font-semibold text-on-pick">
+    <span className="absolute inset-x-0 bottom-3 mx-auto w-fit rounded-pill bg-pick px-3 py-1 text-sm font-semibold text-on-pick">
       {children}
     </span>
   );
