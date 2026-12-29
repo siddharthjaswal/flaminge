@@ -3,26 +3,25 @@
 /* Every colour is defined once here, for day and for night. Without data-theme, the phone decides. */
 :root {
   color-scheme: light dark;
-  --ground: light-dark(#f8e8e6, #17101d);
-  --panel: light-dark(#fffbf9, #271b30);
-  --card: light-dark(#ffffff, #f5eeeb);
-  --line: light-dark(#e6cdcb, #3b2b46);
-  --ink: light-dark(#2c1528, #f7ecea);
-  --title: light-dark(#a8345c, #f0b3c0);
-  --accent: light-dark(#b03a62, #eba3b4);
-  --on-accent: light-dark(#ffffff, #2c1528);
-  --pick: light-dark(#2c1528, #f0dcd2);
-  --on-pick: light-dark(#ffffff, #2c1528);
-  --brass: light-dark(#ae8346, #cfa56c);
-  --alert: light-dark(#a02a2a, #ffb4a8);
-  --beak: light-dark(#dfa477, #f7e6d6);
-  --beak-tip: light-dark(#2c1528, #8d5a6b);
-  --sky-top: light-dark(#f8e8e6, #17101d);
-  --sky-mid: light-dark(#f2c4c6, #4b2346);
-  --sky-low: light-dark(#eeb193, #b9617a);
-  --sun: light-dark(#fdebc8, #f0c493);
-  --sea: light-dark(#7fa9a8, #213a47);
-  --shade: light-dark(#5a2c4b, #0f0a14);
+  --ground: light-dark(#ffd0e4, #1f0a36);
+  --panel: light-dark(#ffffff, #3a1a5e);
+  --card: #ffffff;
+  --line: light-dark(#f7a8cb, #5b3385);
+  --ink: light-dark(#2a0f45, #ffffff);
+  --title: light-dark(#b8125f, #ff8cc2);
+  --accent: #ff6fb1;
+  --on-accent: #2a0f45;
+  --pick: light-dark(#18c5cc, #2fe0e6);
+  --on-pick: #2a0f45;
+  --rail: light-dark(#18c5cc, #2fe0e6);
+  --hanger: light-dark(#e0267c, #ff8cc2);
+  --alert: light-dark(#a80f3a, #ffb0c8);
+  --sky-top: light-dark(#ffd0e4, #1f0a36);
+  --sky-mid: light-dark(#ff8fb0, #6a1f7a);
+  --sky-low: light-dark(#ffc36b, #ff5fa8);
+  --sun: light-dark(#ffe27a, #ffc043);
+  --sea: light-dark(#18c5cc, #1b8c9e);
+  --shade: light-dark(#2a0f45, #12041f);
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -42,7 +41,7 @@
   --color-on-accent: var(--on-accent);
   --color-pick: var(--pick);
   --color-on-pick: var(--on-pick);
-  --color-brass: var(--brass);
+  --color-rail: var(--rail);
   --color-alert: var(--alert);
   --font-sans: var(--font-body);
   --font-display: var(--font-script);
@@ -92,7 +91,21 @@ summary {
   animation: sway 1.1s ease-in-out infinite alternate;
 }
 
+@keyframes nod {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(4deg);
+  }
+}
+.nod {
+  transform-origin: 150px 230px;
+  animation: nod 0.7s ease-in-out infinite alternate;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .nod,
   .sway {
     animation: none;
   }

@@ -2,7 +2,7 @@ export type Theme = "auto" | "light" | "dark";
 
 const KEY = "theme";
 /** Matches --ground in globals.css. Colours the phone's status bar. */
-export const GROUND = { light: "#f8e8e6", dark: "#17101d" };
+export const GROUND = { light: "#ffd0e4", dark: "#1f0a36" };
 
 /** Runs in <head> before anything is painted, so a saved theme never flashes the other one first. */
 export const THEME_SCRIPT = `try{var t=localStorage.getItem("${KEY}");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;

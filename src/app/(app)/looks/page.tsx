@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { primaryButton, screenTitle } from "@/components/button";
-import { Hanger, HangerLoading } from "@/components/hanger";
+import { Hanger } from "@/components/hanger";
+import { Loading } from "@/components/logo";
 import { Photo } from "@/components/photo";
 import { getLooks } from "@/lib/data";
 
@@ -12,7 +13,7 @@ export default function LooksPage() {
   return (
     <div className="mx-auto mt-6 flex w-full max-w-7xl flex-1 flex-col px-5 lg:px-8">
       <h1 className={screenTitle}>Your looks</h1>
-      <Suspense fallback={<HangerLoading label="Getting your looks" />}>
+      <Suspense fallback={<Loading label="Getting your looks" />}>
         <Looks />
       </Suspense>
     </div>

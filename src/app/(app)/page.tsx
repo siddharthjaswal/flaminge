@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { primaryButton, screenTitle } from "@/components/button";
 import { DressingRoom } from "@/components/dressing-room";
-import { Hanger, HangerLoading } from "@/components/hanger";
+import { Hanger } from "@/components/hanger";
+import { Loading } from "@/components/logo";
 import { Sunset } from "@/components/sunset";
 import { getBodyPhotoUrl, getCloset } from "@/lib/data";
 
@@ -11,7 +12,7 @@ export const maxDuration = 120;
 
 export default function ClosetPage() {
   return (
-    <Suspense fallback={<HangerLoading label="Opening your closet" />}>
+    <Suspense fallback={<Loading label="Opening your closet" />}>
       <Closet />
     </Suspense>
   );
@@ -29,7 +30,7 @@ async function Closet() {
     <div className="flex flex-1 flex-col">
       <div aria-hidden className="relative mt-4 flex h-[min(38dvh,20rem)] justify-center gap-10 overflow-hidden pt-2">
         <Sunset className="absolute inset-x-0 top-3.5 h-[calc(100%-0.875rem)] w-full" />
-        <div className="absolute inset-x-0 top-3 h-1 bg-brass" />
+        <div className="absolute inset-x-0 top-3 h-1 bg-rail" />
         {[0, 1, 2].map((i) => (
           <Hanger key={i} className="relative h-fit w-20 shrink-0" />
         ))}

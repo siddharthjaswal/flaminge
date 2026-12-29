@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { HangerLoading } from "@/components/hanger";
+import { Loading } from "@/components/logo";
 import { firstLink } from "@/lib/import/product-page";
 import { AddForm } from "./add-form";
 
@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Add clothes" };
 
 export default function AddPage({ searchParams }: PageProps<"/add">) {
   return (
-    <Suspense fallback={<HangerLoading label="Getting ready" />}>
+    <Suspense fallback={<Loading label="Getting ready" />}>
       <SharedLink searchParams={searchParams} />
     </Suspense>
   );

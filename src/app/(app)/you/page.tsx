@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { screenTitle } from "@/components/button";
-import { HangerLoading } from "@/components/hanger";
+import { Loading } from "@/components/logo";
 import { Photo } from "@/components/photo";
 import { ThemeSwitch } from "@/components/theme";
 import { getBodyPhotoUrl, getCloset } from "@/lib/data";
@@ -13,7 +13,7 @@ export default function YouPage() {
   return (
     <div className="mx-auto mt-6 w-full max-w-md px-5">
       <h1 className={screenTitle}>Your photo</h1>
-      <Suspense fallback={<HangerLoading label="Finding your photo" />}>
+      <Suspense fallback={<Loading label="Finding your photo" />}>
         <You />
       </Suspense>
     </div>

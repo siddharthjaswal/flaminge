@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { quietButton, screenTitle } from "@/components/button";
-import { HangerLoading } from "@/components/hanger";
+import { Loading } from "@/components/logo";
 import { Photo } from "@/components/photo";
 import { getLooks } from "@/lib/data";
 import { KeepChecking, TryAgain } from "./status";
@@ -16,7 +16,7 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 export default function LookPage({ params }: PageProps<"/looks/[id]">) {
   return (
     <div className="mx-auto mt-4 flex w-full max-w-md flex-1 flex-col px-5">
-      <Suspense fallback={<HangerLoading label="Opening your look" />}>
+      <Suspense fallback={<Loading label="Opening your look" />}>
         <LookDetail params={params} />
       </Suspense>
     </div>
@@ -32,7 +32,7 @@ async function LookDetail({ params }: Pick<PageProps<"/looks/[id]">, "params">) 
     return (
       <>
         <KeepChecking />
-        <HangerLoading label="Getting dressed. This can take up to a minute." />
+        <Loading label="Getting dressed. This can take up to a minute." />
       </>
     );
   }

@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/readme/banner-night.webp">
-    <img src=".github/readme/banner-day.webp" width="100%" alt="Flamingle. Your closet called. It wants to be worn. Three drawn people in a tee and skirt, a saree, and a kurta stand in front of a Miami sunset.">
+    <img src=".github/readme/banner-day.webp" width="100%" alt="Flamingle. Your closet called. It wants to be worn. Three flamingos at sunset: one in sunglasses sipping from a coconut, one holding up a teal dress, one strutting in heels and a sun hat.">
   </picture>
 </p>
 
@@ -21,7 +21,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/readme/closet-night.webp">
-    <img src=".github/readme/closet-day.webp" width="100%" alt="The closet on a wide screen: your photo and chosen outfit on the left, rails of tops and bottoms on brass hangers on the right.">
+    <img src=".github/readme/closet-day.webp" width="100%" alt="The closet on a wide screen: your photo and chosen outfit on the left, rails of tops and bottoms on pink hangers on the right.">
   </picture>
 </p>
 
@@ -59,7 +59,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
     <td valign="top">
       <img src=".github/readme/icon-moon.svg" width="44" alt=""><br>
       <b>Dresses for the hour</b><br>
-      Rose by day, aubergine by night. It follows your phone, or your mood.
+      Hot pink by day, neon by night. It follows your phone, or your mood.
     </td>
   </tr>
 </table>
@@ -117,7 +117,7 @@ It's a Next.js web app you can install on your home screen, with Supabase behind
 
 ### The palette
 
-<img src=".github/readme/palette.webp" width="100%" alt="Rose #f8e8e6, Rosewood #b03a62, Flamingo #eba3b4, Brass #cfa56c, Aubergine #2c1528, Midnight #17101d">
+<img src=".github/readme/palette.webp" width="100%" alt="Blush #ffd0e4, Flamingo #ff6fb1, Pool #18c5cc, Sunset #ffc043, Plum #2a0f45, Midnight #1f0a36">
 
 ## Before you walk out the door
 
@@ -145,7 +145,7 @@ One more thing: a look shows you the style, not the fit. Flamingle can't tell yo
 
 <p align="center">
   <br>
-  <img src=".github/readme/logo.svg" width="72" alt="Flamingle's logo: a clothes hanger whose hook is a flamingo's neck">
+  <img src=".github/readme/logo.svg" width="88" alt="Flamingle's logo: a flamingo in sunglasses, taking no questions">
   <br>
   <sub>Stand on one leg. Look fabulous.</sub>
 </p>

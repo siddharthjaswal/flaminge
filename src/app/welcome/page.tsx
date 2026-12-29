@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { signInWithGoogle } from "@/app/actions";
 import { Figure } from "@/components/figure";
 import { GoogleButton } from "@/components/google-button";
+import { Logo } from "@/components/logo";
 import { APP_NAME } from "@/lib/app";
 import { nextPath } from "@/lib/next-path";
 import type { SampleId } from "@/lib/samples";
@@ -30,7 +31,10 @@ export default function WelcomePage({ searchParams }: PageProps<"/welcome">) {
     <main className="mx-auto w-full max-w-6xl flex-1 pb-44 lg:pb-16">
       <div className="lg:grid lg:grid-cols-2 lg:items-center lg:gap-12 lg:px-8 lg:pt-10">
         <div className="px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-6">
-          <p className="font-display text-4xl text-title">{APP_NAME}</p>
+          <p className="flex items-center gap-2.5 font-display text-4xl text-title">
+            <Logo className="size-11" />
+            {APP_NAME}
+          </p>
           <h1 className="mt-5 text-4xl leading-[1.1] font-semibold text-balance lg:text-6xl">
             See your clothes on you before you get dressed
           </h1>

@@ -101,7 +101,7 @@ export function Rail({ label, garments, emptyHanger, framed = true, selected, on
         )}
       </div>
       <div className="relative">
-        <div aria-hidden className="absolute inset-x-0 top-3 h-1 bg-brass" />
+        <div aria-hidden className="absolute inset-x-0 top-3 h-1 bg-rail" />
         <div
           ref={scroller}
           role="radiogroup"
