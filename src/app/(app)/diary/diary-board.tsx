@@ -74,7 +74,7 @@ function Board({ entries, garments, looks, pieces, today }: Props & { today: Day
                             // On a phone the day opens below the month, out of sight.
                             if (!matchMedia("(width >= 64rem)").matches) panel.current?.scrollIntoView({ behavior: "smooth" });
                           }}
-                          className={`relative block aspect-[4/5] w-full overflow-hidden bg-panel ${outside ? "opacity-45" : ""} ${d === day ? "outline-3 outline-title" : ""}`}
+                          className={`relative block aspect-[4/5] w-full overflow-hidden bg-panel ${outside ? "opacity-70" : ""} ${d === day ? "outline-3 outline-title" : ""}`}
                         >
                           <span
                             className={`absolute top-0.5 left-0.5 grid h-5 min-w-5 place-items-center rounded-pill px-1 text-xs lg:h-6 lg:min-w-6 lg:text-sm ${d === today ? "bg-pick font-semibold text-on-pick" : ""}`}
@@ -174,7 +174,7 @@ function DayPanel({ day, today, worn, garments, looks, pieces, entries }: PanelP
       {picks.length > 0 || occasion !== "everyday" ? (
         <div className="mt-6">
           <label className="flex items-center justify-between gap-4">
-            <span className="text-xl font-semibold">{worn.length ? "Something else for" : ahead ? "Ideas for" : "Was it one of these, for"}</span>
+            <span className="text-xl font-semibold">{worn.length ? "Something else" : ahead ? "Ideas" : "Was it one of these?"}</span>
             <select
               value={occasion}
               onChange={(e) => setOccasion(e.target.value as Occasion)}

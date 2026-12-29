@@ -49,9 +49,9 @@ export function WishCard({ wish, look, hasPhoto, hasClothes, advice }: Props) {
         {working && <Working>Getting dressed</Working>}
       </div>
 
-      <h2 className="mt-3 line-clamp-2 leading-snug font-semibold">
-        <Link href={`/clothes/${wish.id}`} className="underline-offset-4 hover:underline">
-          {wish.name}
+      <h2 className="mt-3 leading-snug font-semibold">
+        <Link href={`/clothes/${wish.id}`} className="-my-2.5 block py-2.5 underline-offset-4 hover:underline">
+          <span className="line-clamp-2">{wish.name}</span>
         </Link>
       </h2>
       {about && <p className="text-sm">{about}</p>}

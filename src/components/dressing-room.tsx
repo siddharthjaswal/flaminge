@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useSyncExternalStore, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { createLook, cutOutEverything } from "@/app/actions";
-import { onQuickPreviewChange, quickPreviewOn, setQuickPreview } from "@/lib/quick-preview";
+import { setQuickPreview, useQuickPreview } from "@/lib/quick-preview";
 import { CATEGORIES, type Category } from "@/lib/categories";
 import type { Body, Garment, Wish } from "@/lib/closet";
 import { toggle } from "@/lib/outfit";
@@ -164,7 +164,7 @@ export function DressingRoom({ garments, body, worn, trying, start, uncut, left 
 /** You, wearing the outfit: the finished look if there is one, or a quick preview that keeps up with the rails. */
 function Mirror({ body, look, wearing }: { body: Body | null; look?: Worn; wearing: Garment[] }) {
   const [dressed, setDressed] = useState(false);
-  const preview = useSyncExternalStore(onQuickPreviewChange, quickPreviewOn, () => true);
+  const preview = useQuickPreview();
   const wide = "w-full lg:h-[min(36rem,calc(100dvh-17.5rem))]";
   if (!body) {
     return (

@@ -18,7 +18,7 @@ export default function PrivacyPage() {
       <PublicHeader />
       <main className="mx-auto mt-8 w-full max-w-2xl flex-1 px-5 pb-16 lg:mt-12">
         <h1 className={screenTitle}>Your privacy</h1>
-        <p className="mt-2">Last changed on 29 December 2026.</p>
+        <p className="mt-2">Last changed on 30 December 2026.</p>
 
         <ul className="mt-6 flex flex-col gap-3 bg-panel p-5 text-lg">
           <li>Your photos are private. Only you can see them, unless you show someone a look or join a look together.</li>

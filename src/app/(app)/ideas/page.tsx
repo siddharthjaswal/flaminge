@@ -55,6 +55,7 @@ async function Ideas() {
     );
   }
 
+  const bodyUrl = body?.isCutout ? body.imageUrl : null;
   // This exact outfit, already tried on in the photo they use now.
   const tried = (idea: Idea): Look | null =>
     looks.find(
@@ -77,6 +78,7 @@ async function Ideas() {
         garments={owned}
         looks={looks.filter((l) => body && l.madeAt >= body.since)}
         hasPhoto={Boolean(body)}
+        bodyUrl={bodyUrl}
         last={last?.ask ?? null}
         shown={fresh.map(({ idea }) => idea.id).join()}
         diary={diary}
@@ -92,7 +94,7 @@ async function Ideas() {
           <ul className={grid}>
             {fresh.map(({ idea, look }) => (
               <li key={idea.id}>
-                <IdeaCard idea={idea} look={look} hasPhoto={Boolean(body)} />
+                <IdeaCard idea={idea} look={look} hasPhoto={Boolean(body)} bodyUrl={bodyUrl} />
               </li>
             ))}
           </ul>
@@ -119,7 +121,7 @@ async function Ideas() {
           <ul className={grid}>
             {saved.map(({ idea, look }) => (
               <li key={idea.id}>
-                <IdeaCard idea={idea} look={look} hasPhoto={Boolean(body)} showOccasion />
+                <IdeaCard idea={idea} look={look} hasPhoto={Boolean(body)} bodyUrl={bodyUrl} showOccasion />
               </li>
             ))}
           </ul>

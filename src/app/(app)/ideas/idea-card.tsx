@@ -12,11 +12,14 @@ import { WearButton } from "@/components/wear-button";
 import { lookStickers, Sticker, type StickerChoice } from "@/components/sticker";
 import type { Idea, Look } from "@/lib/closet";
 import { occasionName } from "@/lib/occasions";
+import { useQuickPreview } from "@/lib/quick-preview";
 
 type Props = {
   idea: Idea;
   look: Look | null;
   hasPhoto: boolean;
+  /** Their cut-out, to show the outfit on them straight away. */
+  bodyUrl?: string | null;
   showOccasion?: boolean;
   /** For a pick that isn't stored anywhere yet. */
   onSave?: () => Promise<void>;
@@ -25,10 +28,12 @@ type Props = {
 const pill =
   "flex min-h-12 w-full items-center justify-center rounded-pill bg-accent px-4 text-center text-lg font-semibold text-on-accent disabled:opacity-60";
 
-export function IdeaCard({ idea, look, hasPhoto, showOccasion, onSave }: Props) {
+export function IdeaCard({ idea, look, hasPhoto, bodyUrl, showOccasion, onSave }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [trying, startTrying] = useTransition();
   const [keeping, startKeeping] = useTransition();
+  const [canDress, setCanDress] = useState(true);
+  const preview = useQuickPreview();
   const [stickerOpen, setStickerOpen] = useState(false);
   const ids = idea.garments.map((g) => g.id);
   const worn = look?.state === "done" && look.imageUrl;
@@ -49,6 +54,15 @@ export function IdeaCard({ idea, look, hasPhoto, showOccasion, onSave }: Props) 
           <Link href={`/looks/${look.id}`} aria-label={`Open the look: ${idea.name}`} className="block">
             <Scene src={worn} alt={`You in ${idea.name}`} isCutout={look.isCutout} className="aspect-[4/5] w-full" />
           </Link>
+        ) : preview && canDress && bodyUrl ? (
+          <Scene
+            src={bodyUrl}
+            alt="You"
+            isCutout
+            wearing={idea.garments}
+            onDressed={setCanDress}
+            className={`aspect-[4/5] w-full ${working ? "opacity-60" : ""}`}
+          />
         ) : (
           <FlatLay garments={idea.garments} className={`aspect-[4/5] w-full ${working ? "opacity-60" : ""}`} />
         )}

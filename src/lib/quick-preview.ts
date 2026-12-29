@@ -1,8 +1,10 @@
+import { useSyncExternalStore } from "react";
+
 const KEY = "quick-preview";
 const CHANGED = "quick-preview-changed";
 
 /** Whether the mirror shows outfits as you pick them. On unless someone switched it off, on this device. */
-export function quickPreviewOn() {
+function quickPreviewOn() {
   try {
     return localStorage.getItem(KEY) !== "off";
   } catch {
@@ -18,7 +20,10 @@ export function setQuickPreview(on: boolean) {
   dispatchEvent(new Event(CHANGED));
 }
 
-export function onQuickPreviewChange(tell: () => void) {
+function onQuickPreviewChange(tell: () => void) {
   addEventListener(CHANGED, tell);
   return () => removeEventListener(CHANGED, tell);
 }
+
+/** For components. The server doesn't know, and assumes it's on. */
+export const useQuickPreview = () => useSyncExternalStore(onQuickPreviewChange, quickPreviewOn, () => true);
