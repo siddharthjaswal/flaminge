@@ -30,7 +30,7 @@ export function IdeaCard({ idea, look, hasPhoto, showOccasion }: Props) {
     ...(idea.garments.every((g) => g.isCutout)
       ? [{ kind: "clothes" as const, src: `/ideas/${idea.id}/sticker` }]
       : []),
-    ...(worn && look.isCutout ? lookStickers(look.id, ["half", "full"]) : []),
+    ...(worn && look.isCutout ? lookStickers(look.id, ["half", "full"], null) : []),
   ];
 
   return (

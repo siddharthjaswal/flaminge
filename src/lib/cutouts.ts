@@ -15,6 +15,7 @@ const HANGS: Record<Category, string> = {
 export function cutOutGarment(photo: Buffer, category: Category) {
   const what = CATEGORIES.find((c) => c.value === category)!;
   return drawCutout(
+    "Cut-outs",
     `Turn this photo into a product cut-out for a digital wardrobe. The garment is the main ${what.label.toLowerCase()} in the photo (${what.example.toLowerCase()} or similar).
 Show only that garment, seen straight from the front and perfectly upright, as if worn by an invisible person. ${HANGS[category]}
 Correct the camera angle so its proportions are true, smooth out creases from lying down or folding, and give it gentle natural volume with soft folds so it looks like real cloth.
@@ -37,6 +38,7 @@ export function cutOutSheet(pieces: { photo: Buffer; category: Category }[]) {
   });
   const empty = PLACES.slice(pieces.length).map((place) => `Leave the ${place} quarter empty. `);
   return drawCutout(
+    "Cut-outs, four at once",
     `Turn these photos into product cut-outs for a digital wardrobe, in one picture laid out as a grid of two by two. Each image shows one garment:
 ${list.join("\n")}
 ${empty.join("")}Show only the garments, each seen straight from the front and perfectly upright, as if worn by an invisible person. Each one is whole, fills its own quarter and keeps a wide empty margin around it, so none touches or crosses into another quarter.
@@ -55,6 +57,7 @@ No people, mannequins, hangers, other objects, lines, shadows or text. The backg
  */
 export async function isSameGarment(photo: Buffer, cutout: Buffer) {
   const { same, clean } = (await askJson(
+    "Checking cut-outs",
     `Image 1 is a photo of a garment. Image 2 is meant to be a clean cut-out of that same garment.
 same: true if both show the same garment, with the same type, colour, pattern, print, collar and sleeve length. Creases, angle, lighting, folding and what's around it don't matter. False if it's a different garment.
 clean: true if image 2 shows one whole garment, or one pair of shoes, and nothing else. False if it's chopped off, or there's a person, a hanger or part of another garment.`,
@@ -76,6 +79,7 @@ export const STAND_ALONE =
 
 export function cutOutPerson(photo: Buffer) {
   return drawCutout(
+    "Cut-outs",
     `Cut the person out of this photo: remove the background, the floor and any shadow, so everything around them is fully transparent.
 Keep the person exactly as they are: same face, expression, hair, skin tone, body shape, pose, clothes and shoes. Do not slim, smooth or beautify them.
 ${RELIGHT}

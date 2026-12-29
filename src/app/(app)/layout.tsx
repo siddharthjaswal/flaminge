@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { Logo } from "@/components/logo";
-import { Nav } from "@/components/nav";
+import { Nav, Tab } from "@/components/nav";
 import { APP_NAME } from "@/lib/app";
+import { currentSession } from "@/lib/auth";
 
 /** Everything behind sign-in: the header, the page and the tabs. */
 export default function AppLayout({ children }: LayoutProps<"/">) {
@@ -13,7 +15,11 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           {APP_NAME}
         </Link>
         <div className="flex items-center gap-4">
-          <Nav />
+          <Nav>
+            <Suspense fallback={null}>
+              <AdminTab />
+            </Suspense>
+          </Nav>
           <Link
             href="/add"
             className="flex min-h-11 items-center gap-1.5 rounded-pill bg-accent pr-5 pl-4 font-semibold text-on-accent"
@@ -28,4 +34,8 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <main className="flex flex-1 flex-col pb-28 lg:pb-10">{children}</main>
     </>
   );
+}
+
+async function AdminTab() {
+  return (await currentSession())?.isAdmin ? <Tab href="/stats" label="Stats" /> : null;
 }

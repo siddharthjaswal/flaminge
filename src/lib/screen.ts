@@ -23,7 +23,7 @@ const PERSON_SCHEMA = {
 
 /** For the photo people try clothes on. It can't tell whether it's really them: that's what the promise is for. */
 export async function screenPerson(photo: Buffer): Promise<Verdict> {
-  const seen = (await askJson(PERSON_PROMPT, [photo], PERSON_SCHEMA)) as Record<string, unknown>;
+  const seen = (await askJson("Checking photos", PERSON_PROMPT, [photo], PERSON_SCHEMA)) as Record<string, unknown>;
   if (seen.age === "child") return "Flamingle is only for adults, so we can't use a photo with a child in it.";
   if (seen.undress === "nude") return "We can't use photos with nudity.";
   if (seen.undress === "swim_or_underwear") return "Use a photo in everyday clothes, not swimwear or underwear.";
@@ -53,7 +53,7 @@ const CLOTHES_SCHEMA = {
 };
 
 export async function screenClothes(photo: Buffer): Promise<Verdict> {
-  const seen = (await askJson(CLOTHES_PROMPT, [photo], CLOTHES_SCHEMA)) as Record<string, unknown>;
+  const seen = (await askJson("Checking photos", CLOTHES_PROMPT, [photo], CLOTHES_SCHEMA)) as Record<string, unknown>;
   if (seen.child === true) return "There's a child in this photo. Use one of just the piece.";
   if (seen.nude === true) return "We can't use photos with nudity.";
   if (seen.clothing === false) return "We can't see any clothes or shoes in this photo. Try one with the whole piece in it.";

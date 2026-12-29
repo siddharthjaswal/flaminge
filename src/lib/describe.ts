@@ -30,7 +30,7 @@ const SCHEMA = {
 };
 
 export async function describeGarment(photo: Buffer): Promise<Details> {
-  const found = (await askJson(PROMPT, [photo], SCHEMA)) as Record<string, unknown>;
+  const found = (await askJson("Reading photos", PROMPT, [photo], SCHEMA)) as Record<string, unknown>;
   const read = (key: string, max: number) => {
     const value = found[key];
     return typeof value === "string" && value.trim() && value !== "null" ? value.trim().slice(0, max) : null;

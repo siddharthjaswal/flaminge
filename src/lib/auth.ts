@@ -7,13 +7,14 @@ import { anonymous } from "better-auth/plugins";
 import { and, count, eq, gte, lt } from "drizzle-orm";
 import { io } from "next/cache";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { closetOf } from "./closet";
 import { db } from "./db";
 import * as schema from "./db/schema";
 import { env } from "./env";
 import { isInvited } from "./invites";
+import { noteVisit, overview } from "./monitor";
 import { NOT_INVITED } from "./sign-in-errors";
 
 const DAY = 60 * 60 * 24;
@@ -75,12 +76,26 @@ export const currentSession = cache(async () => {
   if (!found) return null;
   // Taking someone off the list signs them out straight away.
   if (env.google && !(await isInvited(found.user.email))) return null;
-  return { userId: found.user.id, email: env.google ? found.user.email : null, closet: closetOf(found.user.id) };
+  const { id: userId, email, emailVerified } = found.user;
+  await noteVisit(userId);
+  return {
+    userId,
+    email: env.google ? email : null,
+    isAdmin: emailVerified && env.adminEmails.includes(email.toLowerCase()),
+    closet: closetOf(userId),
+  };
 });
 
 /** For anything that needs an account. Everyone else goes to the intro page. */
 export async function requireSession() {
   return (await currentSession()) ?? redirect("/welcome");
+}
+
+/** For the Stats page, and the only way to its numbers. To everyone else it doesn't exist. */
+export async function requireAdmin() {
+  const session = await requireSession();
+  if (!session.isAdmin) notFound();
+  return { overview };
 }
 
 /** The address of Google's sign-in page. They come back through the intro page, which sends them on to `next`. */

@@ -8,8 +8,9 @@ import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { claimCheck, claimRead, closetOf, sharedLook } from "../src/lib/closet.ts";
 import { db } from "../src/lib/db/index.ts";
-import { friendInvite, garment, render, renderGarment, renderTally, user } from "../src/lib/db/schema.ts";
+import { friendInvite, garment, problem, render, renderGarment, renderTally, user } from "../src/lib/db/schema.ts";
 import { env } from "../src/lib/env.ts";
+import { noteVisit, overview, report } from "../src/lib/monitor.ts";
 import { readPhoto } from "../src/lib/photos.ts";
 
 assert.match(env.databaseUrl, /@(127\.0\.0\.1|localhost)[:/]/, "Only run this against the local database");
@@ -30,6 +31,7 @@ const webp = await sharp({ create: { width: 300, height: 400, channels: 4, backg
   .toBuffer();
 const [a, b] = await Promise.all([person(), person()]);
 const tally = await db().select().from(renderTally);
+const wishPhotoOf = (wishes: { imageUrl: string }[]) => wishes[0].imageUrl.split("/")[2];
 const folder = (id: string) => join(env.photoDir, id);
 
 try {
@@ -199,6 +201,50 @@ try {
   await b.closet.stopSharingLook(own);
   assert.equal(await sharedLook(shareToken), null, "The link outlived the sharing");
   assert.notEqual(await b.closet.shareLook(own), shareToken, "An old link came back to life");
+
+  // Extra views of a look: only its owner can ask for them, one set at a time, three tries, and none are left behind.
+  const views = async () => (await b.closet.lookViews(own)).find((v) => v.kind === "turn")!;
+  assert.equal(await e.closet.startViews(own, "turn"), null, "Someone else started views of B");
+  assert.equal((await views()).state, "none");
+  const starts = await Promise.all(Array.from({ length: 5 }, () => b.closet.startViews(own, "turn")));
+  assert.equal(starts.filter(Boolean).length, 1, "A double tap paid twice");
+  await b.closet.cancelViews(own, "turn");
+  assert.equal((await views()).state, "none", "Running out of budget used up a try");
+  assert.ok(await b.closet.startViews(own, "turn"));
+  await e.closet.failViews(own, "turn");
+  await e.closet.finishViews(own, "turn", [webp]);
+  assert.equal((await views()).state, "working", "Someone else ended B's views");
+  assert.equal(existsSync(folder(e.id)), false, "Views nobody can see were kept");
+  await b.closet.finishViews(own, "turn", [webp, webp]);
+  const firstSet = (await views()).pictures;
+  assert.equal(firstSet.length, 2);
+  assert.ok((await b.closet.lookCutouts(own, firstSet[1].id))!.person);
+  assert.equal(await b.closet.lookCutouts(own, wishPhotoOf(await b.closet.wishes())), null, "Any photo passed as a view");
+  assert.equal(await e.closet.lookCutouts(own, firstSet[1].id), null);
+  assert.ok((await e.closet.lookViews(own)).every((v) => v.state === "none" && !v.pictures.length), "Someone else sees B's views");
+  assert.ok(await b.closet.startViews(own, "turn"));
+  await b.closet.cancelViews(own, "turn");
+  assert.equal((await views()).state, "done", "Cancelling a second go lost the first set");
+  assert.ok(await b.closet.startViews(own, "turn"));
+  await b.closet.finishViews(own, "turn", [webp, webp]);
+  assert.equal(await readPhoto(b.id, firstSet[0].id, "cutout"), null, "Replaced views were left behind");
+  assert.ok(await b.closet.startViews(own, "turn"));
+  await b.closet.failViews(own, "turn");
+  assert.equal((await views()).pictures.length, 2, "A failed second go lost the first set");
+  assert.equal(await b.closet.startViews(own, "turn"), null, "A fourth try was allowed");
+
+  // The Stats page counts things, and never says what they are or shows them.
+  await noteVisit(b.id);
+  await report("Access check", new Error("Failed query: insert\nparams: B's secret"), b.id);
+  const stats = await overview();
+  const row = stats.people.find((p) => p.id === b.id)!;
+  assert.deepEqual([row.pieces, row.looks, row.days], [1, 1, 1]);
+  const everything = JSON.stringify(stats);
+  for (const secret of ["B's boots", "B's wish", "B's secret", firstSet[0].id, "/photos/"]) {
+    assert.ok(!everything.includes(secret), `The Stats page gives away ${secret}`);
+  }
+  for (let i = 1; i < stats.funnel.length; i++) assert.ok(stats.funnel[i].n <= stats.funnel[i - 1].n, "The funnel widens");
+  await db().delete(problem).where(eq(problem.place, "Access check"));
 
   // Sharing: nothing before both agree.
   await b.closet.setBodyPhoto(jpeg);

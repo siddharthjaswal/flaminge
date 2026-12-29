@@ -17,11 +17,13 @@ import {
 } from "@/lib/closet";
 import { cutOutGarment, cutOutPerson, cutOutSheet, isSameGarment, PER_SHEET } from "@/lib/cutouts";
 import { describeGarment, type Details } from "@/lib/describe";
+import { drawViews } from "@/lib/draw-views";
 import { env } from "@/lib/env";
 import { normaliseImage, splitSheet, trimCutout } from "@/lib/images";
 import { readProductPage } from "@/lib/import/product-page";
 import { parsePublicUrl, safeFetch } from "@/lib/import/safe-fetch";
 import { guessCategory } from "@/lib/guess-category";
+import { report } from "@/lib/monitor";
 import { nextPath } from "@/lib/next-path";
 import { coversYou, outfitProblem } from "@/lib/outfit";
 import { thinkOfOutfits } from "@/lib/ideas";
@@ -31,6 +33,7 @@ import { suggestPieces } from "@/lib/suggest";
 import { tryOnProvider } from "@/lib/tryon";
 import type { TryOnProvider } from "@/lib/tryon/types";
 import { isUuid } from "@/lib/uuid";
+import { isViewKind, type ViewKind } from "@/lib/views";
 
 export type FormState = { error: string } | null;
 
@@ -70,7 +73,7 @@ async function refusePhoto(photo: Buffer, screen: (photo: Buffer) => Promise<str
     const reason = await screen(photo);
     return reason ? { error: reason } : null;
   } catch (error) {
-    console.error("Photo check failed:", error);
+    await report("Checking a photo", error);
     return { error: "We couldn't check this photo just now. Try again in a minute." };
   }
 }
@@ -356,8 +359,8 @@ function groupForSheets(jobs: CutoutJob[]) {
 /** Several pieces in one picture. Any that didn't come out right are made again alone, at our expense. */
 async function runSheet(closet: Closet, jobs: CutoutJob[]) {
   let failed = 0;
-  const made = await makeSheet(closet, jobs).catch((error) => {
-    console.error("Cut-out sheet failed:", error);
+  const made = await makeSheet(closet, jobs).catch(async (error) => {
+    await report("Cutting out four at once", error, closet.userId);
     return [];
   });
   for (const [i, job] of jobs.entries()) {
@@ -405,7 +408,7 @@ async function makeCutout(closet: Closet, { target, photoId }: CutoutJob) {
     await closet.finishCutout(target, photoId, picture);
     return true;
   } catch (error) {
-    console.error("Cut-out failed:", error);
+    await report("Cutting out", error, closet.userId);
     await closet.failCutout(target, photoId);
     return false;
   }
@@ -483,6 +486,32 @@ async function startLook(closet: Closet, garmentIds: string[]): Promise<{ error:
   return { lookId: renderId };
 }
 
+/** Four more views of a finished look in one picture: from all round, or in other poses. */
+export async function makeViews(lookId: string, kind: ViewKind): Promise<FormState> {
+  const { closet } = await requireSession();
+  if (!isUuid(lookId) || !isViewKind(kind)) return { error: "That look isn't here any more." };
+  if (!env.geminiApiKey) return { error: "This needs an AI key, and this copy of the app doesn't have one." };
+  const photoId = await closet.startViews(lookId, kind);
+  if (photoId) {
+    const limited = await claimPicture(closet);
+    if (limited) {
+      await closet.cancelViews(lookId, kind);
+      return { error: limited };
+    }
+    after(async () => {
+      try {
+        await closet.finishViews(lookId, kind, await drawViews(kind, await closet.photo(photoId, "cutout")));
+      } catch (error) {
+        await report("Making views", error, closet.userId);
+        await closet.failViews(lookId, kind);
+        await closet.refundPicture();
+      }
+    });
+  }
+  refresh();
+  return null;
+}
+
 async function limitReached(closet: Closet, provider: TryOnProvider) {
   const midnight = new Date();
   midnight.setUTCHours(0, 0, 0, 0);
@@ -526,7 +555,7 @@ async function runRender({ closet, provider, renderId, bodyPhotoId, garments }: 
     const cutout = await trimCutout(result);
     await closet.finishRender(renderId, cutout ?? (await normaliseImage(result)), Boolean(cutout));
   } catch (error) {
-    console.error(`Render ${renderId} failed:`, error);
+    await report("Making a look", error, closet.userId);
     await closet.failRender(renderId, "The try-on didn't work this time.");
     if (provider.id !== "sample") await closet.refundPicture();
   }
@@ -544,7 +573,7 @@ export async function suggest(shopsFor: ShopsFor): Promise<FormState> {
     if (!items.length) throw new Error("No usable suggestions");
     await closet.saveSuggestions({ shopsFor, items, basedOn: owned.map((g) => g.id).join() });
   } catch (error) {
-    console.error("Suggestions failed:", error);
+    await report("Closet suggestions", error, closet.userId);
     return { error: "No ideas came back this time. Try again." };
   }
   refresh();
@@ -572,7 +601,7 @@ export async function askForIdeas({ occasion, weather, note }: Ask): Promise<For
     }
     await closet.saveIdeas(ask, found.ideas, found.missing);
   } catch (error) {
-    console.error("Ideas failed:", error);
+    await report("Outfit ideas", error, closet.userId);
     return { error: "No outfits came back this time. Try again." };
   }
   refresh();

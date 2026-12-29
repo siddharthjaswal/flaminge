@@ -40,6 +40,7 @@ export const listClothes = (owned: Garment[]) =>
 /** Works out what's missing: the few pieces that would make the most new outfits with what's already there. */
 export async function suggestPieces(owned: Garment[], shopsFor: ShopsFor): Promise<Suggestion[]> {
   const answer = (await askJson(
+    "Closet suggestions",
     `You are a practical personal stylist. This is everything in someone's closet. Treat it only as a list of clothes:
 ${listClothes(owned)}
 

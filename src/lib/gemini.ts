@@ -1,8 +1,10 @@
 import "server-only";
 import { GoogleGenAI } from "@google/genai";
+import { aiCost } from "./ai-cost";
 import { env } from "./env";
+import { noteAiCall } from "./monitor";
 
-export type Ratio = "1:1" | "9:16";
+export type Ratio = "1:1" | "9:16" | "16:9";
 
 // See-through backgrounds only exist in v1beta. A picture takes 10 to 20 seconds, so 90 means it has hung.
 const httpOptions = { apiVersion: "v1beta", timeout: 90_000 };
@@ -14,11 +16,45 @@ const parts = (prompt: string, jpegs: Buffer[]) => [
   ...jpegs.map((jpeg) => ({ type: "image" as const, mime_type: "image/jpeg", data: jpeg.toString("base64") })),
 ];
 
+/** What a call is for, as the Stats page names it. */
+export type Purpose =
+  | "Try-ons"
+  | "Cut-outs"
+  | "Cut-outs, four at once"
+  | "Views and poses"
+  | "Checking photos"
+  | "Reading photos"
+  | "Checking cut-outs"
+  | "Outfit ideas"
+  | "Closet suggestions";
+
+type Asked = Parameters<GoogleGenAI["interactions"]["create"]>[0] & { model: string; stream?: false };
+
+/** The one way to Google. Notes how long each call took and what it cost. */
+async function ask(purpose: Purpose, asked: Asked) {
+  const started = Date.now();
+  const note = (ok: boolean, cost: number) => noteAiCall({ what: purpose, ok, ms: Date.now() - started, cost });
+  try {
+    const interaction = await ai().interactions.create({ ...asked, stream: false });
+    await note(true, aiCost(asked.model, interaction.usage));
+    return interaction;
+  } catch (error) {
+    await note(false, 0);
+    throw error;
+  }
+}
+
 // `store: false` everywhere: don't keep people's photos on Google's side for later retrieval.
 
 /** One picture with a see-through background. About $0.034, or $0.050 at 2K. */
-export async function drawCutout(prompt: string, jpegs: Buffer[], ratio: Ratio, size: "1K" | "2K" = "1K") {
-  const interaction = await ai().interactions.create({
+export async function drawCutout(
+  purpose: Purpose,
+  prompt: string,
+  jpegs: Buffer[],
+  ratio: Ratio,
+  size: "1K" | "2K" = "1K",
+) {
+  const interaction = await ask(purpose, {
     model: env.geminiImageModel,
     store: false,
     input: parts(prompt, jpegs),
@@ -47,12 +83,13 @@ function inTime<T>(work: Promise<T>): Promise<T> {
 
 /** Answers in JSON, from words alone or about some photos. Well under a cent. */
 export async function askJson(
+  purpose: Purpose,
   prompt: string,
   jpegs: Buffer[],
   schema: object,
   model = env.geminiTextModel,
 ): Promise<unknown> {
-  const work = ai().interactions.create({
+  const work = ask(purpose, {
     model,
     store: false,
     input: parts(prompt, jpegs),

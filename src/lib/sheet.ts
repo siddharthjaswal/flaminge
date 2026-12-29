@@ -26,6 +26,31 @@ export function quarters(alpha: Uint8Array, width: number, height: number, solid
   return boxes;
 }
 
+/**
+ * Finds figures standing side by side, left to right, by the empty columns between them. Null unless there
+ * are exactly as many as expected: fewer means two of them touch.
+ */
+export function figures(alpha: Uint8Array, width: number, height: number, expected: number, solid = 96): Box[] | null {
+  const filled = (x: number) => count(height, (y) => alpha[y * width + x] >= solid) > SPECKS;
+  const boxes: Box[] = [];
+  for (let x = 0; x < width; x++) {
+    if (!filled(x)) continue;
+    const left = x;
+    while (x < width && filled(x)) x++;
+    const box = { left, width: x - left };
+    // Anything this thin is a stray mark, not a person.
+    if (box.width < width * 0.03) continue;
+    const rowFilled = (y: number) => count(box.width, (i) => alpha[y * width + left + i] >= solid) > SPECKS;
+    let top = 0;
+    while (top < height && !rowFilled(top)) top++;
+    let bottom = height - 1;
+    while (bottom > top && !rowFilled(bottom)) bottom--;
+    boxes.push({ ...box, top, height: bottom - top + 1 });
+  }
+  const tallest = Math.max(...boxes.map((b) => b.height));
+  return boxes.length === expected && boxes.every((b) => b.height > tallest / 2) ? boxes : null;
+}
+
 function count(length: number, test: (i: number) => boolean) {
   let n = 0;
   for (let i = 0; i < length; i++) if (test(i)) n++;

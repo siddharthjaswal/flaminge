@@ -23,7 +23,7 @@ export default function PrivacyPage() {
         <ul className="mt-6 flex flex-col gap-3 bg-panel p-5 text-lg">
           <li>Your photos are private. Only you can see them, unless you share a look.</li>
           <li>To cut out and dress photos, we send them to Google&rsquo;s AI. That&rsquo;s the only place they go.</li>
-          <li>There are no adverts and no tracking, and we don&rsquo;t sell anything about you.</li>
+          <li>There are no adverts, nobody follows you around the web, and we don&rsquo;t sell anything about you.</li>
           <li>You can delete everything yourself, at any time, on the You tab.</li>
         </ul>
 
@@ -36,6 +36,7 @@ export default function PrivacyPage() {
             <li>The looks and outfit ideas made for you, and anything you typed about an occasion.</li>
             <li>Who you share closets with, and which looks you have shared.</li>
             <li>When you signed in and the kind of browser you used, so you stay signed in.</li>
+            <li>Which days you opened the app, and any errors you ran into. We delete these after 90 days.</li>
           </ul>
           <p>
             Photos often carry hidden details, such as where they were taken. We remove those before saving. Our server
@@ -70,8 +71,10 @@ export default function PrivacyPage() {
               your looks.
             </li>
             <li>
-              <strong className="font-semibold">Whoever runs {APP_NAME}:</strong> could open the server&rsquo;s files,
-              and does so only to fix a problem or if the law requires it.
+              <strong className="font-semibold">Whoever runs {APP_NAME}:</strong> sees your name, email, when you
+              joined, which days you came, and how many clothes, looks and AI pictures you have. Not your photos, or what
+              your clothes are. They could open the server&rsquo;s files, and do so only to fix a problem or if the law
+              requires it.
             </li>
           </ul>
           <p>A sticker you send, or a look someone has saved, is out of our hands after that.</p>

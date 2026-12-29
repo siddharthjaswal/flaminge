@@ -7,6 +7,7 @@ import { field } from "@/components/detail-fields";
 import { Dialog } from "@/components/dialog";
 import { lookStickers, Sticker } from "@/components/sticker";
 import type { StickerKind } from "@/lib/sticker";
+import { useShowing } from "./views";
 
 type Props = {
   lookId: string;
@@ -33,9 +34,10 @@ export function ShareLook(props: Props) {
 }
 
 function ShareDialog({ lookId, name, link, kinds, onClose }: Props & { onClose: () => void }) {
+  const { viewId } = useShowing();
   return (
     <Dialog label="Share this look" onClose={onClose}>
-      {kinds.length > 0 && <Sticker name={name} choices={lookStickers(lookId, kinds)} />}
+      {kinds.length > 0 && <Sticker name={name} choices={lookStickers(lookId, kinds, viewId)} />}
       <ShareLink lookId={lookId} name={name} link={link} />
     </Dialog>
   );

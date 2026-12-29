@@ -55,6 +55,8 @@ async function finish(art: Buffer, format: StickerFormat) {
 
 /** A sticker of the person: head to toe, or from the waist up, which reads better at chat size. */
 export async function personSticker(cutout: Buffer, kind: "half" | "full", format: StickerFormat) {
+  // Someone sitting has empty space above their head, which would push them down.
+  cutout = await sharp(cutout).trim({ background: CLEAR }).toBuffer();
   const { width, height } = await sharp(cutout).metadata();
   const shown = kind === "half" ? sharp(cutout).extract({ left: 0, top: 0, width, height: Math.round(height * 0.5) }) : sharp(cutout);
   const person = await shown.png().toBuffer();

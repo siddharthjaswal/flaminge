@@ -13,7 +13,10 @@ const eslintConfig = defineConfig([
         "error",
         {
           patterns: [{ group: ["@/lib/db", "@/lib/db/*"], message: "Use the closet from requireSession() instead." }],
-          paths: [{ name: "@/lib/closet", importNames: ["closetOf"], message: "Use requireSession() instead." }],
+          paths: [
+            { name: "@/lib/closet", importNames: ["closetOf"], message: "Use requireSession() instead." },
+            { name: "@/lib/monitor", importNames: ["overview"], message: "Use requireAdmin() instead." },
+          ],
         },
       ],
     },

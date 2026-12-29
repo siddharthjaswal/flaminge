@@ -32,6 +32,10 @@ export const env = {
   get openSignup() {
     return process.env.OPEN_SIGNUP === "1";
   },
+  /** Who sees the Stats page: emails separated by commas. */
+  get adminEmails() {
+    return (process.env.ADMIN_EMAILS || "").split(",").map((email) => email.trim().toLowerCase()).filter(Boolean);
+  },
   /** Shown on the privacy page and on shared looks. */
   get contactEmail() {
     return process.env.CONTACT_EMAIL || null;

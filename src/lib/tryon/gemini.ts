@@ -7,7 +7,7 @@ import type { TryOnProvider, TryOnRequest } from "./types";
 export const geminiProvider = (model: string): TryOnProvider => ({
   // The number goes up whenever the prompt changes what comes out.
   id: `gemini:${model}:2`,
-  tryOn: (request) => drawCutout(prompt(request), [request.person, ...request.garments.map((g) => g.image)], "9:16"),
+  tryOn: (request) => drawCutout("Try-ons", prompt(request), [request.person, ...request.garments.map((g) => g.image)], "9:16"),
 });
 
 function prompt({ garments }: TryOnRequest) {

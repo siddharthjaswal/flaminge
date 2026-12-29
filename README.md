@@ -49,7 +49,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
     <td valign="top">
       <img src=".github/readme/icon-looks.svg" width="44" alt=""><br>
       <b>Knows what to wear</b><br>
-      Tell it the occasion and it lays out three outfits from your own clothes. Send an outfit to the group chat as a sticker, before or after you try it on. Looks are saved, and the same one is never paid for twice. We respect a repeat. We don't bill for it.
+      Tell it the occasion and it lays out three outfits from your own clothes. Send an outfit to the group chat as a sticker, before or after you try it on. Looks are saved, and the same one is never paid for twice. See one from the side and the back, or strike a pose. We respect a repeat. We don't bill for it.
     </td>
     <td valign="top">
       <img src=".github/readme/icon-lock.svg" width="44" alt=""><br>
@@ -111,9 +111,11 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 | Shop link imports | `src/lib/import` |
 | What your closet is missing | `src/lib/suggest.ts` |
 | Outfit ideas by occasion | `src/lib/ideas.ts` |
+| Side, back and posed views | `src/lib/draw-views.ts` |
 | Stickers and link previews | `src/lib/sticker.ts` |
 | Every theme's colours, fonts and shapes | `src/app/themes.css` |
 | The one door to anyone's data | `src/lib/closet.ts` |
+| Stats for whoever runs it | `src/lib/monitor.ts` |
 | Sign-in | `src/lib/auth.ts` |
 | Photo storage | `src/lib/photos.ts` |
 | Tables | `src/lib/db/schema.ts`, with changes in `drizzle` |
@@ -125,6 +127,8 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 - **The name:** the project is `flaminge`. The name people see is Flamingle, set in `src/lib/app.ts`.
 - **Sign-in:** signed-out visitors see `/welcome`. With Google keys in the settings it's real Google sign-in, for people on the invite list only (`INVITES_FILE`). Without keys the button starts a guest account tied to that browser, so you can try the app anywhere.
 - **Spending:** `RENDERS_PER_USER_PER_DAY`, `RENDERS_TOTAL_PER_DAY` and `RENDERS_EVER` cap the AI pictures: try-ons and cut-outs, about $0.034 each. `RENDERS_EVER` is a hard stop, and deleting an account doesn't reset it. `PICTURES_PER_PERSON` gives everyone a fair share.
+- **Stats:** the people listed in `ADMIN_EMAILS` get a Stats tab: who signed up, how far they got, what broke, and what the AI cost. Everyone else gets a 404. It shows numbers, never photos or what's in a closet.
+- **Extra views:** one AI picture holds four figures, which are cut apart at the gaps between them. If two touch, it counts as failed and the picture is given back. AI makes up the back of clothes it has only seen from the front.
 - **Themes:** picked on the You tab and remembered in that browser. Vice and Minimal have a day and a night, which follow the phone unless someone chooses. To add one, copy a block in `src/app/themes.css` and list it in `src/lib/theme.ts`; a test checks that it's readable.
 - **Cut-outs:** one AI picture per piece and one per photo of you, each tried three times at most. Pieces added together share: three or four go on one bigger picture (about $0.05, counted as two), which is cut apart and checked against the photos. Any that came out wrong are made again alone, without using up the person's share. The original photo is kept, it's what try-ons use, and you can go back to it.
 - **Shop links:** the shop's photo is shown before anything is saved, and the type is guessed from its name (`src/lib/guess-category.ts`). Some shops block this, so the app asks for a screenshot instead.

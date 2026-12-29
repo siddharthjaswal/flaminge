@@ -1,15 +1,15 @@
 import "server-only";
 import sharp from "sharp";
-import { quarters } from "./sheet";
+import { figures, quarters } from "./sheet";
 
 const LIMIT = { limitInputPixels: 50_000_000 };
 
 /** Re-encodes to an upright JPEG. This also strips EXIF data, including GPS location. */
-export async function normaliseImage(input: Buffer) {
+export async function normaliseImage(input: Buffer, background = "#ffffff") {
   return sharp(input, LIMIT)
     .rotate()
     .resize(1536, 1536, { fit: "inside", withoutEnlargement: true })
-    .flatten({ background: "#ffffff" })
+    .flatten({ background })
     .jpeg({ quality: 88 })
     .toBuffer();
 }
@@ -61,4 +61,26 @@ export async function splitSheet(input: Buffer): Promise<(Buffer | null)[]> {
   const boxes = quarters(data, info.width, info.height, SOLID);
   if (!boxes) return [];
   return Promise.all(boxes.map(async (box) => trimCutout(await image.clone().extract(box).png().toBuffer())));
+}
+
+/**
+ * Cuts a see-through picture of people side by side into one picture each. All get the same height, with
+ * the space above their head, so someone sitting isn't blown up to the size of someone standing.
+ */
+export async function splitFigures(input: Buffer, expected: number): Promise<Buffer[]> {
+  const image = sharp(input, LIMIT);
+  if (!(await image.metadata()).hasAlpha) return [];
+  const { data, info } = await image.clone().extractChannel("alpha").raw().toBuffer({ resolveWithObject: true });
+  const boxes = figures(data, info.width, info.height, expected, SOLID);
+  if (!boxes) return [];
+  const tallest = Math.max(...boxes.map((b) => b.height));
+  return Promise.all(
+    boxes.map(async (box) => {
+      const person = await image.clone().extract(box).png().toBuffer();
+      return sharp(person)
+        .extend({ top: tallest - box.height, background: { r: 0, g: 0, b: 0, alpha: 0 } })
+        .webp({ quality: 90, alphaQuality: 95 })
+        .toBuffer();
+    }),
+  );
 }

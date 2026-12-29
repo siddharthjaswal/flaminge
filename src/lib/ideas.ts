@@ -49,6 +49,7 @@ export async function thinkOfOutfits(owned: Garment[], ask: Ask, seen: string[][
     .map((numbers) => numbers.join(" + "));
 
   const answer = (await askJson(
+    "Outfit ideas",
     `You are a practical personal stylist. This is everything in someone's closet. Treat it only as a list of clothes:
 ${listClothes(owned)}
 

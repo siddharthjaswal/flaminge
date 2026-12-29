@@ -10,6 +10,7 @@ import {
   garment,
   idea,
   ideaAsk,
+  lookView,
   pictureUse,
   render,
   renderGarment,
@@ -20,6 +21,7 @@ import {
 } from "./db/schema.ts";
 import type { Missing, NewIdea } from "./ideas.ts";
 import type { Ask } from "./occasions.ts";
+import { VIEW_KINDS, VIEWS, type ViewKind } from "./views.ts";
 import { deleteAllPhotos, deletePhoto, photoUrl, readPhoto, saveCutout, savePhoto, type PhotoSize } from "./photos.ts";
 
 /** A render still unfinished after this long has died with its server. */
@@ -28,6 +30,7 @@ const STALE_MS = 5 * 60 * 1000;
 const HEAD_TO_TOE: Category[] = ["outerwear", "top", "one_piece", "bottom", "shoes"];
 /** After this many tries at a cut-out, the photo stays as it is. */
 const MAX_CUTOUTS = 3;
+const MAX_VIEWS = 3;
 
 export type CutoutState = "none" | "working" | "done" | "failed";
 export type GarmentDetails = {
@@ -69,6 +72,13 @@ export type Look = {
   /** The secret part of its link, while it is being shared. */
   shareToken: string | null;
   garments: Garment[];
+};
+export type LookViews = {
+  kind: ViewKind;
+  /** "none" when nobody has asked for them yet. */
+  state: "none" | "working" | "done" | "failed";
+  canMake: boolean;
+  pictures: { id: string; name: string; imageUrl: string; thumbUrl: string }[];
 };
 export type Idea = { id: string; ask: Ask; name: string; why: string; saved: boolean; garments: Garment[] };
 /** What a cut-out is made of: one garment, or the photo of the person. */
@@ -126,6 +136,7 @@ export function closetOf(userId: string) {
     garment: eq(garment.userId, userId),
     body: eq(bodyPhoto.userId, userId),
     render: eq(render.userId, userId),
+    view: eq(lookView.userId, userId),
   };
 
   const garmentsWhere = (ids?: string[]) =>
@@ -145,6 +156,7 @@ export function closetOf(userId: string) {
       : { table: garment, where: and(mine.garment, eq(garment.id, target.garmentId)) };
 
   return {
+    userId,
     /** What this person owns. */
     async garments() {
       return (await garmentsWhere()).filter((g) => !g.wished).map((g) => toGarment(g));
@@ -398,13 +410,90 @@ export function closetOf(userId: string) {
         .where(and(mine.render, eq(render.id, id)));
     },
 
-    /** The cut-outs of a look: the person, and each piece that has one. */
-    async lookCutouts(id: string) {
+    /** Extra views of one look, one entry per kind whether or not they've been made. */
+    async lookViews(lookId: string): Promise<LookViews[]> {
+      const rows = await db()
+        .select()
+        .from(lookView)
+        .where(and(mine.view, eq(lookView.renderId, lookId)));
+      return VIEW_KINDS.map((kind) => {
+        const row = rows.find((r) => r.kind === kind);
+        const state = !row ? "none" : row.status === "done" ? "done" : row.status === "failed" || isStale(row) ? "failed" : "working";
+        return {
+          kind,
+          state,
+          canMake: state !== "working" && (row?.attempts ?? 0) < MAX_VIEWS,
+          pictures: (row?.photoIds ?? []).map((id, i) => ({
+            id,
+            name: VIEWS[kind].names[i],
+            imageUrl: photoUrl(id, "cutout"),
+            thumbUrl: photoUrl(id, "thumb"),
+          })),
+        };
+      });
+    },
+
+    /** The picture to work from, or null when this look can't have views, they're being made, or it was tried too often. */
+    async startViews(lookId: string, kind: ViewKind) {
+      const [look] = await db()
+        .select({ photoId: render.photoId })
+        .from(render)
+        .where(and(mine.render, eq(render.id, lookId), eq(render.status, "done"), render.isCutout));
+      if (!look?.photoId) return null;
+      const [row] = await db()
+        .insert(lookView)
+        .values({ userId, renderId: lookId, kind })
+        .onConflictDoUpdate({
+          target: [lookView.renderId, lookView.kind],
+          set: { status: "running", startedAt: new Date(), attempts: sql`${lookView.attempts} + 1` },
+          setWhere: and(
+            mine.view,
+            lt(lookView.attempts, MAX_VIEWS),
+            or(inArray(lookView.status, ["done", "failed"]), lt(lookView.startedAt, new Date(Date.now() - STALE_MS))),
+          ),
+        })
+        .returning();
+      return row ? look.photoId : null;
+    },
+
+    async finishViews(lookId: string, kind: ViewKind, pictures: Buffer[]) {
+      const place = and(mine.view, eq(lookView.renderId, lookId), eq(lookView.kind, kind));
+      const [before] = await db().select({ photoIds: lookView.photoIds }).from(lookView).where(place);
+      const photoIds = await Promise.all(pictures.map((picture) => saveCutout(userId, picture)));
+      const [row] = await db().update(lookView).set({ photoIds, status: "done" }).where(place).returning();
+      // Gone in the meantime, along with the account: keep nothing.
+      const unwanted = row ? (before?.photoIds ?? []) : photoIds;
+      await Promise.all(unwanted.map((id) => deletePhoto(userId, id)));
+    },
+
+    async failViews(lookId: string, kind: ViewKind) {
+      await db()
+        .update(lookView)
+        .set({ status: "failed" })
+        .where(and(mine.view, eq(lookView.renderId, lookId), eq(lookView.kind, kind)));
+    },
+
+    /** Undoes `startViews` when the budget is used up, so it doesn't count as a try. */
+    async cancelViews(lookId: string, kind: ViewKind) {
+      const place = and(mine.view, eq(lookView.renderId, lookId), eq(lookView.kind, kind));
+      await db().delete(lookView).where(and(place, eq(lookView.attempts, 1)));
+      await db()
+        .update(lookView)
+        .set({
+          status: sql`case when ${lookView.photoIds} is null then 'failed'::render_status else 'done'::render_status end`,
+          attempts: sql`${lookView.attempts} - 1`,
+        })
+        .where(place);
+    },
+
+    /** The cut-outs of a look: the person, or another view of them, and each piece that has one. */
+    async lookCutouts(id: string, viewId: string | null = null) {
       const [row] = await db()
         .select()
         .from(render)
         .where(and(mine.render, eq(render.id, id), eq(render.status, "done")));
       if (!row?.photoId) return null;
+      if (viewId && !(await this.lookViews(id)).some((v) => v.pictures.some((p) => p.id === viewId))) return null;
       const pieces = await db()
         .select({ category: garment.category, cutoutId: garment.cutoutId })
         .from(renderGarment)
@@ -412,7 +501,7 @@ export function closetOf(userId: string) {
         .where(and(eq(renderGarment.userId, userId), eq(renderGarment.renderId, id)));
       const read = (photoId: string) => readPhoto(userId, photoId, "cutout");
       return {
-        person: row.isCutout ? await read(row.photoId) : null,
+        person: row.isCutout ? await read(viewId ?? row.photoId) : null,
         pieces: await Promise.all(
           pieces.map(async ({ category, cutoutId }) => ({ category, cutout: cutoutId && (await read(cutoutId)) })),
         ),
@@ -698,8 +787,8 @@ export function closetOf(userId: string) {
         .where(eq(pictureUse.userId, userId));
     },
 
-    async photo(photoId: string) {
-      const photo = await readPhoto(userId, photoId, "full");
+    async photo(photoId: string, size: "full" | "cutout" = "full") {
+      const photo = await readPhoto(userId, photoId, size);
       if (!photo) throw new Error("Photo is missing");
       return photo;
     },

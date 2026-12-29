@@ -241,6 +241,29 @@ export const friendship = pgTable(
   ],
 );
 
+/** Extra pictures of a look: all round, or in other poses. One AI picture makes four, kept in order. */
+export const lookView = pgTable(
+  "look_view",
+  {
+    userId: uuid("user_id").notNull(),
+    renderId: uuid("render_id").notNull(),
+    kind: text("kind", { enum: ["turn", "poses"] }).notNull(),
+    status: renderStatus("status").notNull().default("running"),
+    startedAt: at("started_at").notNull().defaultNow(),
+    attempts: integer("attempts").notNull().default(1),
+    /** Still the earlier ones while new ones are being made. */
+    photoIds: uuid("photo_ids").array(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.renderId, t.kind] }),
+    foreignKey({
+      name: "look_view_render_fk",
+      columns: [t.userId, t.renderId],
+      foreignColumns: [render.userId, render.id],
+    }).onDelete("cascade"),
+  ],
+);
+
 /** AI use each day, across everyone. Kept apart from accounts, so deleting one never frees up budget. */
 export const renderTally = pgTable("render_tally", {
   day: date("day").primaryKey(),
@@ -251,6 +274,40 @@ export const renderTally = pgTable("render_tally", {
   /** Photos checked before they were saved, about $0.0005 each. */
   checks: integer("checks").notNull().default(0),
 });
+
+/** Every question to the AI: what for, how long it took and what it cost. Says nothing about who asked. */
+export const aiCall = pgTable(
+  "ai_call",
+  {
+    id: id(),
+    at: at("at").notNull().defaultNow(),
+    what: text("what").notNull(),
+    ok: boolean("ok").notNull(),
+    ms: integer("ms").notNull(),
+    /** In millionths of a dollar. */
+    cost: integer("cost").notNull(),
+  },
+  (t) => [index("ai_call_at_idx").on(t.at)],
+);
+
+/** Things that went wrong on the server. */
+export const problem = pgTable(
+  "problem",
+  {
+    id: id(),
+    at: at("at").notNull().defaultNow(),
+    /** Which part of the app, in plain words or as a route. */
+    place: text("place").notNull(),
+    message: text("message").notNull(),
+    userId: uuid("user_id").references(() => user.id, { onDelete: "set null" }),
+  },
+  (t) => [index("problem_at_idx").on(t.at)],
+);
+
+/** The days each person opened the app, and nothing about what they did. */
+export const visit = pgTable("visit", { userId: owner(), day: date("day").notNull() }, (t) => [
+  primaryKey({ columns: [t.userId, t.day] }),
+]);
 
 /** AI pictures each person has had. Goes when the account does; the shared count above doesn't. */
 export const pictureUse = pgTable("picture_use", { userId: owner().primaryKey(), n: integer("n").notNull() });

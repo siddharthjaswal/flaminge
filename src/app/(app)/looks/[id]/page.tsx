@@ -7,7 +7,6 @@ import { KeepChecking } from "@/components/keep-checking";
 import { Loading } from "@/components/logo";
 import { Photo } from "@/components/photo";
 import { PieceRow } from "@/components/piece-row";
-import { BackdropSwitch, Scene } from "@/components/scene";
 import { requireSession } from "@/lib/auth";
 import type { Look } from "@/lib/closet";
 import { env } from "@/lib/env";
@@ -15,6 +14,7 @@ import { lookName } from "@/lib/look-name";
 import { isUuid } from "@/lib/uuid";
 import { ShareLook } from "./share";
 import { TryAgain } from "./status";
+import { LookStage, ShowingProvider } from "./views";
 
 export const metadata: Metadata = { title: "Look" };
 export const maxDuration = 120;
@@ -56,51 +56,53 @@ async function LookDetail({ params }: Pick<PageProps<"/looks/[id]">, "params">) 
   }
 
   const name = lookName(look.garments);
+  // Without an AI key there's nothing to draw them with.
+  const views = look.isCutout && env.geminiApiKey ? await closet.lookViews(look.id) : [];
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">
-      {look.isCutout ? (
-        <div>
-          <Scene
+    <ShowingProvider>
+      {views.some((v) => v.state === "working") && <KeepChecking />}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">
+        {look.isCutout ? (
+          <LookStage
+            lookId={look.id}
+            name={name}
+            front={{ imageUrl: look.imageUrl, thumbUrl: look.thumbUrl }}
+            views={views}
+          />
+        ) : (
+          <Photo
             src={look.imageUrl}
             alt={`You wearing ${name}`}
-            isCutout
-            className="h-[62dvh] w-full lg:h-[calc(100dvh-13rem)] lg:min-h-120"
+            className="mx-auto h-auto max-h-[calc(100dvh-10rem)] w-auto max-w-full self-start"
           />
-          <BackdropSwitch className="mt-3" />
-        </div>
-      ) : (
-        <Photo
-          src={look.imageUrl}
-          alt={`You wearing ${name}`}
-          className="mx-auto h-auto max-h-[calc(100dvh-10rem)] w-auto max-w-full self-start"
-        />
-      )}
-      <div className="lg:pt-4">
-        <h1 className={`${screenTitle} text-balance`}>{name}</h1>
-        <p className="mt-3">
-          {look.isSample
-            ? "This is a sample layout, not a real try-on. Add a Gemini API key to see the clothes on you."
-            : "Made with AI. It shows the style, not how the size will fit."}
-        </p>
-        <Pieces look={look} />
-        <div className="mt-8 flex flex-col gap-3">
-          <Link href="/" className={primaryButton}>
-            Try another outfit
-          </Link>
-          {!look.isSample && (
-            <ShareLook
-              lookId={look.id}
-              name={name}
-              link={look.shareToken && new URL(`/s/${look.shareToken}`, env.appUrl).href}
-              kinds={[
-                ...(look.isCutout ? (["half", "full"] as const) : []),
-                ...(look.garments.every((g) => g.isCutout) ? (["clothes"] as const) : []),
-              ]}
-            />
-          )}
+        )}
+        <div className="lg:pt-4">
+          <h1 className={`${screenTitle} text-balance`}>{name}</h1>
+          <p className="mt-3">
+            {look.isSample
+              ? "This is a sample layout, not a real try-on. Add a Gemini API key to see the clothes on you."
+              : "Made with AI. It shows the style, not how the size will fit."}
+          </p>
+          <Pieces look={look} />
+          <div className="mt-8 flex flex-col gap-3">
+            <Link href="/" className={primaryButton}>
+              Try another outfit
+            </Link>
+            {!look.isSample && (
+              <ShareLook
+                lookId={look.id}
+                name={name}
+                link={look.shareToken && new URL(`/s/${look.shareToken}`, env.appUrl).href}
+                kinds={[
+                  ...(look.isCutout ? (["half", "full"] as const) : []),
+                  ...(look.garments.every((g) => g.isCutout) ? (["clothes"] as const) : []),
+                ]}
+              />
+            )}
+          </div>
         </div>
       </div>
-    </div>
+    </ShowingProvider>
   );
 }
 

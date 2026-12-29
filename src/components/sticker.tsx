@@ -11,8 +11,9 @@ type Files = { src: string; webp: File; png: File };
 
 const KIND_NAMES: Record<StickerKind, string> = { half: "Half", full: "Full", clothes: "Clothes" };
 
-export const lookStickers = (lookId: string, kinds: StickerKind[]): StickerChoice[] =>
-  kinds.map((kind) => ({ kind, src: `/looks/${lookId}/sticker/${kind}` }));
+/** `viewId` is the view of the look they want on it, or null for the look itself. */
+export const lookStickers = (lookId: string, kinds: StickerKind[], viewId: string | null): StickerChoice[] =>
+  kinds.map((kind) => ({ kind, src: `/looks/${lookId}/sticker/${kind}?${viewId ? `view=${viewId}` : ""}` }));
 
 /** Shows a sticker, and sends, copies or saves it. */
 export function Sticker({ name, choices }: { name: string; choices: StickerChoice[] }) {
@@ -25,7 +26,7 @@ export function Sticker({ name, choices }: { name: string; choices: StickerChoic
   useEffect(() => {
     let current = true;
     const get = async (type: "webp" | "png") => {
-      const response = await fetch(`${src}${type === "png" ? "?png" : ""}`);
+      const response = await fetch(type === "png" ? `${src}${src.includes("?") ? "&" : "?"}png` : src);
       if (!response.ok) throw new Error(`Sticker answered ${response.status}`);
       return new File([await response.blob()], `flamingle-${kind}.${type}`, { type: `image/${type}` });
     };
