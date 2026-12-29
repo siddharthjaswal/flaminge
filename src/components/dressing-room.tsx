@@ -22,9 +22,11 @@ type Props = {
   worn: Worn[];
   /** How many pictures still have their old background and could be cut out. */
   uncut: number;
+  /** AI pictures this person can still have, or null when there's no limit. */
+  left: number | null;
 };
 
-export function DressingRoom({ garments, body, worn, uncut }: Props) {
+export function DressingRoom({ garments, body, worn, uncut, left }: Props) {
   const of = (category: Category) => garments.filter((g) => g.category === category);
   const hasSeparates = of("top").length + of("bottom").length > 0;
   const hasOnePieces = of("one_piece").length > 0;
@@ -66,12 +68,12 @@ export function DressingRoom({ garments, body, worn, uncut }: Props) {
         <Mirror body={body} look={look} />
         <BackdropSwitch className="mt-3 hidden lg:flex" />
         <div className="mt-4 hidden lg:block">
-          <TryOn {...{ body, look, chosen, pending, error, tryOn }} />
+          <TryOn {...{ left, body, look, chosen, pending, error, tryOn }} />
         </div>
       </div>
 
       <div className="min-w-0">
-        {uncut > 0 && <CutOutOffer count={uncut} />}
+        {uncut > 0 && left !== 0 && <CutOutOffer count={uncut} />}
         {hasSeparates && hasOnePieces && (
           <Segmented
             legend="Outfit type"
@@ -113,7 +115,7 @@ export function DressingRoom({ garments, body, worn, uncut }: Props) {
       </div>
 
       <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] -mb-14 bg-ground px-5 pt-3 pb-5 lg:hidden">
-        <TryOn {...{ body, look, chosen, pending, error, tryOn }} />
+        <TryOn {...{ left, body, look, chosen, pending, error, tryOn }} />
       </div>
     </div>
   );
@@ -154,7 +156,11 @@ function Mirror({ body, look }: { body: Body | null; look?: Worn }) {
   );
 }
 
+/** Mentioned only when it's running out, so nobody is counting while they play. */
+const FEW_LEFT = 5;
+
 type TryOnProps = {
+  left: number | null;
   body: Body | null;
   look?: Worn;
   chosen: Garment[];
@@ -163,7 +169,7 @@ type TryOnProps = {
   tryOn: () => void;
 };
 
-function TryOn({ body, look, chosen, pending, error, tryOn }: TryOnProps) {
+function TryOn({ left, body, look, chosen, pending, error, tryOn }: TryOnProps) {
   return (
     <div className="mx-auto w-full max-w-md">
       <p role="alert" className={error ? `mb-2 ${alertBox}` : ""}>
@@ -177,6 +183,11 @@ function TryOn({ body, look, chosen, pending, error, tryOn }: TryOnProps) {
         <Link href="/you" className={primaryButton}>
           Add your photo to try these on
         </Link>
+      )}
+      {!error && left !== null && left <= FEW_LEFT && (
+        <p className="mt-2 text-center text-sm">
+          {left ? `${left} AI ${left === 1 ? "picture" : "pictures"} left` : "You've used all your AI pictures"}
+        </p>
       )}
     </div>
   );

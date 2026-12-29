@@ -47,6 +47,10 @@ export const env = {
   get rendersTotalPerDay() {
     return Number(process.env.RENDERS_TOTAL_PER_DAY || 200);
   },
+  /** How many AI pictures one person can have in all, or null for no limit. */
+  get picturesPerPerson() {
+    return Number(process.env.PICTURES_PER_PERSON) || null;
+  },
   /** The hard stop on spending: no more AI pictures, try-ons or cut-outs, once this many have ever been made. */
   get rendersEver() {
     return Number(process.env.RENDERS_EVER || Infinity);
@@ -58,3 +62,9 @@ export const env = {
     return Number(process.env.MAX_GARMENTS || 200);
   },
 };
+
+/** Null when there's no limit per person, or no AI to spend it on. */
+export function picturesLeft(used: number) {
+  const { picturesPerPerson, geminiApiKey } = env;
+  return picturesPerPerson && geminiApiKey ? Math.max(0, picturesPerPerson - used) : null;
+}

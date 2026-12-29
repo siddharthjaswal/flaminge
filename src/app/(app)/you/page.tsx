@@ -7,6 +7,7 @@ import { PieceRow } from "@/components/piece-row";
 import { BackdropSwitch, Scene } from "@/components/scene";
 import { ThemeSwitch } from "@/components/theme";
 import { requireSession } from "@/lib/auth";
+import { env, picturesLeft } from "@/lib/env";
 import { BodyPhotoForm, DeleteEverything, SignOut } from "./forms";
 
 export const metadata: Metadata = { title: "You" };
@@ -24,7 +25,8 @@ export default function YouPage() {
 
 async function You() {
   const { closet, email } = await requireSession();
-  const [body, garments] = await Promise.all([closet.body(), closet.garments()]);
+  const [body, garments, used] = await Promise.all([closet.body(), closet.garments(), closet.picturesUsed()]);
+  const left = picturesLeft(used);
   return (
     <>
       {body ? (
@@ -60,6 +62,19 @@ async function You() {
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {left !== null && (
+        <section className="mt-12">
+          <h2 className="text-xl font-extrabold">AI pictures</h2>
+          <p className="mt-2 text-lg">
+            {left} of {env.picturesPerPerson} left
+          </p>
+          <p className="mt-1">
+            Each new piece, each photo of you and each new look uses one. Opening a saved look is free, and one that
+            doesn&rsquo;t work is given back.
+          </p>
         </section>
       )}
 

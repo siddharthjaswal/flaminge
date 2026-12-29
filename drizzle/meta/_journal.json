@@ -22,6 +22,13 @@
       "when": 1798551970035,
       "tag": "0002_cut_outs",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798554672331,
+      "tag": "0003_picture_use",
+      "breakpoints": true
     }
   ]
 }

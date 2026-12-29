@@ -24,7 +24,7 @@ export function Cloth({ garment: { category, imageUrl, isCutout, cutout }, onRai
   const clips = category === "bottom";
   const long = clips || category === "one_piece";
   return (
-    <span className="relative block">
+    <span className="relative isolate block">
       <Hanger
         onRail={onRail}
         clips={clips}

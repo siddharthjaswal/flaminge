@@ -114,7 +114,7 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 
 - **The name:** the project is `flaminge`. The name people see is Flamingle, set in `src/lib/app.ts`.
 - **Sign-in:** signed-out visitors see `/welcome`. With Google keys in the settings it's real Google sign-in, for people on the invite list only (`INVITES_FILE`). Without keys the button starts a guest account tied to that browser, so you can try the app anywhere.
-- **Spending:** `RENDERS_PER_USER_PER_DAY`, `RENDERS_TOTAL_PER_DAY` and `RENDERS_EVER` cap the AI pictures: try-ons and cut-outs, about $0.034 each. The last one is a hard stop, and deleting an account doesn't reset it.
+- **Spending:** `RENDERS_PER_USER_PER_DAY`, `RENDERS_TOTAL_PER_DAY` and `RENDERS_EVER` cap the AI pictures: try-ons and cut-outs, about $0.034 each. `RENDERS_EVER` is a hard stop, and deleting an account doesn't reset it. `PICTURES_PER_PERSON` gives everyone a fair share.
 - **Theme:** the phone decides unless someone picks one on the You tab.
 - **Cut-outs:** one AI picture per piece and one per photo of you, each tried three times at most. The original photo is kept, it's what try-ons use, and you can go back to it.
 - **Shop links:** the shop's photo is shown before anything is saved, and the type is guessed from its name (`src/lib/guess-category.ts`). Some shops block this, so the app asks for a screenshot instead.

@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { endSession, requireSession, signInAsGuest, startGoogleSignIn } from "@/lib/auth";
 import { isCategory, type Category } from "@/lib/categories";
-import { claimPaidRender, claimRead, type Closet, type CutoutTarget, type GarmentDetails } from "@/lib/closet";
+import { claimRead, type Closet, type CutoutTarget, type GarmentDetails } from "@/lib/closet";
 import { cutOutGarment, cutOutPerson } from "@/lib/cutouts";
 import { describeGarment, type Details } from "@/lib/describe";
 import { env } from "@/lib/env";
@@ -174,9 +174,10 @@ async function cutOut(closet: Closet, targets: CutoutTarget[]): Promise<FormStat
   for (const target of targets) {
     const photoId = await closet.startCutout(target);
     if (!photoId) continue;
-    if (await claimPaidRender({ perDay: env.rendersTotalPerDay, ever: env.rendersEver })) {
+    const limited = await claimPicture(closet);
+    if (limited) {
       await closet.cancelCutout(target, photoId);
-      problem = { error: "Flamingle has made all the pictures it can for today. Your photos still work." };
+      problem = { error: limited };
       break;
     }
     jobs.push({ target, photoId });
@@ -198,13 +199,14 @@ async function runCutout(closet: Closet, target: CutoutTarget, photoId: string) 
   try {
     const photo = await closet.photo(photoId);
     const garment = target === "body" ? null : await closet.garment(target.garmentId);
-    if (target !== "body" && !garment) return; // Removed in the meantime.
+    if (target !== "body" && !garment) return await closet.refundPicture(); // Removed in the meantime.
     const picture = await trimCutout(await (garment ? cutOutGarment(photo, garment.category) : cutOutPerson(photo)));
     if (!picture) throw new Error("The background wasn't see-through");
     await closet.finishCutout(target, photoId, picture);
   } catch (error) {
     console.error("Cut-out failed:", error);
     await closet.failCutout(target, photoId);
+    await closet.refundPicture();
   }
 }
 
@@ -242,14 +244,20 @@ export async function createLook(garmentIds: string[]): Promise<FormState> {
   let renderId: string;
   if (existing) {
     renderId = existing.id;
-    if (!(await closet.retryRender(existing.id, existing.attempts))) redirect(`/looks/${renderId}`);
+    if (!(await closet.retryRender(existing.id, existing.attempts))) {
+      await closet.refundPicture(); // A double tap got here first.
+      redirect(`/looks/${renderId}`);
+    }
   } else {
     const started = await closet.startRender(
       cacheKey,
       provider.id,
       garments.map((g) => g.id),
     );
-    if (!started) redirect("/looks"); // A double tap got here first.
+    if (!started) {
+      await closet.refundPicture(); // A double tap got here first.
+      redirect("/looks");
+    }
     renderId = started;
   }
 
@@ -264,9 +272,16 @@ async function limitReached(closet: Closet, provider: TryOnProvider) {
     return "You've used all of today's try-ons. Come back tomorrow.";
   }
   if (provider.id === "sample") return null; // Free, so there's no budget to protect.
-  const used = await claimPaidRender({ perDay: env.rendersTotalPerDay, ever: env.rendersEver });
-  if (used === "ever") return "Flamingle has used up its picture budget for now. Your closet still works.";
-  if (used === "today") return "Try-ons are full for today. Come back tomorrow.";
+  return claimPicture(closet);
+}
+
+/** Pays for one AI picture out of the budget, or says why it can't. */
+async function claimPicture(closet: Closet) {
+  const { rendersTotalPerDay: perDay, rendersEver: ever, picturesPerPerson: perPerson } = env;
+  const limit = await closet.claimPicture({ perDay, ever, perPerson });
+  if (limit === "person") return `You've used all ${perPerson} of your AI pictures. Your closet and saved looks still work.`;
+  if (limit === "ever") return "Flamingle has used up its picture budget for now. Your closet still works.";
+  if (limit === "today") return "Flamingle has made all the pictures it can for today. Come back tomorrow.";
   return null;
 }
 
@@ -295,6 +310,7 @@ async function runRender({ closet, provider, renderId, bodyPhotoId, garments }: 
   } catch (error) {
     console.error(`Render ${renderId} failed:`, error);
     await closet.failRender(renderId, "The try-on didn't work this time.");
+    if (provider.id !== "sample") await closet.refundPicture();
   }
 }
 

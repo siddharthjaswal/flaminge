@@ -2,7 +2,7 @@ import "server-only";
 import { and, count, desc, eq, gte, inArray, isNull, lt, not, or, sql } from "drizzle-orm";
 import type { Category } from "./categories.ts";
 import { db } from "./db/index.ts";
-import { bodyPhoto, garment, render, renderGarment, renderTally, user } from "./db/schema.ts";
+import { bodyPhoto, garment, pictureUse, render, renderGarment, renderTally, user } from "./db/schema.ts";
 import { deleteAllPhotos, deletePhoto, photoUrl, readPhoto, saveCutout, savePhoto } from "./photos.ts";
 
 /** A render still unfinished after this long has died with its server. */
@@ -382,6 +382,44 @@ export function closetOf(userId: string) {
       return row.n;
     },
 
+    async picturesUsed() {
+      const [row] = await db().select().from(pictureUse).where(eq(pictureUse.userId, userId));
+      return row?.n ?? 0;
+    },
+
+    /**
+     * Counts one AI picture against the shared budget and this person's share, or says which is used up.
+     * The lock makes simultaneous requests take turns, so no limit can be overshot.
+     */
+    async claimPicture(limits: { perDay: number; ever: number; perPerson: number | null }) {
+      return db().transaction(async (tx) => {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext('flamingle render tally'))`);
+        const today = new Date().toISOString().slice(0, 10);
+        const rows = await tx.select().from(renderTally);
+        if (rows.reduce((sum, row) => sum + row.n, 0) >= limits.ever) return "ever" as const;
+        const [mineSoFar] = await tx.select().from(pictureUse).where(eq(pictureUse.userId, userId));
+        if (limits.perPerson !== null && (mineSoFar?.n ?? 0) >= limits.perPerson) return "person" as const;
+        if ((rows.find((row) => row.day === today)?.n ?? 0) >= limits.perDay) return "today" as const;
+        await tx
+          .insert(renderTally)
+          .values({ day: today, n: 1 })
+          .onConflictDoUpdate({ target: renderTally.day, set: { n: sql`${renderTally.n} + 1` } });
+        await tx
+          .insert(pictureUse)
+          .values({ userId, n: 1 })
+          .onConflictDoUpdate({ target: pictureUse.userId, set: { n: sql`${pictureUse.n} + 1` } });
+        return null;
+      });
+    },
+
+    /** Gives a picture back when it didn't work. The shared count keeps it, since we may still have paid. */
+    async refundPicture() {
+      await db()
+        .update(pictureUse)
+        .set({ n: sql`greatest(${pictureUse.n} - 1, 0)` })
+        .where(eq(pictureUse.userId, userId));
+    },
+
     async photo(photoId: string) {
       const photo = await readPhoto(userId, photoId, "full");
       if (!photo) throw new Error("Photo is missing");
@@ -397,25 +435,6 @@ export function closetOf(userId: string) {
 }
 
 export type Closet = ReturnType<typeof closetOf>;
-
-/**
- * Counts one AI picture against the shared budget, or says which limit is used up.
- * The lock makes simultaneous requests take turns, so the limit can't be overshot.
- */
-export async function claimPaidRender(limits: { perDay: number; ever: number }) {
-  return db().transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('flamingle render tally'))`);
-    const today = new Date().toISOString().slice(0, 10);
-    const rows = await tx.select().from(renderTally);
-    if (rows.reduce((sum, row) => sum + row.n, 0) >= limits.ever) return "ever" as const;
-    if ((rows.find((row) => row.day === today)?.n ?? 0) >= limits.perDay) return "today" as const;
-    await tx
-      .insert(renderTally)
-      .values({ day: today, n: 1 })
-      .onConflictDoUpdate({ target: renderTally.day, set: { n: sql`${renderTally.n} + 1` } });
-    return null;
-  });
-}
 
 /** Counts one photo reading. These cost next to nothing, so one daily limit is enough. */
 export async function claimRead(perDay: number) {

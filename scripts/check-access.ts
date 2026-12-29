@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
-import { claimPaidRender, claimRead, closetOf } from "../src/lib/closet.ts";
+import { claimRead, closetOf } from "../src/lib/closet.ts";
 import { db } from "../src/lib/db/index.ts";
 import { garment, render, renderGarment, renderTally, user } from "../src/lib/db/schema.ts";
 import { env } from "../src/lib/env.ts";
@@ -149,17 +149,35 @@ try {
 
   // The spending limits hold even when everyone taps at once, and across days.
   await db().delete(renderTally);
-  const limits = { perDay: 5, ever: 8 };
-  const claims = await Promise.all(Array.from({ length: 8 }, () => claimPaidRender(limits)));
+  const limits = { perDay: 5, ever: 8, perPerson: null };
+  const claims = await Promise.all(Array.from({ length: 8 }, () => b.closet.claimPicture(limits)));
   assert.equal(claims.filter((c) => c === null).length, 5, "The daily limit was overshot");
   assert.equal(claims.filter((c) => c === "today").length, 3);
   await db().insert(renderTally).values({ day: "2020-01-01", n: 3 });
-  assert.equal(await claimPaidRender({ perDay: 100, ever: 8 }), "ever", "The overall limit was ignored");
-  assert.equal(await claimPaidRender({ perDay: 100, ever: 9 }), null);
+  assert.equal(await b.closet.claimPicture({ perDay: 100, ever: 8, perPerson: null }), "ever", "The overall limit was ignored");
+  assert.equal(await b.closet.claimPicture({ perDay: 100, ever: 9, perPerson: null }), null);
 
   assert.equal(await claimRead(1), true);
   assert.equal(await claimRead(1), false, "The reading limit was ignored");
-  assert.equal(await claimPaidRender({ perDay: 100, ever: 10 }), null, "Reading photos used up the picture budget");
+  assert.equal(await b.closet.claimPicture({ perDay: 100, ever: 10, perPerson: null }), null, "Reading photos used up the picture budget");
+
+  // One person's share runs out for them alone, even when they tap many times at once.
+  await db().delete(renderTally);
+  const c = await person();
+  const share = { perDay: 100, ever: 100, perPerson: 4 };
+  const taps = await Promise.all(Array.from({ length: 9 }, () => c.closet.claimPicture(share)));
+  assert.equal(taps.filter((t) => t === null).length, 4, "One person got more than their share");
+  assert.equal(taps.filter((t) => t === "person").length, 5);
+  assert.equal(await c.closet.picturesUsed(), 4);
+  await c.closet.refundPicture();
+  assert.equal(await c.closet.claimPicture(share), null, "A refund didn't give a picture back");
+  assert.equal(await c.closet.claimPicture(share), "person");
+  const d = await person();
+  await d.closet.refundPicture();
+  assert.equal(await d.closet.picturesUsed(), 0, "A refund went below zero or to the wrong person");
+  assert.equal(await d.closet.claimPicture(share), null, "Someone else's use counted against them");
+  assert.equal((await db().select().from(renderTally))[0].n, 6, "The shared count is off");
+  await Promise.all([c, d].map((p) => p.closet.deleteEverything()));
 
   console.log("Access rules and spending limits hold.");
 } finally {

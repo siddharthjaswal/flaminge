@@ -6,7 +6,7 @@ import { Hanger } from "@/components/hanger";
 import { Loading } from "@/components/logo";
 import { Sunset } from "@/components/sunset";
 import { requireSession } from "@/lib/auth";
-import { env } from "@/lib/env";
+import { env, picturesLeft } from "@/lib/env";
 
 // Try-ons started here finish after the response is sent, within this limit.
 export const maxDuration = 120;
@@ -21,11 +21,12 @@ export default function ClosetPage() {
 
 async function Closet() {
   const { closet } = await requireSession();
-  const [garments, body, looks, uncut] = await Promise.all([
+  const [garments, body, looks, uncut, used] = await Promise.all([
     closet.garments(),
     closet.body(),
     closet.looks(),
     closet.uncut(),
+    closet.picturesUsed(),
   ]);
   if (garments.length) {
     // Only looks made from the current photo, or an old haircut would show up in the mirror.
@@ -36,7 +37,7 @@ async function Closet() {
     );
     // Next.js keeps visited pages alive, so remount when the closet changes or old picks would linger.
     const key = garments.map((g) => g.id).join();
-    return <DressingRoom key={key} {...{ garments, body, worn }} uncut={env.geminiApiKey ? uncut.length : 0} />;
+    return <DressingRoom key={key} {...{ garments, body, worn }} uncut={env.geminiApiKey ? uncut.length : 0} left={picturesLeft(used)} />;
   }
 
   return (

@@ -167,6 +167,9 @@ export const renderTally = pgTable("render_tally", {
   reads: integer("reads").notNull().default(0),
 });
 
+/** AI pictures each person has had. Goes when the account does; the shared count above doesn't. */
+export const pictureUse = pgTable("picture_use", { userId: owner().primaryKey(), n: integer("n").notNull() });
+
 /** Both links include the owner, so the database itself refuses a look made of someone else's clothes. */
 export const renderGarment = pgTable(
   "render_garment",
