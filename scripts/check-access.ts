@@ -7,9 +7,10 @@ import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
+import { tidyAfterRestart } from "../src/lib/after-restart.ts";
 import { claimCheck, claimRead, closetOf, openPoll, sharedLook } from "../src/lib/closet.ts";
 import { db } from "../src/lib/db/index.ts";
-import { friendInvite, garment, problem, render, renderGarment, renderTally, user } from "../src/lib/db/schema.ts";
+import { friendInvite, garment, pictureUse, problem, render, renderGarment, renderTally, user } from "../src/lib/db/schema.ts";
 import { env } from "../src/lib/env.ts";
 import { noteVisit, overview, report } from "../src/lib/monitor.ts";
 import { readPhoto } from "../src/lib/photos.ts";
@@ -571,6 +572,23 @@ try {
   assert.equal(await rival.closet.garment(third.copyId), null);
   assert.equal(await readPhoto(rival.id, thirdPicture, "cutout"), null, "A copy outlived the account");
   await Promise.all([taker, rival, outsider].map((x) => x.closet.deleteEverything()));
+
+  // A restart in the middle of a picture: said at once, not counted, and the picture comes back.
+  const unlucky = await person();
+  const shirt = await unlucky.closet.addGarment({ name: "Shirt", category: "top" }, jpeg);
+  const sleeve = await unlucky.closet.addGarment({ name: "Sleeve", category: "top" }, jpeg);
+  await db().insert(pictureUse).values({ userId: unlucky.id, n: 3 });
+  const stuck = (await unlucky.closet.startRender("stuck", "gemini", [shirt]))!;
+  await unlucky.closet.markRunning(stuck);
+  await unlucky.closet.startCutout({ garmentId: sleeve });
+  await tidyAfterRestart(new Date(Date.now() - 60_000));
+  assert.equal((await unlucky.closet.looks(stuck))[0].state, "working", "Work that started after the restart was stopped");
+  await tidyAfterRestart(new Date(Date.now() + 1000));
+  assert.equal((await unlucky.closet.looks(stuck))[0].state, "failed");
+  assert.ok((await unlucky.closet.findRender("stuck"))!.retryable);
+  assert.equal(await unlucky.closet.picturesUsed(), 2, "A picture lost to a restart was still charged");
+  assert.equal((await unlucky.closet.uncut()).length, 2, "A cut-out lost to a restart isn't offered again");
+  await unlucky.closet.deleteEverything();
 
   // Votes: only on your own finished looks, one per browser, and gone when they're ended or a look is deleted.
   const [asker, other] = await Promise.all([person(), person()]);

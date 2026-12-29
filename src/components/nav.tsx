@@ -47,7 +47,7 @@ function TabLink({ href, label, pathname }: TabProps & { pathname: string }) {
   const current =
     href === "/"
       ? pathname === "/" || /^\/(clothes|diary)/.test(pathname)
-      : pathname.startsWith(href) || (href === "/ideas" && pathname.startsWith("/packing")) || (href === "/looks" && /^\/(together|events)/.test(pathname)) || (href === "/you" && /^\/(people|join)/.test(pathname));
+      : pathname.startsWith(href) || (href === "/ideas" && pathname.startsWith("/packing")) || (href === "/looks" && /^\/(together|events)/.test(pathname)) || (href === "/you" && /^\/(people|join|borrowing)/.test(pathname));
   return (
     <li className="flex-1 lg:flex-none">
       <Link

@@ -235,7 +235,7 @@ pnpm test:access   # proves nobody can peek in your closet
 Gorgeous, yes. Finished, no. Before letting real people in:
 
 - [ ] Have a lawyer check the privacy page (`src/app/privacy`), and set `CONTACT_EMAIL` so people can reach you.
-- [ ] Move try-ons from `after()` to a job queue, so a server restart can't drop one.
+- [ ] Move try-ons from `after()` to a job queue, so a server restart can't drop one. For now a dropped one says so straight away and doesn't cost a picture.
 - [ ] Set a budget alert with the AI provider too, in case the app's own limits ever fail.
 - [ ] Give it a web address of its own, before too many people save the old one to their home screens.
 - [ ] Copy the nightly backups somewhere other than the server itself.
