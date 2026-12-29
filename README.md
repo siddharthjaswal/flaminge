@@ -49,7 +49,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
     <td valign="top">
       <img src=".github/readme/icon-looks.svg" width="44" alt=""><br>
       <b>Knows what to wear</b><br>
-      Tell it the occasion and it lays out three outfits from your own clothes. Looks are saved, and the same one is never paid for twice. Send one to the group chat as a sticker, or as a link you can switch off. We respect a repeat. We don't bill for it.
+      Tell it the occasion and it lays out three outfits from your own clothes. Send an outfit to the group chat as a sticker, before or after you try it on. Looks are saved, and the same one is never paid for twice. We respect a repeat. We don't bill for it.
     </td>
     <td valign="top">
       <img src=".github/readme/icon-lock.svg" width="44" alt=""><br>
@@ -72,7 +72,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
   <img src=".github/readme/phone-ideas.webp" width="31%" alt="An outfit idea for a festival: the kurta, cream trousers and embroidered juttis laid out flat.">
 </p>
 <p align="center">
-  <img src=".github/readme/phone-looks.webp" width="31%" alt="Saved looks at night: a teal shirt and cream trousers in front of a neon sunset.">
+  <img src=".github/readme/phone-sticker.webp" width="31%" alt="Sending a look as a sticker: a cut-out from the waist up with a white edge, ready for WhatsApp.">
   &nbsp;
   <img src=".github/readme/phone-wishlist.webp" width="31%" alt="A wishlist with a green dress and a denim jacket, each shown on the person before buying.">
   &nbsp;
@@ -130,7 +130,7 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 - **Shop links:** the shop's photo is shown before anything is saved, and the type is guessed from its name (`src/lib/guess-category.ts`). Some shops block this, so the app asks for a screenshot instead.
 - **Ideas:** the stylist only answers with numbers from your own list of clothes, so it can't invent any. Anything that can't be worn, such as two tops, is dropped. Asking is free; trying one on uses a picture.
 - **Wishlist:** wishes are pieces with `wished` set. They keep the shop's photo, and get cut out when they're bought.
-- **Stickers:** from any look, or from an outfit idea before it's been tried on. Made on request as see-through 512 px squares with a white edge, under 100 KB, which is what WhatsApp and Telegram ask for. Websites can't install WhatsApp sticker packs, so people send the file or save it and tap Create in WhatsApp.
+- **Stickers:** from any look, or from an outfit idea before it's been tried on. Made on request as see-through 512 px squares with a white edge, under 100 KB, which is what WhatsApp and Telegram ask for. Sent from a phone's share menu, it arrives in WhatsApp as a sticker. Websites can't install whole sticker packs there.
 - **Shared looks:** off until someone makes a link. The page at `/s/…` needs no account, shows the look and what's in it, never says who it is, and stops working the moment sharing is switched off.
 - **Shared closets:** a one-time link, good for 7 days, joins two closets once the other person agrees. Friends see clothes and wishes. Photos of people, looks and the original photo behind a cut-out are never served to them, and `pnpm test:access` checks that.
 - **Data:** screens and actions only get a closet that belongs to the signed-in person. Lint stops them reaching the database directly, and the database refuses looks made of someone else's clothes.
@@ -186,9 +186,8 @@ Gorgeous, yes. Finished, no. Before letting real people in:
 - [ ] Have a lawyer check the privacy page (`src/app/privacy`), and set `CONTACT_EMAIL` so people can reach you.
 - [ ] Move try-ons from `after()` to a job queue, so a server restart can't drop one.
 - [ ] Set a budget alert with the AI provider too, in case the app's own limits ever fail.
-- [ ] Give it a domain. A plain server address has no HTTPS, so photos and passwords travel in the open.
+- [ ] Give it a web address of its own, before too many people save the old one to their home screens.
 - [ ] Copy the nightly backups somewhere other than the server itself.
-- [ ] Use a paid-tier Gemini key. Google uses free-tier content to improve its products, and nobody agreed to model for that.
 
 One more thing: a look shows you the style, not the fit. Flamingle can't tell you whether the zip will close. That's between you and the zip.
 
