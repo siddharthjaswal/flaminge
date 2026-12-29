@@ -69,12 +69,12 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
   &nbsp;
   <img src=".github/readme/phone-closet.webp" width="31%" alt="The same kurta in the closet: flat, front-on and on a hanger, and worn with jeans in the mirror above.">
   &nbsp;
-  <img src=".github/readme/phone-looks.webp" width="31%" alt="Saved looks at night: a teal shirt and cream trousers in front of a neon sunset.">
+  <img src=".github/readme/phone-ideas.webp" width="31%" alt="An outfit idea for a festival: the kurta, cream trousers and embroidered juttis laid out flat.">
 </p>
 <p align="center">
-  <img src=".github/readme/phone-wishlist.webp" width="31%" alt="A wishlist with a green dress and a denim jacket, each shown on the person before buying.">
+  <img src=".github/readme/phone-looks.webp" width="31%" alt="Saved looks at night: a teal shirt and cream trousers in front of a neon sunset.">
   &nbsp;
-  <img src=".github/readme/phone-missing.webp" width="31%" alt="What your closet is missing: jeans, flats and a denim jacket, each with the clothes they would go with.">
+  <img src=".github/readme/phone-wishlist.webp" width="31%" alt="A wishlist with a green dress and a denim jacket, each shown on the person before buying.">
   &nbsp;
   <img src=".github/readme/phone-shared.webp" width="31%" alt="A partner's shared closet, with their tops and jeans on rails.">
 </p>
@@ -103,7 +103,7 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 
 | Looking for | It's in |
 | --- | --- |
-| Screens | `src/app` (`welcome`, and `(app)` for closet, add, looks, you) |
+| Screens | `src/app` (`welcome`, and `(app)` for closet, ideas, wishlist, looks, you) |
 | Everything that changes data | `src/app/actions.ts` |
 | Try-on models | `src/lib/tryon`, chosen in `index.ts` |
 | Cut-outs of clothes and people | `src/lib/cutouts.ts` |
