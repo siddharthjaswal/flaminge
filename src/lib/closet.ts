@@ -28,6 +28,7 @@ import {
   render,
   renderGarment,
   renderTally,
+  suitcase,
   together,
   togetherMember,
   turnedDown,
@@ -107,6 +108,8 @@ export type Garment = {
   tag: string | null;
 };
 export type Wish = Garment & { sourceUrl: string | null; /** Set when it's a friend's. */ owner: { id: string; name: string } | null };
+/** What they're taking on a trip, with what has left the closet since taken out. */
+export type Suitcase = { looks: string[][]; garmentIds: string[]; packed: string[] };
 export type Loan = {
   id: string;
   state: "asked" | "lent";
@@ -605,6 +608,44 @@ export function closetOf(userId: string) {
       await db()
         .delete(diary)
         .where(and(eq(diary.userId, userId), eq(diary.id, entryId)));
+    },
+
+    async suitcase(): Promise<Suitcase | null> {
+      const [row] = await db().select().from(suitcase).where(eq(suitcase.userId, userId));
+      if (!row) return null;
+      const still = new Set((await garmentsWhere(row.garmentIds)).filter((g) => !g.wished).map((g) => g.id));
+      const here = (ids: string[]) => ids.filter((id) => still.has(id));
+      // A look that has lost a piece isn't the look they chose, but the rest of it is still coming along.
+      return still.size
+        ? { looks: row.looks.filter((ids) => ids.every((id) => still.has(id))), garmentIds: here(row.garmentIds), packed: here(row.packed) }
+        : null;
+    },
+
+    /** Starts a new suitcase, or changes the one there is. What was already in it and is still coming stays ticked. */
+    async packSuitcase(looks: string[][], extras: string[]) {
+      const garmentIds = [...new Set([...looks.flat(), ...extras])];
+      const own = garmentIds.length ? await garmentsWhere(garmentIds) : [];
+      if (!own.length || own.length !== garmentIds.length || own.some((g) => g.wished)) return false;
+      const packed = ((await this.suitcase())?.packed ?? []).filter((id) => garmentIds.includes(id));
+      const next = { looks, garmentIds, packed, at: new Date() };
+      await db().insert(suitcase).values({ userId, ...next }).onConflictDoUpdate({ target: suitcase.userId, set: next });
+      return true;
+    },
+
+    /** Ticks one piece off, or takes it out again. */
+    async tickPacked(garmentId: string, inside: boolean) {
+      await db()
+        .update(suitcase)
+        .set({
+          packed: inside
+            ? sql`array_append(array_remove(${suitcase.packed}, ${garmentId}::uuid), ${garmentId}::uuid)`
+            : sql`array_remove(${suitcase.packed}, ${garmentId}::uuid)`,
+        })
+        .where(and(eq(suitcase.userId, userId), sql`${garmentId}::uuid = any(${suitcase.garmentIds})`));
+    },
+
+    async emptySuitcase() {
+      await db().delete(suitcase).where(eq(suitcase.userId, userId));
     },
 
     /** What they've shown they like: hearts, outfits worn more than once, and suggestions turned down. */

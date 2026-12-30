@@ -772,6 +772,28 @@ export async function savePick(garmentIds: string[], occasion: Occasion, weather
   return null;
 }
 
+/** Settles what's coming on a trip: the looks they kept, and anything else to bring. */
+export async function packSuitcase(looks: string[][], extras: string[]): Promise<FormState> {
+  const { closet } = await requireSession();
+  const ids = (list: unknown) => (Array.isArray(list) ? list.map(String).filter(isUuid) : []);
+  const kept = (Array.isArray(looks) ? looks : []).slice(0, 30).map((look) => ids(look).slice(0, 12)).filter((look) => look.length);
+  if (!(await closet.packSuitcase(kept, ids(extras).slice(0, 100)))) return { error: "Something in there has left your closet. Go back a step and look again." };
+  refresh();
+  return null;
+}
+
+export async function tickPacked(garmentId: string, inside: boolean) {
+  const { closet } = await requireSession();
+  if (isUuid(garmentId)) await closet.tickPacked(garmentId, Boolean(inside));
+  refresh();
+}
+
+export async function emptySuitcase() {
+  const { closet } = await requireSession();
+  await closet.emptySuitcase();
+  refresh();
+}
+
 /** "Not for me" on a suggestion. Gives back an id, to undo it with. */
 export async function turnDown(garmentIds: string[]): Promise<string | null> {
   const { closet } = await requireSession();

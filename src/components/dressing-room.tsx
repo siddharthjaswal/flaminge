@@ -4,14 +4,11 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { createLook, cutOutEverything } from "@/app/actions";
 import { lastWorn, type Entry } from "@/lib/style/diary";
-import { canLay } from "@/lib/style/dress";
 import { topPicks } from "@/lib/style/picks";
 import type { StylePiece } from "@/lib/style/score";
 import { learn, type Opinions } from "@/lib/style/taste";
 import { useWeather } from "@/lib/weather";
 import { useToday } from "./use-today";
-import { guessType } from "@/lib/clothing-types";
-import { setQuickPreview, useQuickPreview } from "@/lib/quick-preview";
 import { CATEGORIES, type Category } from "@/lib/categories";
 import type { Body, Garment, Wish } from "@/lib/closet";
 import { coversYou, toggle } from "@/lib/outfit";
@@ -119,7 +116,7 @@ export function DressingRoom({ garments, body, worn, trying, start, uncut, piece
       {making && <KeepChecking />}
 
       <div className="mt-4 lg:sticky lg:top-6 lg:mt-0 lg:self-start">
-        <Mirror body={body} look={look} wearing={chosen} dressMe={canDress ? dressMe : undefined} />
+        <Mirror body={body} look={look} dressMe={canDress ? dressMe : undefined} />
         <BackdropSwitch className="mt-3 hidden lg:flex" />
         <div className="mt-4 hidden lg:block">
           <TryOn {...{ left, body, look, chosen, pending, error, tryOn }} />
@@ -191,12 +188,10 @@ export function DressingRoom({ garments, body, worn, trying, start, uncut, piece
   );
 }
 
-/** You, wearing the outfit: the finished look if there is one, or a quick preview that keeps up with the rails. */
-type MirrorProps = { body: Body | null; look?: Worn; wearing: Garment[]; /** Left out when there isn't a whole outfit to be made. */ dressMe?: () => void };
+/** You, wearing the outfit if it has been tried on before. */
+type MirrorProps = { body: Body | null; look?: Worn; /** Left out when there isn't a whole outfit to be made. */ dressMe?: () => void };
 
-function Mirror({ body, look, wearing, dressMe }: MirrorProps) {
-  const [dressed, setDressed] = useState(false);
-  const preview = useQuickPreview();
+function Mirror({ body, look, dressMe }: MirrorProps) {
   const wide = "w-full lg:h-[min(36rem,calc(100dvh-17.5rem))]";
   if (!body) {
     return (
@@ -217,8 +212,6 @@ function Mirror({ body, look, wearing, dressMe }: MirrorProps) {
         alt={look ? "You in this outfit" : "You"}
         isCutout={shown.isCutout}
         className={size}
-        wearing={look || !preview ? undefined : wearing}
-        onDressed={setDressed}
       />
       {dressMe && (
         <button
@@ -230,24 +223,6 @@ function Mirror({ body, look, wearing, dressMe }: MirrorProps) {
             <path d="M4 7h3.5c5 0 5 10 10 10H20M4 17h3.5c1.6 0 2.7-1 3.5-2.3M13.5 9.3C14.3 8 15.5 7 17.5 7H20M17.5 4.5 20 7l-2.5 2.5M17.5 14.5 20 17l-2.5 2.5" />
           </svg>
           Dress me
-        </button>
-      )}
-      {!look && preview && shown.isCutout && !canLay(wearing.map((g) => ({ category: g.category, type: g.type ?? guessType(g.name)?.id ?? null }))) && (
-        <p className="absolute top-3 right-3 rounded-pill bg-ground px-3 py-1 text-sm">Try it on to see it draped</p>
-      )}
-      {!look && shown.isCutout && wearing.length > 0 && (dressed || !preview) && (
-        <button
-          type="button"
-          aria-pressed={preview}
-          onClick={() => setQuickPreview(!preview)}
-          className="absolute top-1 right-1 min-h-11 px-2 text-sm"
-        >
-          <span className="flex items-center gap-1.5 rounded-pill bg-ground px-3 py-1">
-            Quick preview
-            <span aria-hidden className="font-semibold">
-              {preview ? "on" : "off"}
-            </span>
-          </span>
         </button>
       )}
       {!look && body.cutout === "working" && (

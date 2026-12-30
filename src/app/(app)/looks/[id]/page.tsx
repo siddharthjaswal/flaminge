@@ -8,7 +8,6 @@ import { KeepChecking } from "@/components/keep-checking";
 import { LongWait } from "@/components/long-wait";
 import { Loading } from "@/components/logo";
 import { Photo } from "@/components/photo";
-import { Scene } from "@/components/scene";
 import { PieceRow } from "@/components/piece-row";
 import { requireSession } from "@/lib/auth";
 import type { Look } from "@/lib/closet";
@@ -41,7 +40,6 @@ async function LookDetail({ params }: Pick<PageProps<"/looks/[id]">, "params">) 
   if (!look) notFound();
 
   if (look.state === "working") {
-    const body = await closet.body();
     return (
       <>
         <KeepChecking />
@@ -50,11 +48,7 @@ async function LookDetail({ params }: Pick<PageProps<"/looks/[id]">, "params">) 
           usual={20}
           steps={["Taking your clothes off the rail", "Doing up the buttons", "Smoothing the creases", "Fixing the light", "One last look in the mirror"]}
           late="Taking longer than usual. You don't have to wait here: it'll be under Looks when it's done."
-        >
-          {body?.isCutout && look.garments.length > 0 && (
-            <Scene src={body.imageUrl} alt="You" isCutout wearing={look.garments} className="h-[48dvh] w-full max-w-md" />
-          )}
-        </LongWait>
+        />
       </>
     );
   }

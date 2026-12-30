@@ -49,7 +49,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
     <td valign="top">
       <img src=".github/readme/icon-looks.svg" width="44" alt=""><br>
       <b>Knows what to wear</b><br>
-      Tap "Dress me" and it does, on your own photo, before you've blinked. Say where you're going and it picks from your own clothes. Every piece shows ways to wear it, and every wish admits how much of your closet it goes with. Can't decide? Compare a few and let the group chat vote.
+      Tap "Dress me" and it picks an outfit off the rails before you've blinked. Say where you're going and it picks from your own clothes. Every piece shows ways to wear it, and every wish admits how much of your closet it goes with. Can't decide? Compare a few and let the group chat vote.
     </td>
     <td valign="top">
       <img src=".github/readme/icon-lock.svg" width="44" alt=""><br>
@@ -71,7 +71,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
     <td valign="top">
       <img src=".github/readme/icon-diary.svg" width="44" alt=""><br>
       <b>Remembers so you don't</b><br>
-      A diary of what you wore and what's planned, a whole week of outfits in one tap, what each wear has cost, and which pieces are sulking at the back. Going away? The suitcase packs itself, with the fewest pieces that cover it.
+      A diary of what you wore and what's planned, a whole week of outfits in one tap, what each wear has cost, and which pieces are sulking at the back. Going away? Tap what might come, keep the looks you like, and tick things off as they go in the suitcase.
     </td>
     <td valign="top">
       <img src=".github/readme/icon-sticker.svg" width="44" alt=""><br>
@@ -95,7 +95,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
   <img src=".github/readme/phone-closet.webp" width="31%" alt="The same kurta in the closet: flat, front-on and on a hanger, and worn with jeans in the mirror above.">
 </p>
 <p align="center">
-  <img src=".github/readme/phone-ideas.webp" width="31%" alt="An outfit idea shown straight away on the person's own photo: the kurta with cream trousers and embroidered juttis.">
+  <img src=".github/readme/phone-ideas.webp" width="31%" alt="An outfit idea laid out flat: the kurta with cream trousers and embroidered juttis.">
   &nbsp;
   <img src=".github/readme/phone-views.webp" width="31%" alt="A green dress seen from the side, with small pictures of the other views underneath.">
   &nbsp;
@@ -176,10 +176,9 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 - **Labels:** every piece has a type, such as "Oversized T-Shirt". Names, brands and sizes are put into one style when they're saved, so "OVERSIZED TEE" and "size medium" don't survive. AI may add the missing spaces to a brand but can't change its letters.
 - **Shop links:** the shop's photo is shown before anything is saved, and the type is guessed from its name (`src/lib/guess-category.ts`). Some shops block this, so the app asks for a screenshot instead.
 - **Style engine:** `src/lib/style` works out each piece's colours from its pixels, knows how dressy and warm each kind is, and scores whole outfits. It runs in the browser, so picks change as you tap and cost nothing. "What your closet is missing" puts each thing on a shop's shelf into the closet for a moment and counts the outfits it adds. It learns from hearts, from what gets worn again, and from "Not for me".
-- **Quick preview:** as you slide the rails, the mirror lays each cut-out over your photo, in the browser and in a few milliseconds. `src/lib/style/dress.ts` finds the neck, waist and feet in the outline. The AI picture replaces it once you ask for one.
 - **Borrowing:** a friend's piece is tried on and borrowed as a copy of its cut-out, so the borrower's closet, picks and looks all work with it. Only the owner can say yes, one person has it at a time, and the copies go when the piece, the friendship or the account does.
 - **Event rooms:** friends only, and each has to say yes. People in a room see first names and the clothes picked for it, never a closet, a photo or a look. Suggestions know a few customs, like yellow for a haldi, and leave a bright colour to whoever picked it first.
-- **Diary and packing:** the diary holds days in the person's own time zone, tells the picks what was worn lately, and works out what each wear has cost. Packing looks for outfits that share pieces, since every new one takes up room.
+- **Diary and packing:** the diary holds days in the person's own time zone, tells the picks what was worn lately, and works out what each wear has cost. Packing starts from pieces someone picked, or picks the fewest that cover the trip, and remembers what is already in the case.
 - **Sizes:** the best evidence wins: what they already own in that brand, then their usual size, then their measurements against a middle-of-the-road chart. Measurements stay on the server, apart from height, which goes along for looks together.
 - **Ideas:** the AI stylist is for anything more particular. It only answers with numbers from your own list of clothes, so it can't invent any. Anything that can't be worn, such as two tops, is dropped. Asking is free; trying one on uses a picture.
 - **Wishlist:** wishes are pieces with `wished` set. They keep the shop's photo, and get cut out when they're bought.

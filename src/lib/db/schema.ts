@@ -163,6 +163,18 @@ export const diary = pgTable(
   (t) => [index("diary_user_day_idx").on(t.userId, t.day)],
 );
 
+/** What someone is taking on a trip. One at a time: packing the next one starts afresh. */
+export const suitcase = pgTable("suitcase", {
+  userId: owner().primaryKey(),
+  /** The looks they kept, each a list of garment ids. */
+  looks: jsonb("looks").$type<string[][]>().notNull(),
+  /** Everything to take: what's in the looks, and anything brought along besides. */
+  garmentIds: uuid("garment_ids").array().notNull(),
+  /** The ones already in the case. */
+  packed: uuid("packed").array().notNull().default(sql`'{}'`),
+  at: at("at").notNull().defaultNow(),
+});
+
 /** Suggestions someone turned down, so they don't come back. */
 export const turnedDown = pgTable(
   "turned_down",

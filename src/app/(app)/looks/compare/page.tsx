@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { quietButton, screenTitle } from "@/components/button";
 import { KeepChecking } from "@/components/keep-checking";
-import { HangerRail, Working } from "@/components/loaders";
+import { HangerRail } from "@/components/loaders";
 import { Loading } from "@/components/logo";
 import { Heart } from "@/components/look-buttons";
 import { BackdropSwitch, Scene } from "@/components/scene";
@@ -33,7 +33,7 @@ async function Compare({ searchParams }: Pick<PageProps<"/looks/compare">, "sear
   const { ids, missed } = await searchParams;
   const { closet } = await requireSession();
   const wanted = String(ids ?? "").split(",").filter(isUuid).slice(0, MOST_AT_ONCE);
-  const [body, looks] = await Promise.all([closet.body(), Promise.all(wanted.map((id) => closet.looks(id))).then((all) => all.flat())]);
+  const looks = (await Promise.all(wanted.map((id) => closet.looks(id)))).flat();
   if (!looks.length) notFound();
   const finished = looks.filter((look) => look.state === "done" && look.imageUrl).map((look) => look.id);
   // A vote is a public link too.
@@ -67,11 +67,6 @@ async function Compare({ searchParams }: Pick<PageProps<"/looks/compare">, "sear
                     <Scene src={look.imageUrl} alt="" isCutout={look.isCutout} className="aspect-[3/5] w-full" />
                   </Link>
                   <Heart lookId={look.id} name={name} on={look.favourite} className="absolute top-2 right-2" />
-                </div>
-              ) : look.state === "working" && body?.isCutout ? (
-                <div className="relative">
-                  <Scene src={body.imageUrl} alt="You" isCutout wearing={look.garments} className="aspect-[3/5] w-full opacity-70" />
-                  <Working>Getting dressed</Working>
                 </div>
               ) : (
                 <div className="flex aspect-[3/5] w-full items-center justify-center bg-panel px-3 text-center">

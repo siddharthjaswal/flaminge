@@ -29,6 +29,11 @@ body {
   outline-offset: 3px;
 }
 
+/* Places the page moves the keyboard to, which can't be pressed. A frame around half the screen says nothing. */
+:is(main, section, div, ul, h1, h2)[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
 button:not(:disabled),
 summary {
   cursor: pointer;

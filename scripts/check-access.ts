@@ -567,6 +567,26 @@ try {
   const second = (await taker.closet.tryPiece(owner.id, shawl))!;
   await owner.closet.unfriend(taker.id);
   assert.equal(await taker.closet.garment(second.copyId), null, "A copy outlived the friendship");
+  // The suitcase: your own clothes, seen by nobody else, and it copes with what leaves the closet.
+  const [packer, thief] = await Promise.all([person(), person()]);
+  const [polo, slacks, beret] = await Promise.all(["Tee", "Jean", "Cap"].map((name) => packer.closet.addGarment({ name, category: "top" }, jpeg)));
+  assert.equal(await thief.closet.packSuitcase([[polo, slacks]], []), false, "Someone packed another person's clothes");
+  assert.equal(await packer.closet.packSuitcase([], []), false);
+  assert.ok(await packer.closet.packSuitcase([[polo, slacks]], [beret]));
+  await thief.closet.tickPacked(polo, true);
+  assert.deepEqual((await packer.closet.suitcase())!.packed, [], "Someone else ticked things off");
+  for (const [id, inside] of [[polo, true], [polo, true], [beret, true], [beret, false]] as const) await packer.closet.tickPacked(id, inside);
+  assert.deepEqual((await packer.closet.suitcase())!.packed, [polo]);
+  assert.equal(await thief.closet.suitcase(), null);
+  await thief.closet.emptySuitcase();
+  assert.ok(await packer.closet.packSuitcase([[polo]], [beret]));
+  assert.deepEqual((await packer.closet.suitcase())!.packed, [polo], "Changing the plan unpacked everything");
+  await packer.closet.removeGarment(polo);
+  assert.deepEqual(await packer.closet.suitcase(), { looks: [], garmentIds: [beret], packed: [] });
+  await packer.closet.emptySuitcase();
+  assert.equal(await packer.closet.suitcase(), null);
+  await Promise.all([packer, thief].map((x) => x.closet.deleteEverything()));
+
   // Public links: not for a look with a friend's piece until it's lent, and no way around that.
   const [giver2, wearer] = await Promise.all([person(), person()]);
   await wearer.closet.acceptInvite((await giver2.closet.inviteFriend("bestie"))!);

@@ -8,7 +8,6 @@ import { Segmented } from "@/components/segmented";
 import { useToday } from "@/components/use-today";
 import type { Garment, Look } from "@/lib/closet";
 import { OCCASIONS, WEATHERS, type Ask, type Occasion, type Weather } from "@/lib/occasions";
-import { setQuickPreview, useQuickPreview } from "@/lib/quick-preview";
 import { saveWeather, useWeather } from "@/lib/weather";
 import { lastWorn, type Entry } from "@/lib/style/diary";
 import { topPicks } from "@/lib/style/picks";
@@ -23,7 +22,6 @@ type Props = {
   /** Looks in the photo they use now, so a pick already tried on shows them wearing it. */
   looks: Look[];
   hasPhoto: boolean;
-  bodyUrl: string | null;
   last: Ask | null;
   shown: string;
   diary: Entry[];
@@ -36,9 +34,8 @@ const HOW_MANY = 6;
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
 
 /** Outfits from their own closet that change as they tap. Worked out right here in the browser, for free. */
-export function PicksBoard({ pieces, garments, looks, hasPhoto, bodyUrl, last, shown, diary, opinions, hasStylist, children }: Props) {
+export function PicksBoard({ pieces, garments, looks, hasPhoto, last, shown, diary, opinions, hasStylist, children }: Props) {
   const today = useToday();
-  const preview = useQuickPreview();
   // As it was when these were picked: noting one as worn shouldn't whisk it away.
   const [known, setKnown] = useState(diary);
   const wornDaysAgo = useMemo(() => (today ? lastWorn(known, today) : {}), [known, today]);
@@ -99,29 +96,14 @@ export function PicksBoard({ pieces, garments, looks, hasPhoto, bodyUrl, last, s
           ))}
         </div>
       </fieldset>
-      <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:justify-between">
-        <Segmented
-          legend="Weather"
-          name="weather"
-          className="sm:w-80"
-          value={weather}
-          onChange={(value) => choose({ weather: value })}
-          options={WEATHERS}
-        />
-        {bodyUrl && (
-          <Segmented
-            legend="Show outfits"
-            name="show"
-            className="sm:w-60"
-            value={preview ? "me" : "flat"}
-            onChange={(value) => setQuickPreview(value === "me")}
-            options={[
-              ["me", "On me"],
-              ["flat", "Laid flat"],
-            ]}
-          />
-        )}
-      </div>
+      <Segmented
+        legend="Weather"
+        name="weather"
+        className="mt-3 sm:w-80"
+        value={weather}
+        onChange={(value) => choose({ weather: value })}
+        options={WEATHERS}
+      />
 
       {/* Where they are, not where the page starts: the outfit they turned down can be far below. */}
       <div role="status" className="fixed inset-x-5 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-2 mx-auto max-w-md lg:bottom-6">
@@ -160,7 +142,6 @@ export function PicksBoard({ pieces, garments, looks, hasPhoto, bodyUrl, last, s
                     idea={{ id: pick.ids.join(), ask: { occasion, weather, note: "" }, name: pick.title, why: pick.why, saved: false, garments: worn }}
                     look={looks.find((l) => same(l.garments.map((g) => g.id), pick.ids)) ?? null}
                     hasPhoto={hasPhoto}
-                    bodyUrl={bodyUrl}
                     onSave={async () => void (await savePick(pick.ids, occasion, weather))}
                     onNo={async () => {
                       const id = await turnDown(pick.ids);

@@ -33,10 +33,9 @@ async function Piece({ params }: Pick<PageProps<"/clothes/[id]">, "params">) {
   if (!garment) notFound();
   const { details, canRetry, isBorrowed, ...shown } = garment;
   const loan = isBorrowed ? (await closet.loans()).find((l) => l.garmentId === id) : null;
-  const [pieces, owned, body, opinions] = await Promise.all([
+  const [pieces, owned, opinions] = await Promise.all([
     closet.stylePieces(),
     closet.garments(),
-    closet.body(),
     closet.opinions(),
   ]);
   const around = [...owned.filter((g) => g.id !== id), { ...shown, imageUrl: shown.thumbUrl }];
@@ -80,7 +79,7 @@ async function Piece({ params }: Pick<PageProps<"/clothes/[id]">, "params">) {
     {ways.length > 0 && (
       <section id="ways" className="mx-auto mt-14 scroll-mt-4 w-full max-w-5xl px-5 lg:px-8">
         <h2 className="text-3xl font-semibold">{garment.wished ? "What you’d wear it with" : "Ways to wear it"}</h2>
-        <Ways ways={ways} bodyUrl={body?.isCutout ? body.imageUrl : null} />
+        <Ways ways={ways} />
       </section>
     )}
     </>
