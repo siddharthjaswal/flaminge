@@ -6,6 +6,7 @@ import { Working } from "@/components/loaders";
 import { Loading } from "@/components/logo";
 import { KeepChecking } from "@/components/keep-checking";
 import { BackdropSwitch, Scene } from "@/components/scene";
+import { PlanLinks } from "@/components/plan-links";
 import { ThemePicker } from "@/components/theme";
 import { requireSession } from "@/lib/auth";
 import { env, picturesLeft } from "@/lib/env";
@@ -64,6 +65,10 @@ async function You() {
       </div>
 
       <div className="flex min-w-0 flex-col gap-10">
+        <Part title="Plan and share">
+          <PlanLinks />
+        </Part>
+
         <Part title="Theme">
           <ThemePicker />
         </Part>

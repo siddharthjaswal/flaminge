@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { savePick, takeBackNo, turnDown } from "@/app/actions";
 import { quietButton } from "@/components/button";
+import { PlanLinks } from "@/components/plan-links";
 import { Segmented } from "@/components/segmented";
 import { useToday } from "@/components/use-today";
 import type { Garment, Look } from "@/lib/closet";
@@ -189,18 +189,7 @@ export function PicksBoard({ pieces, garments, looks, hasPhoto, bodyUrl, last, s
       )}
       </div>
 
-      <p className="mt-10">
-        Going away?{" "}
-        <Link href="/packing" className={quietButton}>
-          Pack a suitcase
-        </Link>
-        <span className="mt-1 block">
-          Big day coming up?{" "}
-          <Link href="/events" className={quietButton}>
-            Plan it with friends
-          </Link>
-        </span>
-      </p>
+      <PlanLinks only={["/diary", "/packing", "/events"]} className="mt-10 lg:grid-cols-3 lg:gap-4" />
 
       {hasStylist && <AskForm key={occasion} occasion={occasion} weather={weather} last={last} shown={shown} />}
       {children}

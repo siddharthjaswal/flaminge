@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { screenTitle } from "@/components/button";
+import { PlanLinks } from "@/components/plan-links";
 import { Loading } from "@/components/logo";
 import { requireSession } from "@/lib/auth";
 import { DiaryBoard } from "./diary-board";
@@ -32,5 +33,13 @@ async function Diary() {
   const pictures = looks.flatMap(({ id, thumbUrl, imageUrl, isCutout }) =>
     thumbUrl && imageUrl ? [{ id, thumbUrl, imageUrl, isCutout }] : [],
   );
-  return <DiaryBoard entries={entries} garments={garments} noted={noted} looks={pictures} pieces={pieces} opinions={opinions} />;
+  return (
+    <>
+      <DiaryBoard entries={entries} garments={garments} noted={noted} looks={pictures} pieces={pieces} opinions={opinions} />
+      <section className="mt-14 border-t border-line pt-8">
+        <h2 className="text-3xl font-semibold">Something coming up?</h2>
+        <PlanLinks only={["/packing", "/events"]} className="mt-4 lg:max-w-3xl lg:grid-cols-2 lg:gap-4" />
+      </section>
+    </>
+  );
 }
