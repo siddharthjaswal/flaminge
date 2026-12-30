@@ -3,49 +3,62 @@ import sharp from "sharp";
 import type { Category } from "./categories";
 
 /** What WhatsApp and Telegram both ask for: a see-through square with a white edge, under 100 KB. */
-const SIZE = 512;
-const EDGE = 8;
-const MARGIN = 6;
+const STICKER = 512;
+/** A card is sent as an ordinary photo, so it's bigger. */
+const CARD = 1080;
 const MAX_BYTES = 100 * 1024;
-const ROOM = SIZE - 2 * (EDGE + MARGIN);
+/** Measurements that grow with the picture. */
+const sizes = (format: StickerFormat) => {
+  const size = format === "card" ? CARD : STICKER;
+  const [edge, margin] = [Math.round(size / 64), Math.round(size * (format === "card" ? 0.05 : 0.012))];
+  return { size, edge, start: edge + margin, room: size - 2 * (edge + margin) };
+};
 
 export const STICKERS = ["half", "full", "clothes"] as const;
 export type StickerKind = (typeof STICKERS)[number];
 export const isStickerKind = (value: string): value is StickerKind => STICKERS.some((kind) => kind === value);
-export type StickerFormat = "webp" | "png";
+/** `card` has a background, for sending as a photo: chat apps fill anything see-through in a photo with black. */
+export type StickerFormat = "webp" | "png" | "card";
 
 const CLEAR = { r: 0, g: 0, b: 0, alpha: 0 };
-const blank = () => sharp({ create: { width: SIZE, height: SIZE, channels: 4, background: CLEAR } });
+const blank = (size: number) => sharp({ create: { width: size, height: size, channels: 4, background: CLEAR } });
 
 /** Spreads a shape outwards by the width of the edge, then smooths it. */
-async function grow(alpha: Buffer) {
+async function grow(alpha: Buffer, size: number, edge: number) {
   const out = Buffer.alloc(alpha.length);
-  for (let y = 0; y < SIZE; y++) {
-    for (let x = 0; x < SIZE; x++) {
-      if (alpha[y * SIZE + x] < 128) continue;
-      for (let dy = -EDGE; dy <= EDGE; dy++) {
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (alpha[y * size + x] < 128) continue;
+      for (let dy = -edge; dy <= edge; dy++) {
         const row = y + dy;
-        if (row < 0 || row >= SIZE) continue;
-        const reach = Math.floor(Math.sqrt(EDGE * EDGE - dy * dy));
-        out.fill(255, row * SIZE + Math.max(0, x - reach), row * SIZE + Math.min(SIZE, x + reach + 1));
+        if (row < 0 || row >= size) continue;
+        const reach = Math.floor(Math.sqrt(edge * edge - dy * dy));
+        out.fill(255, row * size + Math.max(0, x - reach), row * size + Math.min(size, x + reach + 1));
       }
     }
   }
-  return sharp(out, { raw: { width: SIZE, height: SIZE, channels: 1 } }).blur(0.8).extractChannel(0).raw().toBuffer();
+  return sharp(out, { raw: { width: size, height: size, channels: 1 } }).blur(0.8).extractChannel(0).raw().toBuffer();
 }
 
 /** Puts a white edge around whatever is in the picture, like a die-cut sticker. */
 async function finish(art: Buffer, format: StickerFormat) {
-  const reach = await grow(await sharp(art).extractChannel("alpha").raw().toBuffer());
-  const edge = await sharp({ create: { width: SIZE, height: SIZE, channels: 3, background: "#ffffff" } })
-    .joinChannel(reach, { raw: { width: SIZE, height: SIZE, channels: 1 } })
+  const { size, edge: width } = sizes(format);
+  const reach = await grow(await sharp(art).extractChannel("alpha").raw().toBuffer(), size, width);
+  const edge = await sharp({ create: { width: size, height: size, channels: 3, background: "#ffffff" } })
+    .joinChannel(reach, { raw: { width: size, height: size, channels: 1 } })
     .png()
     .toBuffer();
-  const sticker = await blank()
+  const sticker = await blank(size)
     .composite([{ input: edge }, { input: art }])
     .png()
     .toBuffer();
   if (format === "png") return sticker;
+  if (format === "card") {
+    const sunset = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">
+      <linearGradient id="s" x2="0" y2="1"><stop stop-color="#ffd0e4"/><stop offset=".6" stop-color="#ff8fb0"/><stop offset="1" stop-color="#ffc36b"/></linearGradient>
+      <rect width="100%" height="100%" fill="url(#s)"/><circle cx="50%" cy="56%" r="34%" fill="#ffe27a"/></svg>`);
+    return sharp(sunset).composite([{ input: sticker }]).jpeg({ quality: 88 }).toBuffer();
+  }
   for (const quality of [90, 75, 60, 45]) {
     const webp = await sharp(sticker).webp({ quality, alphaQuality: 90 }).toBuffer();
     if (webp.length <= MAX_BYTES || quality === 45) return webp;
@@ -60,13 +73,14 @@ export async function personSticker(cutout: Buffer, kind: "half" | "full", forma
   const { width, height } = await sharp(cutout).metadata();
   const shown = kind === "half" ? sharp(cutout).extract({ left: 0, top: 0, width, height: Math.round(height * 0.5) }) : sharp(cutout);
   const person = await shown.png().toBuffer();
-  const fitted = await sharp(person).resize(ROOM, ROOM, { fit: "inside" }).png().toBuffer({ resolveWithObject: true });
-  const art = await blank()
+  const { size, room } = sizes(format);
+  const fitted = await sharp(person).resize(room, room, { fit: "inside" }).png().toBuffer({ resolveWithObject: true });
+  const art = await blank(size)
     .composite([
       {
         input: fitted.data,
-        left: Math.round((SIZE - fitted.info.width) / 2),
-        top: Math.round((SIZE - fitted.info.height) / 2),
+        left: Math.round((size - fitted.info.width) / 2),
+        top: Math.round((size - fitted.info.height) / 2),
       },
     ])
     .png()
@@ -102,15 +116,15 @@ function spot(category: Category, worn: Category[], nth: number): Spot {
 /** A sticker of just the clothes, for people who'd rather not send themselves. */
 export async function clothesSticker(pieces: { category: Category; cutout: Buffer }[], format: StickerFormat) {
   const worn = pieces.map((p) => p.category);
+  const { size, start, room } = sizes(format);
   const layers = await Promise.all(
     pieces.map(async ({ category, cutout }, i) => {
       const nth = worn.slice(0, i).filter((c) => c === category).length;
-      const [x, y, w, h] = spot(category, worn, nth).map((share) => share * ROOM);
+      const [x, y, w, h] = spot(category, worn, nth).map((share) => share * room);
       const { data, info } = await sharp(cutout)
         .resize(Math.round(w), Math.round(h), { fit: "inside" })
         .png()
         .toBuffer({ resolveWithObject: true });
-      const start = EDGE + MARGIN;
       return {
         input: data,
         left: Math.round(start + x + (w - info.width) / 2),
@@ -118,7 +132,7 @@ export async function clothesSticker(pieces: { category: Category; cutout: Buffe
       };
     }),
   );
-  return finish(await blank().composite(layers).png().toBuffer(), format);
+  return finish(await blank(size).composite(layers).png().toBuffer(), format);
 }
 
 /** The picture chat apps show with a link: the person in front of a sunset. WhatsApp's limit is 600 KB. */
