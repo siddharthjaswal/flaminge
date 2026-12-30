@@ -189,6 +189,8 @@ export type Look = {
   startedAt: Date;
   /** The secret part of its link, while it is being shared. */
   shareToken: string | null;
+  /** False while it has a friend's piece in it that they haven't lent. */
+  canLink: boolean;
   garments: Garment[];
 };
 export type LookViews = {
@@ -303,6 +305,7 @@ export function closetOf(userId: string) {
   }
 
   const isMyOwn = isNull(garment.lentBy);
+  const allLent = sql`cardinality(${render.notLent}) = 0`;
 
   /** Everything asked for or lent, either way. */
   async function loanRows() {
@@ -469,7 +472,14 @@ export function closetOf(userId: string) {
           .set({ lentAt: new Date() })
           .where(and(eq(loan.id, loanId), inArray(loan.garmentId, theirs), not(isNull(loan.askedAt)), notExists(out)))
           .returning();
-        if (row) await tx.update(garment).set({ wished: false, createdAt: new Date() }).where(eq(garment.id, row.copyId));
+        if (row) {
+          await tx.update(garment).set({ wished: false, createdAt: new Date() }).where(eq(garment.id, row.copyId));
+          // Looks they made while trying it on may have a link now too.
+          await tx
+            .update(render)
+            .set({ notLent: sql`array_remove(${render.notLent}, ${row.copyId}::uuid)` })
+            .where(and(eq(render.userId, row.borrowerId), sql`${row.copyId}::uuid = any(${render.notLent})`));
+        }
         return Boolean(row);
       });
     },
@@ -882,6 +892,7 @@ export function closetOf(userId: string) {
         madeAt: r.createdAt,
         startedAt: r.startedAt,
         shareToken: r.shareToken,
+        canLink: !r.notLent.length,
         garments: worn
           .filter((w) => w.renderId === r.id)
           .map((w) => toGarment(w.garment))
@@ -991,7 +1002,7 @@ export function closetOf(userId: string) {
       const finished = await db()
         .select({ id: render.id })
         .from(render)
-        .where(and(mine.render, inArray(render.id, ids), eq(render.status, "done")));
+        .where(and(mine.render, inArray(render.id, ids), eq(render.status, "done"), allLent));
       if (finished.length !== ids.length) return null;
       const already = await this.pollResults(ids);
       if (already) return already.token;
@@ -1033,7 +1044,7 @@ export function closetOf(userId: string) {
       const [row] = await db()
         .update(render)
         .set({ shareToken: sql`coalesce(${render.shareToken}, ${token})` })
-        .where(and(mine.render, eq(render.id, id), eq(render.status, "done")))
+        .where(and(mine.render, eq(render.id, id), eq(render.status, "done"), allLent))
         .returning({ token: render.shareToken });
       return row?.token ?? null;
     },
@@ -1156,7 +1167,17 @@ export function closetOf(userId: string) {
     /** Null when a double tap got here first, so only one of them pays for the picture. */
     async startRender(cacheKey: string, provider: string, garmentIds: string[]) {
       return db().transaction(async (tx) => {
-        const [row] = await tx.insert(render).values({ userId, cacheKey, provider }).onConflictDoNothing().returning();
+        // Held until this is done, so a yes that comes in meanwhile finds this look and clears it.
+        const notLent = await tx
+          .select({ id: garment.id })
+          .from(garment)
+          .where(and(mine.garment, inArray(garment.id, garmentIds), not(isMyOwn), garment.wished))
+          .for("share");
+        const [row] = await tx
+          .insert(render)
+          .values({ userId, cacheKey, provider, notLent: notLent.map((g) => g.id) })
+          .onConflictDoNothing()
+          .returning();
         if (!row) return null;
         await tx.insert(renderGarment).values(garmentIds.map((garmentId) => ({ userId, renderId: row.id, garmentId })));
         return row.id;

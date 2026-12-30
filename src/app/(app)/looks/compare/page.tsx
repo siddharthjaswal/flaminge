@@ -36,7 +36,9 @@ async function Compare({ searchParams }: Pick<PageProps<"/looks/compare">, "sear
   const [body, looks] = await Promise.all([closet.body(), Promise.all(wanted.map((id) => closet.looks(id))).then((all) => all.flat())]);
   if (!looks.length) notFound();
   const finished = looks.filter((look) => look.state === "done" && look.imageUrl).map((look) => look.id);
-  const vote = finished.length > 1 ? await closet.pollResults(finished) : null;
+  // A vote is a public link too.
+  const canAsk = finished.length > 1 && looks.every((look) => look.canLink || !finished.includes(look.id));
+  const vote = canAsk ? await closet.pollResults(finished) : null;
   // What all of them share is said once, so each caption is only what makes it different.
   const shared = looks[0].garments.filter((g) => looks.every((look) => look.garments.some((other) => other.id === g.id)));
   const own = (look: Look) => look.garments.filter((g) => !shared.includes(g) && !shared.some((s) => s.id === g.id));
@@ -82,7 +84,12 @@ async function Compare({ searchParams }: Pick<PageProps<"/looks/compare">, "sear
           );
         })}
       </ul>
-      {finished.length > 1 && (
+      {finished.length > 1 && !canAsk && (
+        <p className="mt-10 max-w-md">
+          A vote is a link anyone can open, and there&rsquo;s a friend&rsquo;s piece here that they haven&rsquo;t lent you yet.
+        </p>
+      )}
+      {canAsk && (
         <AskFriends
           key={vote?.token}
           lookIds={finished}

@@ -567,6 +567,37 @@ try {
   const second = (await taker.closet.tryPiece(owner.id, shawl))!;
   await owner.closet.unfriend(taker.id);
   assert.equal(await taker.closet.garment(second.copyId), null, "A copy outlived the friendship");
+  // Public links: not for a look with a friend's piece until it's lent, and no way around that.
+  const [giver2, wearer] = await Promise.all([person(), person()]);
+  await wearer.closet.acceptInvite((await giver2.closet.inviteFriend("bestie"))!);
+  const [sari, stole] = [await hang(giver2, "Sari"), await hang(giver2, "Stole")];
+  const [sariTry, stoleTry] = [(await wearer.closet.tryPiece(giver2.id, sari))!, (await wearer.closet.tryPiece(giver2.id, stole))!];
+  const plain = await hang(wearer, "Plain");
+  const make = async (key: string, ids: string[]) => {
+    const id = (await wearer.closet.startRender(key, "gemini", ids))!;
+    await wearer.closet.finishRender(id, webp, true);
+    return id;
+  };
+  const [ownLook, sariLook, bothLook] = [await make("own", [plain]), await make("sari", [sariTry.copyId]), await make("both", [sariTry.copyId, stoleTry.copyId])];
+  assert.ok(await wearer.closet.shareLook(ownLook));
+  assert.equal(await wearer.closet.shareLook(sariLook), null, "A sari nobody lent got a public link");
+  assert.equal(await wearer.closet.startPoll([ownLook, sariLook]), null, "A sari nobody lent went to a public vote");
+  await wearer.closet.askToBorrow(giver2.id, sari, null);
+  assert.equal(await wearer.closet.shareLook(sariLook), null, "Asking was enough for a link");
+  await giver2.closet.lend(sariTry.id);
+  assert.ok(await wearer.closet.shareLook(sariLook), "A lent sari still has no link");
+  assert.ok(await wearer.closet.startPoll([ownLook, sariLook]));
+  assert.equal(await wearer.closet.shareLook(bothLook), null, "One of two pieces was lent, and that was enough");
+  await giver2.closet.endLoan(sariTry.id);
+  assert.ok((await wearer.closet.looks(sariLook))[0].canLink, "A look made while it was lent lost its link");
+  const lateLook = await make("late", [plain, sariTry.copyId]);
+  assert.equal(await wearer.closet.shareLook(lateLook), null, "Given back, and new looks could still be linked");
+  await giver2.closet.removeGarment(stole);
+  assert.equal(await wearer.closet.shareLook(bothLook), null, "Deleting the piece opened the look up");
+  await giver2.closet.unfriend(wearer.id);
+  assert.equal(await wearer.closet.shareLook(lateLook), null, "Unfriending opened the look up");
+  await Promise.all([giver2, wearer].map((x) => x.closet.deleteEverything()));
+
   // Trying on and unfriending at the same moment, or trying on what's just being thrown out.
   for (let i = 0; i < 6; i++) {
     const [giver, quick] = await Promise.all([person(), person()]);

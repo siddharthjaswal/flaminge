@@ -1,0 +1,1 @@
+ALTER TABLE "render" ADD COLUMN "not_lent" uuid[] DEFAULT '{}' NOT NULL;

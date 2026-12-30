@@ -208,6 +208,11 @@ export const render = pgTable(
     isCutout: boolean("is_cutout").notNull().default(false),
     /** Anyone with a link containing this can see the look. Null means nobody but its owner can. */
     shareToken: text("share_token").unique(),
+    /**
+     * Friends' pieces in it that they hadn't lent when it was made. No public link until this is empty. Kept here,
+     * not worked out from the clothes, so that a piece being deleted or a friendship ending doesn't open it up.
+     */
+    notLent: uuid("not_lent").array().notNull().default(sql`'{}'`),
     favourite: boolean("favourite").notNull().default(false),
     /** Who in the app can see it. "besties" includes a partner. The share link is separate. */
     audience: text("audience", { enum: ["me", "besties", "friends"] }).notNull().default("me"),

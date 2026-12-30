@@ -832,7 +832,7 @@ export async function tryOutfits(garmentIds: string[]): Promise<FormState> {
 export async function askFriends(lookIds: string[]): Promise<{ error: string } | { link: string }> {
   const { closet } = await requireSession();
   const token = await closet.startPoll(lookIds.filter(isUuid));
-  if (!token) return { error: "You need at least two finished looks to ask about." };
+  if (!token) return { error: "You need at least two finished looks, without a friend's piece they haven't lent you." };
   refresh();
   return { link: new URL(`/v/${token}`, env.appUrl).href };
 }
@@ -1026,7 +1026,7 @@ export async function keepIdea(id: string, saved: boolean) {
 export async function shareLook(id: string): Promise<{ error: string } | { link: string }> {
   const { closet } = await requireSession();
   const token = isUuid(id) ? await closet.shareLook(id) : null;
-  if (!token) return { error: "This look can't be shared yet." };
+  if (!token) return { error: "This look can't have a link yet." };
   refresh();
   return { link: new URL(`/s/${token}`, env.appUrl).href };
 }
