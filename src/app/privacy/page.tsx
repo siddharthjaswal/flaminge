@@ -50,7 +50,7 @@ export default function PrivacyPage() {
         <Part title="What goes to Google">
           <p>
             We use Google&rsquo;s Gemini AI to check photos are suitable, read the colour and brand of clothes, cut
-            things out, and make looks. It gets the photos needed for each of those. For outfit ideas it gets the names
+            things out, make looks, and draw some of them again in other poses. It gets the photos needed for each of those. For outfit ideas it gets the names
             of your clothes and what you said about the occasion. We don&rsquo;t send your name or email with any of it.
           </p>
           <p>

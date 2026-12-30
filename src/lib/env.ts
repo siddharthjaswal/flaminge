@@ -69,6 +69,10 @@ export const env = {
   get rendersEver() {
     return Number(process.env.RENDERS_EVER || Infinity);
   },
+  /** Looks that get new poses by themselves, for one person in a day. Each is one AI picture. 0 turns it off. */
+  get posesPerDay() {
+    return Number(process.env.POSES_PER_DAY || 5);
+  },
   get readsPerDay() {
     return Number(process.env.READS_PER_DAY || 300);
   },

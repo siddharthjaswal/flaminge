@@ -595,6 +595,28 @@ try {
   for (let i = 0; i < 4; i++) stances.push(await model.closet.markRunning((await model.closet.startRender(`pose ${i}`, "gemini", [vest]))!));
   assert.ok(stances.every(Boolean) && new Set(stances).size === 4, `The same pose came round too soon: ${stances}`);
   assert.equal(await bystander.closet.markRunning((await model.closet.looks())[0].id), null);
+  // Poses the app draws by itself: once for each look, counted for the day, and never charged to the person.
+  const posing = (await model.closet.looks())[0].id;
+  const midnightAgo = new Date(Date.now() - 60_000);
+  assert.equal((await model.closet.looks(posing))[0].canPose, false, "An unfinished look was up for new poses");
+  await model.closet.finishRender(posing, webp, true);
+  assert.equal((await model.closet.looks(posing))[0].canPose, true);
+  assert.equal(await bystander.closet.startViews(posing, "poses", true), null, "Someone else posed this look");
+  const posers = await Promise.all([1, 2, 3].map(() => model.closet.startViews(posing, "poses", true)));
+  assert.equal(posers.filter(Boolean).length, 1, "Two open tabs both paid for poses");
+  const charged = await model.closet.picturesUsed();
+  assert.equal(await model.closet.claimPicture({ perDay: 1e9, ever: 1e9, perPerson: null }, 1, true), null);
+  assert.equal(await model.closet.picturesUsed(), charged, "Poses nobody asked for used up someone's pictures");
+  assert.deepEqual([await model.closet.posedOnUs(midnightAgo), await bystander.closet.posedOnUs(midnightAgo)], [1, 0]);
+  const posed = async () => (await model.closet.looks(posing))[0];
+  assert.deepEqual([(await posed()).posing, (await posed()).canPose], [true, false]);
+  await model.closet.failViews(posing, "poses");
+  assert.equal((await posed()).canPose, false, "Poses that failed would be tried again on every visit");
+  assert.equal((await model.closet.lookViews(posing)).find((v) => v.kind === "poses")!.state, "none");
+  assert.ok(await model.closet.startViews(posing, "poses"), "They couldn't ask for poses themselves after that");
+  await model.closet.finishViews(posing, "poses", [webp, webp, webp, webp], ["folded", "ankles", "cuff", "stride"]);
+  assert.deepEqual((await posed()).stances.map((s) => s.pose).slice(1), ["folded", "ankles", "cuff", "stride"]);
+  assert.equal((await model.closet.lookViews(posing)).find((v) => v.kind === "poses")!.pictures[0].name, "Arms folded");
   await Promise.all([model, bystander].map((x) => x.closet.deleteEverything()));
 
   // Public links: not for a look with a friend's piece until it's lent, and no way around that.

@@ -37,7 +37,7 @@ import {
 import type { Missing, NewIdea } from "./ideas.ts";
 import { lookName } from "./look-name.ts";
 import type { Ask } from "./occasions.ts";
-import { nextPose, POSES } from "./poses.ts";
+import { nextPose, POSES, type PoseId } from "./poses.ts";
 import { VIEW_KINDS, VIEWS, type ViewKind } from "./views.ts";
 import { measureColours } from "./style/measure.ts";
 import { addDays, dayOf, type Day, type Entry } from "./style/diary.ts";
@@ -191,8 +191,12 @@ export type Look = {
   madeAt: Date;
   /** Later than `madeAt` when it had to be tried again. */
   startedAt: Date;
-  /** Other ways they stand in it, for a page of looks that isn't one stance over and over. Only when it's as in their photo. */
-  poses: { id: string; imageUrl: string; thumbUrl: string }[];
+  /** Every way they stand in it that faces us, the look itself first. The others have the id of their picture. */
+  stances: { pose: string; id: string | null; imageUrl: string; thumbUrl: string }[];
+  /** Whether the app may draw it in other poses by itself: once, and only if nobody has asked for some. */
+  canPose: boolean;
+  /** Being drawn in other poses. */
+  posing: boolean;
   /** The secret part of its link, while it is being shared. */
   shareToken: string | null;
   /** False while it has a friend's piece in it that they haven't lent. No link, vote or sticker until then. */
@@ -926,16 +930,24 @@ export function closetOf(userId: string) {
           ),
         );
       const views = await db()
-        .select({ renderId: lookView.renderId, kind: lookView.kind, photoIds: lookView.photoIds })
+        .select()
         .from(lookView)
-        .where(and(mine.view, inArray(lookView.renderId, rows.map((r) => r.id)), eq(lookView.status, "done")));
-      /** The ones that face the camera and stand: not from the side or behind, and not on a stool. */
+        .where(and(mine.view, inArray(lookView.renderId, rows.map((r) => r.id))));
+      /** The extra ones that face the camera and stand: not from the side or behind, and not on a stool. */
       const standing = (renderId: string) =>
-        [["poses", 3], ["turn", 1]].flatMap(([kind, n]) =>
-          (views.find((v) => v.renderId === renderId && v.kind === kind)?.photoIds ?? [])
-            .slice(0, Number(n))
-            .map((id) => ({ id, imageUrl: photoUrl(id, "cutout"), thumbUrl: photoUrl(id, "thumb") })),
-        );
+        views
+          .filter((v) => v.renderId === renderId)
+          .sort((a, b) => a.kind.localeCompare(b.kind)) // Poses before turns.
+          .flatMap((v) => {
+            const poses = v.kind === "turn" ? ["turned"] : (v.poses ?? ["walking", "hip", "pocket"]);
+            return (v.photoIds ?? []).slice(0, poses.length).map((id, i) => ({
+              pose: poses[i],
+              id,
+              imageUrl: photoUrl(id, "cutout"),
+              thumbUrl: photoUrl(id, "thumb"),
+            }));
+          });
+      const posesOf = (renderId: string) => views.find((v) => v.renderId === renderId && v.kind === "poses");
       return rows.map((r) => ({
         id: r.id,
         state: r.status === "done" ? "done" : r.status === "failed" || isStale(r) ? "failed" : "working",
@@ -948,7 +960,20 @@ export function closetOf(userId: string) {
         audience: r.audience,
         madeAt: r.createdAt,
         startedAt: r.startedAt,
-        poses: r.pose && r.pose !== "photo" ? [] : standing(r.id),
+        stances:
+          r.status === "done" && r.photoId
+            ? [
+                {
+                  pose: r.pose ?? "photo",
+                  id: null,
+                  imageUrl: photoUrl(r.photoId, r.isCutout ? "cutout" : "full"),
+                  thumbUrl: photoUrl(r.photoId, "thumb"),
+                },
+                ...standing(r.id),
+              ]
+            : [],
+        canPose: r.status === "done" && r.isCutout && r.provider !== "sample" && !posesOf(r.id),
+        posing: views.some((v) => v.renderId === r.id && v.kind === "poses" && v.status === "running" && !isStale(v)),
         shareToken: r.shareToken,
         canSend: !r.notLent.length,
         garments: worn
@@ -1123,14 +1148,16 @@ export function closetOf(userId: string) {
         .where(and(mine.view, eq(lookView.renderId, lookId)));
       return VIEW_KINDS.map((kind) => {
         const row = rows.find((r) => r.kind === kind);
-        const state = !row ? "none" : row.status === "done" ? "done" : row.status === "failed" || isStale(row) ? "failed" : "working";
+        // A set nobody asked for that didn't work out isn't worth telling them about.
+        const unseen = !row || (row.onUs && row.attempts === 1 && !row.photoIds && (row.status === "failed" || isStale(row)));
+        const state = unseen ? "none" : row.status === "done" ? "done" : row.status === "failed" || isStale(row) ? "failed" : "working";
         return {
           kind,
           state,
           canMake: state !== "working" && (row?.attempts ?? 0) < MAX_VIEWS,
           pictures: (row?.photoIds ?? []).map((id, i) => ({
             id,
-            name: VIEWS[kind].names[i],
+            name: POSES.find((pose) => pose.id === row?.poses?.[i])?.name ?? VIEWS[kind].names[i],
             imageUrl: photoUrl(id, "cutout"),
             thumbUrl: photoUrl(id, "thumb"),
           })),
@@ -1139,7 +1166,7 @@ export function closetOf(userId: string) {
     },
 
     /** The picture to work from, or null when this look can't have views, they're being made, or it was tried too often. */
-    async startViews(lookId: string, kind: ViewKind) {
+    async startViews(lookId: string, kind: ViewKind, onUs = false) {
       const [look] = await db()
         .select({ photoId: render.photoId })
         .from(render)
@@ -1147,7 +1174,7 @@ export function closetOf(userId: string) {
       if (!look?.photoId) return null;
       const [row] = await db()
         .insert(lookView)
-        .values({ userId, renderId: lookId, kind })
+        .values({ userId, renderId: lookId, kind, onUs })
         .onConflictDoUpdate({
           target: [lookView.renderId, lookView.kind],
           set: { status: "running", startedAt: new Date(), attempts: sql`${lookView.attempts} + 1` },
@@ -1161,14 +1188,23 @@ export function closetOf(userId: string) {
       return row ? look.photoId : null;
     },
 
-    async finishViews(lookId: string, kind: ViewKind, pictures: Buffer[]) {
+    async finishViews(lookId: string, kind: ViewKind, pictures: Buffer[], poses: PoseId[] | null = null) {
       const place = and(mine.view, eq(lookView.renderId, lookId), eq(lookView.kind, kind));
       const [before] = await db().select({ photoIds: lookView.photoIds }).from(lookView).where(place);
       const photoIds = await Promise.all(pictures.map((picture) => saveCutout(userId, picture)));
-      const [row] = await db().update(lookView).set({ photoIds, status: "done" }).where(place).returning();
+      const [row] = await db().update(lookView).set({ photoIds, poses, status: "done" }).where(place).returning();
       // Gone in the meantime, along with the account: keep nothing.
       const unwanted = row ? (before?.photoIds ?? []) : photoIds;
       await Promise.all(unwanted.map((id) => deletePhoto(userId, id)));
+    },
+
+    /** Sets of poses the app started by itself since then. */
+    async posedOnUs(since: Date) {
+      const [row] = await db()
+        .select({ n: count() })
+        .from(lookView)
+        .where(and(mine.view, lookView.onUs, gte(lookView.startedAt, since)));
+      return row.n;
     },
 
     async failViews(lookId: string, kind: ViewKind) {

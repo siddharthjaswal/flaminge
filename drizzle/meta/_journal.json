@@ -169,6 +169,13 @@
       "when": 1798603763813,
       "tag": "0023_poses",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798608779472,
+      "tag": "0024_pose_rules",
+      "breakpoints": true
     }
   ]
 }

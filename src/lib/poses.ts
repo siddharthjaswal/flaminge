@@ -4,23 +4,67 @@
  * no two alike are next to each other.
  */
 export const POSES = [
-  { id: "folded", how: "arms folded loosely across the ribs, the weight on one leg with the other knee bent and its foot set forward, the head turned to one side and tipped slightly down. The collar, shoulders and hem of the top stay in view" },
-  { id: "walking", how: "walking towards the camera in mid-step, arms swinging loosely, with an easy smile" },
-  { id: "ankles", how: "legs crossed at the ankle with the hips tilted, one arm hanging loose and the other behind the back, looking calmly past the camera" },
-  { id: "pocket", how: "standing at ease with the weight on one leg, one hand in a pocket, or resting at the side if the clothes have none" },
-  { id: "cuff", how: "one hand adjusting the other wrist at waist height, as if fastening a watch, feet apart, the head tipped down and turned a little to one side" },
-  { id: "hip", how: "one hand resting on the hip, the other arm loose, one foot slightly ahead" },
-  { id: "stride", how: "caught in mid-step with the body in a three-quarter turn, shoulders loose, arms held a little away from the body, looking off to one side with a calm, confident face" },
-  { id: "clasped", how: "hands loosely clasped low in front, the body in a three-quarter turn, the weight on the back leg with the front knee bent inwards, the head turned to look off to one side" },
-  { id: "photo", how: null },
+  { id: "folded", name: "Arms folded", how: "arms folded loosely across the ribs, the weight on one leg with the other knee bent and its foot set forward, the head turned to one side and tipped slightly down. The collar, shoulders and hem of the top stay in view" },
+  { id: "walking", name: "Walking", how: "walking towards the camera in mid-step, arms swinging loosely, with an easy smile" },
+  { id: "ankles", name: "Ankles crossed", how: "legs crossed at the ankle with the hips tilted, one arm hanging loose and the other behind the back, looking calmly past the camera" },
+  { id: "pocket", name: "Hand in pocket", how: "standing at ease with the weight on one leg, one hand in a pocket, or resting at the side if the clothes have none" },
+  { id: "cuff", name: "Fixing a cuff", how: "the fingers of one hand resting on the bare wrist or sleeve of the other at waist height, wearing nothing there that wasn't there before, feet apart, the head tipped down and turned a little to one side" },
+  { id: "hip", name: "Hand on hip", how: "one hand resting on the hip, the other arm loose, one foot slightly ahead" },
+  { id: "stride", name: "Mid-step", how: "caught in mid-step with the body in a three-quarter turn, shoulders loose, arms held a little away from the body, looking off to one side with a calm, confident face" },
+  { id: "clasped", name: "Hands clasped", how: "hands loosely clasped low in front, the body in a three-quarter turn, the weight on the back leg with the front knee bent inwards, the head turned to look off to one side" },
+  { id: "photo", name: "As in your photo", how: null },
 ] as const;
 export type PoseId = (typeof POSES)[number]["id"];
 
+const NEVER = Number.MAX_SAFE_INTEGER;
+
+/** How many looks ago they stood like this, going by poses from newest to oldest. */
+const since = (id: string, recent: (string | null)[]) => {
+  const at = recent.indexOf(id);
+  return at < 0 ? NEVER : at;
+};
+
 /** The one they've gone longest without, going by their looks from newest to oldest. */
 export function nextPose(recent: (string | null)[]): PoseId {
-  const since = (id: string) => {
-    const at = recent.indexOf(id);
-    return at < 0 ? Infinity : at;
-  };
-  return POSES.reduce((best, pose) => (since(pose.id) > since(best.id) ? pose : best)).id;
+  return POSES.reduce((best, pose) => (since(pose.id, recent) > since(best.id, recent) ? pose : best)).id;
+}
+
+/** Looks this close together never stand alike, if it can be helped. There are eight poses besides the one in the photo. */
+const APART = 7;
+/** An extra AI picture of a look has this many figures in it. */
+const PER_SHEET = 4;
+
+/** The poses to draw a look in next: those that have been out of sight the longest, leaving out the ones it has. */
+export function posesToDraw(has: string[], recent: string[]) {
+  return POSES.filter((pose) => pose.how && !has.includes(pose.id))
+    .sort((a, b) => since(b.id, recent) - since(a.id, recent))
+    .slice(0, PER_SHEET)
+    .map((pose) => pose.id);
+}
+
+type Standing = { pose: string };
+type Posed<S extends Standing> = { id: string; stances: S[]; canPose: boolean };
+
+/**
+ * Chooses how each look on a page stands, newest first, so that no pose comes round again for as long as possible.
+ * `draw` has the looks that would still repeat one, and the poses that would put that right.
+ */
+export function spreadPoses<S extends Standing>(looks: Posed<S>[]) {
+  const shown = new Map<string, S>();
+  const draw: { lookId: string; poses: PoseId[] }[] = [];
+  const recent: string[] = [];
+  for (const { id, stances, canPose } of looks) {
+    if (!stances.length) continue;
+    // The first look fills the screen, so it keeps its own picture, which is the sharpest.
+    const best = recent.length ? stances.reduce((a, b) => (since(b.pose, recent) > since(a.pose, recent) ? b : a)) : stances[0];
+    shown.set(id, best);
+    let pose = best.pose;
+    if (canPose && since(pose, recent) < APART) {
+      const poses = posesToDraw(stances.map((s) => s.pose), recent);
+      draw.push({ lookId: id, poses });
+      pose = poses[0]; // What it will show, so the looks after it don't plan the same.
+    }
+    recent.unshift(pose);
+  }
+  return { shown, draw };
 }

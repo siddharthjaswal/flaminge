@@ -33,7 +33,7 @@ import { report } from "@/lib/monitor";
 import { nextPath } from "@/lib/next-path";
 import { coversYou, MOST_AT_ONCE, outfitProblem, outfitsFrom } from "@/lib/outfit";
 import { thinkOfOutfits } from "@/lib/ideas";
-import { POSES } from "@/lib/poses";
+import { POSES, posesToDraw, spreadPoses, type PoseId } from "@/lib/poses";
 import { isOccasion, isWeather, type Ask, type Occasion, type Weather } from "@/lib/occasions";
 import { dayOf, daysBetween, isDay } from "@/lib/style/diary";
 import { scoreOutfit, style } from "@/lib/style/score";
@@ -946,18 +946,59 @@ export async function makeViews(lookId: string, kind: ViewKind): Promise<FormSta
       await closet.cancelViews(lookId, kind);
       return { error: limited };
     }
+    const looks = kind === "poses" ? await closet.looks() : [];
+    const has = looks.find((look) => look.id === lookId)?.stances[0]?.pose;
+    const poses = posesToDraw(has ? [has] : [], [...spreadPoses(looks).shown.values()].map((stance) => stance.pose));
     after(async () => {
-      try {
-        await closet.finishViews(lookId, kind, await drawViews(kind, await closet.photo(photoId, "cutout")));
-      } catch (error) {
-        await report("Making views", error, closet.userId);
-        await closet.failViews(lookId, kind);
-        await closet.refundPicture();
-      }
+      if (!(await runViews(closet, lookId, kind, photoId, poses))) await closet.refundPicture();
     });
   }
   refresh();
   return null;
+}
+
+async function runViews(closet: Closet, lookId: string, kind: ViewKind, photoId: string, poses: PoseId[]) {
+  try {
+    const pictures = await drawViews(kind, await closet.photo(photoId, "cutout"), poses);
+    await closet.finishViews(lookId, kind, pictures, kind === "poses" ? poses : null);
+    return true;
+  } catch (error) {
+    await report("Making views", error, closet.userId);
+    await closet.failViews(lookId, kind);
+    return false;
+  }
+}
+
+/** The app's own pictures stop here, so that there are always some left for people's try-ons. */
+const OUR_SHARE = 0.8;
+
+/**
+ * Draws looks in other poses where two on the Looks page would stand alike. The page calls this by itself, so it works
+ * out what's needed on its own, does each look once, and stays within a few a day. Nobody pays for it with their pictures.
+ */
+export async function drawNewPoses() {
+  const { closet } = await requireSession();
+  if (!env.geminiApiKey) return;
+  const room = env.posesPerDay - (await closet.posedOnUs(startOfDay()));
+  if (room <= 0) return;
+  const { draw } = spreadPoses(await closet.looks());
+  let started = 0;
+  for (const { lookId, poses } of draw.slice(0, room)) {
+    const photoId = await closet.startViews(lookId, "poses", true);
+    if (!photoId) continue; // Another tab got here first.
+    const limited = await closet.claimPicture(
+      { perDay: env.rendersTotalPerDay * OUR_SHARE, ever: env.rendersEver * OUR_SHARE, perPerson: null },
+      1,
+      true,
+    );
+    if (limited) {
+      await closet.cancelViews(lookId, "poses");
+      break;
+    }
+    after(() => runViews(closet, lookId, "poses", photoId, poses));
+    started++;
+  }
+  if (started) refresh();
 }
 
 async function limitReached(closet: Closet, provider: TryOnProvider) {

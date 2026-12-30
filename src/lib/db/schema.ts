@@ -365,6 +365,10 @@ export const lookView = pgTable(
     attempts: integer("attempts").notNull().default(1),
     /** Still the earlier ones while new ones are being made. */
     photoIds: uuid("photo_ids").array(),
+    /** The pose in each picture, from src/lib/poses.ts. Null for the first sets, which are always the ones in src/lib/views.ts. */
+    poses: text("poses").array(),
+    /** The app made these by itself, so that two looks don't stand alike. Not counted against their pictures. */
+    onUs: boolean("on_us").notNull().default(false),
   },
   (t) => [
     primaryKey({ columns: [t.renderId, t.kind] }),
