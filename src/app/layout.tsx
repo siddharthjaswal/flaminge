@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Hanken_Grotesk, Josefin_Sans, Limelight, Mr_Dafoe, Outfit, Shrikhand } from "next/font/google";
+import { Suspense } from "react";
+import { ReleaseWatch } from "@/components/release-watch";
 import { ThemeSync } from "@/components/theme";
 import { APP_DESCRIPTION, APP_NAME } from "@/lib/app";
 import { GROUND, THEME_SCRIPT } from "@/lib/theme";
@@ -37,6 +39,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-dvh flex-col font-sans text-base">
         {children}
         <ThemeSync />
+        <Suspense fallback={null}>
+          <ReleaseWatch />
+        </Suspense>
       </body>
     </html>
   );
