@@ -202,6 +202,7 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 - **Photo checks:** every new photo is checked by AI before it's saved (`src/lib/screen.ts`): adults only, one person, no nudity, underwear or swimwear, and clothes that are clothes. If the check can't run, the photo isn't saved. It can't tell whether the person is really you.
 - **Photos:** kept in `PHOTO_DIR`, one folder per person, with a small thumbnail beside each. The app checks who's asking before it hands one over, and the browser keeps a copy so it loads once.
 - **Changing tables:** edit `src/lib/db/schema.ts`, then run `pnpm db:generate` and `pnpm db:migrate`.
+- **New releases:** a page that was open before a release keeps working. `deploy/ship.sh` makes one key, kept in `.deploy.env`, and builds every release with it, so old buttons still work. Keep that file: with a new key, open pages have to reload once. Going to another page picks up the new release, and an untouched page refreshes itself when someone comes back to it (`src/components/release-watch.tsx`).
 - **Try-ons:** run after the response is sent, and the look page checks until they finish. One cut off by a restart says so as soon as the app is back, and the picture is given back (`src/lib/after-restart.ts`).
 
 </details>
