@@ -1,6 +1,6 @@
 import type { Occasion, Weather } from "../occasions.ts";
 import { familyOf, harmony, isNeutral, isPatterned, swatchesFromWords, type Family, type Match, type Swatch } from "./colour.ts";
-import { pairKey, type Taste } from "./taste.ts";
+import { heart, pairKey, type Taste } from "./taste.ts";
 import { traitsOf, type Kindish, type Traits } from "./traits.ts";
 
 /** What the engine needs to know about a piece. */
@@ -85,11 +85,12 @@ export function scoreOutfit(outfit: Styled[], { occasion, weather, wornDaysAgo =
   const themed = worn.some((f) => favour.includes(f)) ? 0.14 : 0;
   // Neutrals are nobody's. Matching someone's emerald is another story.
   const taken = main.some((o) => o.family && !isNeutral(o.family) && avoid.includes(o.family)) ? -0.2 : 0;
-  const [first, second = first] = main;
-  const learned = taste && first
-    ? (taste.pairs.get(pairKey(first.piece.id, second.piece.id)) ?? 0) +
-      (first !== second && first.family && second.family ? (taste.colours.get(pairKey(first.family, second.family)) ?? 0) : 0)
-    : 0;
+  const [first, second] = taste ? heart(outfit.map((o) => ({ ...o, category: o.piece.category }))) : [];
+  const learned =
+    taste && first && second
+      ? (taste.pairs.get(pairKey(first.piece.id, second.piece.id)) ?? 0) +
+        (first.piece !== second.piece && first.family && second.family ? (taste.colours.get(pairKey(first.family, second.family)) ?? 0) : 0)
+      : 0;
   const score = Math.max(
     0,
     0.36 * colours.score + 0.27 * suits + 0.17 * together + 0.2 * cosy + (indian ? target.indian : 0) + mixes + shoesAlone + busy + shod + themed + taken + learned - 0.18 * recent,

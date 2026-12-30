@@ -670,7 +670,7 @@ export function closetOf(userId: string) {
     },
 
     /** The same with wishes and friends' pieces being tried on, to see what those would go with. */
-    async stylePieces(): Promise<(StylePiece & { wished: boolean })[]> {
+    async stylePieces(): Promise<(StylePiece & { wished: boolean; borrowed: boolean })[]> {
       const [all, loans] = await Promise.all([garmentsWhere(), loanRows()]);
       const out = loans.flatMap(({ loan }) => (loan.lentAt ? loan.garmentId : []));
       const rows = all.filter((g) => !out.includes(g.id));
@@ -686,7 +686,10 @@ export function closetOf(userId: string) {
             .where(and(mine.garment, eq(garment.id, g.id), eq(garment.cutoutId, g.cutoutId!)));
         }),
       );
-      return rows.map(({ id, name, category, type, colour, swatches, wished }) => ({ id, name, category, type, colour, swatches, wished }));
+      return rows.map(({ id, name, category, type, colour, swatches, wished, lentBy }) => ({
+        ...{ id, name, category, type, colour, swatches, wished },
+        borrowed: Boolean(lentBy),
+      }));
     },
 
     async untidyCount() {

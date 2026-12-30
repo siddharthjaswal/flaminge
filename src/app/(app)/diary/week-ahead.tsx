@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { planDays } from "@/app/actions";
 import { alertBox, primaryButton, quietButton } from "@/components/button";
 import { FlatLay } from "@/components/flat-lay";
@@ -27,6 +27,11 @@ export function WeekAhead({ today, entries, garments, pieces, taste }: Props) {
   const [offered, setOffered] = useState<Record<Day, string[][]>>({});
   const [ranOut, setRanOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** For people who can't see the pictures change. */
+  const [said, setSaid] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The button that was pressed is about to go, so the keyboard needs somewhere to be.
+  const toHeading = () => heading.current?.focus({ preventScroll: true });
   const [pending, startTransition] = useTransition();
   const days = emptyDays(today, entries);
   if (!days.length || !coversYou(pieces.map((p) => p.category))) return null;
@@ -39,6 +44,8 @@ export function WeekAhead({ today, entries, garments, pieces, taste }: Props) {
     const next = planWeek(days, occasionFor(occasion), closet);
     setRanOut(next.length < days.length);
     setPlan(next);
+    setSaid(`${next.length} outfits picked.`);
+    toHeading();
   };
   const swap = (now: Planned) => {
     const others = plan!.filter((p) => p !== now);
@@ -46,16 +53,22 @@ export function WeekAhead({ today, entries, garments, pieces, taste }: Props) {
     // Once everything has been offered, it goes round again.
     const fresh = planDay(now.day, occasionFor(weekdays)(now.day), closet, others, before);
     const next = fresh ?? planDay(now.day, occasionFor(weekdays)(now.day), closet, others, [now.ids]);
-    if (!next) return;
+    if (!next) return setSaid("There's nothing else in your closet for that day.");
+    setSaid(`Now ${next.ids.map((id) => pieces.find((p) => p.id === id)?.name).join(", ")}.`);
     setOffered((o) => ({ ...o, [now.day]: fresh ? before : [now.ids] }));
     setPlan(plan!.map((p) => (p === now ? next : p)));
   };
-  // A day filled in some other way since then isn't theirs to overwrite.
-  const open = plan?.filter((p) => days.includes(p.day)) ?? null;
+  // Left open while they were elsewhere, a day may have been filled in, or a piece may have gone.
+  const open = plan?.filter((p) => days.includes(p.day) && p.ids.every((id) => pieces.some((own) => own.id === id))) ?? null;
 
   return (
     <section className="mt-14 border-t border-line pt-8">
-      <h2 className="text-3xl font-semibold">The week ahead</h2>
+      <h2 ref={heading} tabIndex={-1} className="text-3xl font-semibold outline-none">
+        The week ahead
+      </h2>
+      <p role="status" className="sr-only">
+        {said}
+      </p>
       <p className="mt-2 max-w-lg">
         {open
           ? "Swap what you don't fancy, then keep the rest."
@@ -75,6 +88,11 @@ export function WeekAhead({ today, entries, garments, pieces, taste }: Props) {
           ["everyday", "Week off"],
         ]}
       />
+      {error && (
+        <p role="alert" className={`mt-4 max-w-md ${alertBox}`}>
+          {error}
+        </p>
+      )}
       {!open ? (
         <button type="button" onClick={() => start(weekdays)} className={`${primaryButton} mt-4 max-w-sm`}>
           Plan my week
@@ -95,7 +113,11 @@ export function WeekAhead({ today, entries, garments, pieces, taste }: Props) {
                     type="button"
                     aria-label={`Leave out ${DAY.format(new Date(`${p.day}T12:00:00Z`))}`}
                     disabled={pending}
-                    onClick={() => setPlan(plan!.filter((q) => q !== p))}
+                    onClick={() => {
+                      setPlan(plan!.filter((q) => q !== p));
+                      setSaid("Left out.");
+                      toHeading();
+                    }}
                     className={quietButton}
                   >
                     Leave out
@@ -104,11 +126,6 @@ export function WeekAhead({ today, entries, garments, pieces, taste }: Props) {
               </li>
             ))}
           </ul>
-          {error && (
-            <p role="alert" className={`mt-4 max-w-md ${alertBox}`}>
-              {error}
-            </p>
-          )}
           <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
             {open.length > 0 && (
               <button
@@ -118,7 +135,10 @@ export function WeekAhead({ today, entries, garments, pieces, taste }: Props) {
                   startTransition(async () => {
                     const problem = await planDays(open);
                     setError(problem?.error ?? null);
-                    if (!problem) setPlan(null);
+                    // What did fit is in the diary now, and the rest starts afresh.
+                    setPlan(null);
+                    setSaid(problem ? "" : "They're in your diary.");
+                    toHeading();
                   })
                 }
                 className={`${primaryButton} max-w-sm`}
@@ -126,7 +146,11 @@ export function WeekAhead({ today, entries, garments, pieces, taste }: Props) {
                 {pending ? <Busy>Writing it down</Busy> : "Put these in my diary"}
               </button>
             )}
-            <button type="button" disabled={pending} onClick={() => setPlan(null)} className={quietButton}>
+            <button type="button" disabled={pending} onClick={() => {
+                setPlan(null);
+                setSaid("");
+                toHeading();
+              }} className={quietButton}>
               Never mind
             </button>
           </div>

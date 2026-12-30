@@ -44,7 +44,7 @@ function Board({ entries, garments, noted, looks, pieces, opinions, today }: Pro
   useEffect(() => {
     if (moved.current) selected.current?.focus();
     moved.current = false;
-  }, [day]);
+  }, [day, month]);
   const piecesOf = (entry: Entry) => entry.garmentIds.flatMap((id) => noted.find((g) => g.id === id) ?? []);
   const on = (d: Day) => entries.filter((entry) => entry.day === d);
   return (

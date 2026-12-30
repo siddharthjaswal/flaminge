@@ -1,3 +1,4 @@
+import type { Category } from "../categories.ts";
 import { familyOf, swatchesFromWords } from "./colour.ts";
 import type { StylePiece } from "./score.ts";
 
@@ -12,7 +13,17 @@ const YES = 0.05;
 const MOST_BY_COLOUR = 0.08;
 
 export const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
-const MAIN = ["top", "bottom", "one_piece"];
+const MAIN: Category[] = ["top", "bottom", "one_piece"];
+
+/**
+ * The two pieces that make an outfit what it is: the top and bottom, or a dress and its shoes. Saying no to a saree
+ * with heels mustn't hide the saree with everything else.
+ */
+export function heart<T extends { category: Category }>(worn: T[]): T[] {
+  const main = worn.filter((p) => MAIN.includes(p.category));
+  if (main.length !== 1) return main;
+  return [main[0], worn.find((p) => p.category === "shoes") ?? main[0]];
+}
 
 const colourOf = ({ swatches, colour, name }: StylePiece) => {
   const first = (swatches?.length ? swatches : swatchesFromWords(`${colour ?? ""} ${name}`))[0];
@@ -27,9 +38,7 @@ export function learn(pieces: StylePiece[], { liked, disliked }: Opinions, justN
   const byId = new Map(pieces.map((p) => [p.id, p]));
   const taste: Taste = { pairs: new Map(), colours: new Map() };
   const note = (ids: string[], pair: number, colour: number) => {
-    const main = ids.flatMap((id) => byId.get(id) ?? []).filter((p) => MAIN.includes(p.category));
-    // A dress is an answer by itself.
-    const [a, b] = main.length === 1 ? [main[0], main[0]] : main;
+    const [a, b] = heart(ids.flatMap((id) => byId.get(id) ?? []));
     if (!a || !b) return;
     const key = pairKey(a.id, b.id);
     // A no stands, whatever else was said.

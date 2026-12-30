@@ -55,14 +55,14 @@ export function FindClothes({ garments, shades, made, hasPhoto }: Props) {
       {shades.length > 2 && (
         <fieldset className="mt-3 min-w-0">
           <legend className="sr-only">Colour</legend>
-          <div className="flex h-11 gap-0.5 overflow-hidden rounded-pill">
+          <div className="relative flex h-11 gap-0.5 overflow-x-auto rounded-pill">
             {shades.map(({ family: name, hex, ids }) => (
               <label
                 key={name}
                 title={`${name}, ${ids.length}`}
                 // As wide as there is of it, but never too thin to tap.
                 style={{ flexGrow: ids.length, backgroundColor: hex }}
-                className={`relative min-w-7 basis-0 cursor-pointer has-focus-visible:outline-3 has-focus-visible:-outline-offset-3 ${shade && shade.family !== name ? "opacity-35" : ""}`}
+                className={`relative min-w-7 shrink-0 basis-0 cursor-pointer has-focus-visible:outline-3 has-focus-visible:-outline-offset-3 ${shade && shade.family !== name ? "opacity-35" : ""}`}
               >
                 <input
                   type="checkbox"

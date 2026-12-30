@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { savePick, takeBackNo, turnDown } from "@/app/actions";
 import { quietButton } from "@/components/button";
 import { Segmented } from "@/components/segmented";
@@ -48,11 +48,13 @@ export function PicksBoard({ pieces, garments, looks, hasPhoto, bodyUrl, last, s
   const [said, setSaid] = useState<string | null>(null);
   const [undoing, startUndo] = useTransition();
   const undo = useRef<HTMLButtonElement>(null);
-  const list = useRef<HTMLUListElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   // The card that had the focus is gone, so it goes to the way back.
   useEffect(() => {
     if (said) undo.current?.focus({ preventScroll: true });
   }, [said]);
+  // Next.js keeps this page while they're elsewhere. The way back is only for just now.
+  useLayoutEffect(() => () => setSaid(null), []);
   const [occasion, setOccasion] = useState<Occasion>(last?.occasion ?? "everyday");
   const weather = useWeather();
   /** What has been shown for this choice so far. Asking for others starts again once everything good has had its turn. */
@@ -146,9 +148,10 @@ export function PicksBoard({ pieces, garments, looks, hasPhoto, bodyUrl, last, s
         )}
       </div>
 
+      <div ref={list} tabIndex={-1} className="outline-none">
       {picks.length ? (
         <>
-          <ul ref={list} tabIndex={-1} className="mt-7 grid grid-cols-1 outline-none [overflow-anchor:none] gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-7 grid grid-cols-1 [overflow-anchor:none] gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {picks.map((pick) => {
               const worn = pick.ids.flatMap((id) => garments.find((g) => g.id === id) ?? []);
               return (
@@ -184,6 +187,7 @@ export function PicksBoard({ pieces, garments, looks, hasPhoto, bodyUrl, last, s
           Nothing in your closet is quite right for this one yet. Your wishlist page shows what would help most.
         </p>
       )}
+      </div>
 
       <p className="mt-10">
         Going away?{" "}

@@ -53,6 +53,10 @@ export function Rail({ label, garments, emptyHanger, selected, onSelect }: Props
    */
   const own = useRef([selected]);
   const follow = useEffectEvent(() => {
+    if (own.current.at(-1) === selected) {
+      own.current = [selected];
+      return;
+    }
     const seen = own.current.indexOf(selected);
     own.current = seen < 0 ? [selected] : own.current.slice(seen);
     if (seen >= 0) return;
@@ -60,7 +64,8 @@ export function Rail({ label, garments, emptyHanger, selected, onSelect }: Props
     target.current = index;
     slideTo(index, "smooth");
   });
-  useEffect(() => follow(), [selected]);
+  // After every render: several quick picks can end up where they began, and "selected" never changes.
+  useEffect(() => follow());
   const pick = (id: string | null) => {
     if (own.current.at(-1) !== id) own.current.push(id);
     onSelect(id);

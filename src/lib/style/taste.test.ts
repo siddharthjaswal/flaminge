@@ -25,7 +25,7 @@ test("doesn't suggest what was turned down, whatever the shoes", () => {
 
 test("leans towards what was liked, without repeating only that", () => {
   const picks = topPicks(closet, day, 6);
-  const later = picks[2].ids.filter((id) => !/Sneakers/.test(id));
+  const later = picks[2].ids;
   const rank = (list: { ids: string[] }[]) => list.findIndex((p) => has(p.ids, ...later));
   const liked = topPicks(closet, { ...day, taste: learn(closet, { liked: [later, later, later], disliked: [] }) }, 6);
   assert.ok(rank(liked) < rank(picks) && rank(liked) >= 0);
@@ -43,4 +43,13 @@ test("keeps its word when there's next to nothing else", () => {
   assert.deepEqual(topPicks(few, { ...day, taste }, 3), []);
   assert.deepEqual(packFor(few, { weather: "mild", outfits: { everyday: 2 }, taste }).outfits, []);
   assert.deepEqual(waysToWear(few, "Blue Jeans", 3, taste), []);
+});
+
+test("turning down a saree with heels leaves the saree with juttis", () => {
+  const wardrobe = [piece("Red Saree", "one_piece", "saree"), piece("Gold Heels", "shoes", "heels"), piece("Gold Juttis", "shoes", "juttis")];
+  const wedding = { occasion: "wedding", weather: "mild" } as const;
+  const taste = learn(wardrobe, { liked: [], disliked: [["Red Saree", "Gold Heels"]] });
+  assert.deepEqual(topPicks(wardrobe, { ...wedding, taste }, 5).map((p) => [...p.ids].sort()), [["Gold Juttis", "Red Saree"]]);
+  assert.ok(waysToWear(wardrobe, "Red Saree", 3, taste).length > 0);
+  assert.ok(waysToWear(wardrobe, "Red Saree", 3, taste).every((w) => !w.ids.includes("Gold Heels")));
 });

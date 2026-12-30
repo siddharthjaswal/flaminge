@@ -51,7 +51,7 @@ async function Wishlist() {
   };
   const twin = (id: string) => {
     const wish = all.find((p) => p.id === id);
-    const own = wish && nearlyOwned(pieces, wish);
+    const own = wish && nearlyOwned(pieces.filter((p) => !p.borrowed), wish);
     return own ? { id: own.id, name: own.name } : null;
   };
   const cards = wishes.map((wish) => ({ wish, look: tried(wish.id) }));

@@ -621,19 +621,17 @@ export async function wear(garmentIds: string[], day: string, lookId: string | n
   return null;
 }
 
-/** A week of plans at once. Stops at the first that doesn't fit, and keeps the ones before it. */
+/** A week of plans at once. Keeps every day that fits, and says so when one didn't. */
 export async function planDays(plans: { day: string; ids: string[] }[]): Promise<FormState> {
   const { closet } = await requireSession();
   const today = dayOf(new Date());
+  let missed = false;
   for (const { day, ids } of (Array.isArray(plans) ? plans : []).slice(0, 7)) {
     const near = isDay(day) && Math.abs(daysBetween(today, day)) <= 8;
-    if (!near || !(await closet.wear(ids.filter(isUuid).slice(0, 12), day, null))) {
-      refresh();
-      return { error: "Something has changed in your closet since. Plan the days that are left again." };
-    }
+    if (!near || !(await closet.wear(ids.filter(isUuid).slice(0, 12), day, null))) missed = true;
   }
   refresh();
-  return null;
+  return missed ? { error: "Something in your closet has changed since. The rest is in your diary, so plan the days that are left." } : null;
 }
 
 export async function unwear(entryId: string) {

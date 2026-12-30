@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useLayoutEffect, useState, useTransition } from "react";
 import { changeEvent } from "@/app/actions";
 import { alertBox, primaryButton, quietButton } from "@/components/button";
 import { field } from "@/components/detail-fields";
@@ -13,10 +13,20 @@ type Saved = { id: string; name: string; day: string | null; occasion: string; /
 
 export function EditEvent({ id, name, parts: saved }: { id: string; name: string; parts: Saved[] }) {
   const [title, setTitle] = useState(name);
-  const [parts, setParts] = useState<Part[]>(() =>
-    saved.map(({ id, name, day, occasion }, key) => ({ key, id, name, day: day ?? "", occasion: isOccasion(occasion) ? occasion : "party" })),
-  );
   const [error, setError] = useState<string | null>(null);
+  const asSaved = (): Part[] =>
+    saved.map(({ id, name, day, occasion }, key) => ({ key, id, name, day: day ?? "", occasion: isOccasion(occasion) ? occasion : "party" }));
+  const [parts, setParts] = useState(asSaved);
+  // This page stays alive for a while after they leave it, and half-made changes would still be here next time.
+  useLayoutEffect(
+    () => () => {
+      setTitle(name);
+      setParts(asSaved());
+      setError(null);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on leaving
+    [],
+  );
   const [pending, startTransition] = useTransition();
   return (
     <form
