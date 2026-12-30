@@ -1,9 +1,9 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRef, useState, useTransition } from "react";
 import { planDays } from "@/app/actions";
 import { alertBox, primaryButton, quietButton } from "@/components/button";
-import { FlatLay } from "@/components/flat-lay";
 import { Busy } from "@/components/loaders";
 import { Segmented } from "@/components/segmented";
 import type { Garment } from "@/lib/closet";
@@ -17,6 +17,9 @@ import { useWeather } from "@/lib/weather";
 
 type Props = { today: Day; entries: Entry[]; garments: Garment[]; pieces: StylePiece[]; taste: Taste };
 const DAY = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" });
+
+/** Fetched with the first plan, since dragging needs code that most visits to the diary don't. */
+const WeekDays = dynamic(() => import("./week-days"));
 
 /** A week of outfits in one go, to change and then keep. Nothing goes in the diary until they say so. */
 export function WeekAhead({ today, entries, garments, pieces, taste }: Props) {
@@ -34,6 +37,7 @@ export function WeekAhead({ today, entries, garments, pieces, taste }: Props) {
   const toHeading = () => heading.current?.focus({ preventScroll: true });
   const [pending, startTransition] = useTransition();
   const days = emptyDays(today, entries);
+  const nameOf = (day: Day) => (day === today ? "Today" : DAY.format(new Date(`${day}T12:00:00Z`)));
   if (!days.length || !coversYou(pieces.map((p) => p.category))) return null;
 
   const closet = { pieces, weather, taste, entries };
@@ -71,7 +75,7 @@ export function WeekAhead({ today, entries, garments, pieces, taste }: Props) {
       </p>
       <p className="mt-2 max-w-lg">
         {open
-          ? "Swap what you don't fancy, then keep the rest."
+          ? "Drag an outfit to another day, or swap what you don't fancy. Then keep the rest."
           : `${days.length === 1 ? "One day has" : `${days.length} days have`} nothing planned. We'll pick outfits for ${days.length === 1 ? "it" : "them"}, without repeating yourself.`}
       </p>
       <Segmented
@@ -100,32 +104,35 @@ export function WeekAhead({ today, entries, garments, pieces, taste }: Props) {
       ) : (
         <>
           {ranOut && <p className="mt-4">Your closet runs out before the week does.</p>}
-          <ul className="mt-5 grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-7">
-            {open.map((p) => (
-              <li key={p.day}>
-                <p className="mb-1.5 font-semibold">{p.day === today ? "Today" : DAY.format(new Date(`${p.day}T12:00:00Z`))}</p>
-                <FlatLay garments={p.ids.flatMap((id) => garments.find((g) => g.id === id) ?? [])} className="aspect-[4/5] w-full" />
-                <p className="flex flex-wrap gap-x-4">
-                  <button type="button" aria-label={`Swap ${DAY.format(new Date(`${p.day}T12:00:00Z`))}`} disabled={pending} onClick={() => swap(p)} className={quietButton}>
-                    Swap
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Leave out ${DAY.format(new Date(`${p.day}T12:00:00Z`))}`}
-                    disabled={pending}
-                    onClick={() => {
-                      setPlan(plan!.filter((q) => q !== p));
-                      setSaid("Left out.");
-                      toHeading();
-                    }}
-                    className={quietButton}
-                  >
-                    Leave out
-                  </button>
-                </p>
-              </li>
-            ))}
-          </ul>
+          <WeekDays
+            plan={open}
+            garments={garments}
+            nameOf={nameOf}
+            onSwap={(one, other) => {
+              const idsOf = (day: Day) => plan!.find((p) => p.day === day)!.ids;
+              setPlan(plan!.map((p) => (p.day === one ? { ...p, ids: idsOf(other) } : p.day === other ? { ...p, ids: idsOf(one) } : p)));
+            }}
+            buttons={(p) => (
+              <>
+                <button type="button" aria-label={`Swap ${nameOf(p.day)}`} disabled={pending} onClick={() => swap(p)} className={quietButton}>
+                  Swap
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Leave out ${nameOf(p.day)}`}
+                  disabled={pending}
+                  onClick={() => {
+                    setPlan(plan!.filter((q) => q !== p));
+                    setSaid("Left out.");
+                    toHeading();
+                  }}
+                  className={quietButton}
+                >
+                  Leave out
+                </button>
+              </>
+            )}
+          />
           <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
             {open.length > 0 && (
               <button

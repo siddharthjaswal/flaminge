@@ -99,6 +99,7 @@ export function FindClothes({ garments, shades, made, hasPhoto }: Props) {
       <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-5 lg:gap-x-5">
         {found.map((g, i) => (
           <li key={g.id} className="min-w-0">
+            <div className="swing-tag">
             <label className="block cursor-pointer has-focus-visible:outline-3 has-focus-visible:outline-offset-3">
               <input
                 type="checkbox"
@@ -123,6 +124,7 @@ export function FindClothes({ garments, shades, made, hasPhoto }: Props) {
             <Link href={`/clothes/${g.id}`} className={`${quietButton} inline-flex items-center`}>
               Edit<span className="sr-only"> {g.name}</span>
             </Link>
+            </div>
           </li>
         ))}
       </ul>

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Category } from "../categories.ts";
-import { addDays, addMonths, costPerWear, daysBetween, isDay, lastWorn, monthGrid, readPrice, sameDate, timesWorn } from "./diary.ts";
+import { addDays, addMonths, addPrices, costPerWear, daysBetween, isDay, lastWorn, monthGrid, readPrice, sameDate, timesWorn } from "./diary.ts";
 import { packFor } from "./pack.ts";
 
 test("counts days across months, years and clock changes", () => {
@@ -33,6 +33,14 @@ test("works out what a wear costs", () => {
   assert.equal(costPerWear("$49.50", 4), "$12.38 a wear");
   assert.equal(costPerWear(null, 4), null);
   assert.equal(costPerWear("$20", 0), null);
+});
+
+test("adds up an outfit only when every price is known and in the same money", () => {
+  assert.equal(addPrices(["₹3,499", "₹1,01,000"]), "₹1,04,499");
+  assert.equal(addPrices(["$49.50", "$20"]), "$70");
+  assert.equal(addPrices(["₹3,499", null]), null);
+  assert.equal(addPrices(["₹3,499", "$20"]), null);
+  assert.equal(addPrices(["₹3,499"]), null);
 });
 
 test("packs light: more outfits than bags of clothes", () => {

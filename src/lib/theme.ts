@@ -1,10 +1,17 @@
 export type Mode = "auto" | "light" | "dark";
-export type Look = "vice" | "summer" | "gatsby" | "minimal";
+/** The walk-in closets are one look in five colours. themes.css goes by the start of their names. */
+export type Closet = "closet-walnut" | "closet-green" | "closet-navy" | "closet-cream" | "closet-oxblood";
+export type Look = Closet | "vice" | "summer" | "gatsby" | "minimal";
 /** What someone picked. Looks that are always bright or always dark ignore the mode, but it's remembered. */
 export type Theme = { look: Look; mode: Mode };
 
 /** Matches --ground in themes.css. Colours the phone's status bar. A test checks they agree. */
 export const GROUND: Record<Look, { light: string; dark: string }> = {
+  "closet-walnut": { light: "#1d1410", dark: "#1d1410" },
+  "closet-green": { light: "#0d1913", dark: "#0d1913" },
+  "closet-navy": { light: "#0d1422", dark: "#0d1422" },
+  "closet-cream": { light: "#ebe7de", dark: "#ebe7de" },
+  "closet-oxblood": { light: "#1f0a0f", dark: "#1f0a0f" },
   vice: { light: "#ffd0e4", dark: "#1f0a36" },
   summer: { light: "#d9f1f6", dark: "#d9f1f6" },
   gatsby: { light: "#0f0e0c", dark: "#0f0e0c" },
@@ -12,11 +19,17 @@ export const GROUND: Record<Look, { light: string; dark: string }> = {
 };
 
 export const LOOKS: { id: Look; name: string; about: string; hasNight: boolean }[] = [
+  { id: "closet-walnut", name: "Walnut", about: "Lit wood, brass and cashmere", hasNight: false },
+  { id: "closet-green", name: "Bottle green", about: "Green lacquer and brass", hasNight: false },
+  { id: "closet-navy", name: "Midnight", about: "Navy lacquer and brass", hasNight: false },
+  { id: "closet-cream", name: "Ivory", about: "Pale wood in morning light", hasNight: false },
+  { id: "closet-oxblood", name: "Oxblood", about: "Deep red lacquer and brass", hasNight: false },
   { id: "vice", name: "Vice", about: "Pink sunset, neon night", hasNight: true },
   { id: "summer", name: "Summer", about: "Poolside, with lemons", hasNight: false },
   { id: "gatsby", name: "Gatsby", about: "Black, gold and jazz", hasNight: false },
   { id: "minimal", name: "Minimal", about: "Only your clothes", hasNight: true },
 ];
+export const isCloset = (look: Look): look is Closet => look.startsWith("closet");
 const hasNight = (look: Look) => LOOKS.find((l) => l.id === look)!.hasNight;
 
 const MODE_KEY = "theme";
@@ -29,7 +42,9 @@ export const THEME_SCRIPT = `try{var d=document.documentElement.dataset,l=localS
   LOOKS.filter((l) => !l.hasNight).map((l) => l.id),
 )}.includes(l))d.theme=t}catch(e){}`;
 
-const DEFAULT: Theme = { look: "vice", mode: "auto" };
+/** What someone sees until they pick one. The page arrives with it already on. */
+export const FIRST_LOOK: Look = "closet-walnut";
+const DEFAULT: Theme = { look: FIRST_LOOK, mode: "auto" };
 const listeners = new Set<() => void>();
 let current: Theme | null = null;
 
@@ -40,7 +55,7 @@ export function savedTheme(): Theme {
     const mode = localStorage.getItem(MODE_KEY);
     const look = localStorage.getItem(LOOK_KEY);
     current = {
-      look: LOOKS.find((l) => l.id === look)?.id ?? "vice",
+      look: LOOKS.find((l) => l.id === look)?.id ?? FIRST_LOOK,
       mode: mode === "light" || mode === "dark" ? mode : "auto",
     };
   } catch {

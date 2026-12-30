@@ -17,6 +17,13 @@
   --font-sans: var(--font-body);
   --font-display: var(--font-script);
   --radius-pill: var(--pill);
+  /* Quick to start and soft to land. */
+  --default-transition-timing-function: var(--ease);
+  --default-transition-duration: 0.3s;
+}
+
+:root {
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body {
@@ -138,6 +145,33 @@ summary {
   animation: appear 0.3s 0.25s both;
 }
 
+/* Something that has just taken the place of something else. */
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+.arrive {
+  animation: arrive 0.52s var(--ease) both;
+}
+
+/* A look growing out of its card into its page, and back. */
+::view-transition-group(.look) {
+  animation-duration: 0.52s;
+  animation-timing-function: var(--ease);
+}
+::view-transition-old(.look),
+::view-transition-new(.look) {
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+}
+/* The tabs stay on top of it. */
+.tabs {
+  view-transition-name: tabs;
+}
+
 /* Drifts across a picture that is being worked on. */
 @keyframes steam {
   from {
@@ -157,8 +191,14 @@ summary {
   .nod,
   .sway,
   .wave,
+  .arrive,
   .steam {
     animation: none;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
   * {
     scroll-behavior: auto !important;

@@ -1,39 +1,35 @@
 "use client";
 
 import { useState } from "react";
-import { Figure } from "@/components/figure";
+import { preload } from "react-dom";
 import { Rail } from "@/components/rail";
-import { Sunset } from "@/components/sunset";
-import { SAMPLE_GARMENTS, type SampleId } from "@/lib/samples";
+import { Scene } from "@/components/scene";
+import { SAMPLE_GARMENTS, wearing } from "@/lib/samples";
 
 const TOPS = SAMPLE_GARMENTS.filter((g) => g.category === "top");
 const BOTTOMS = SAMPLE_GARMENTS.filter((g) => g.category === "bottom");
 
-/** The real rails with drawn clothes, so people can try the app before signing in. */
+/** The real rails with sample clothes, so people can try the app before signing in. */
 export function SampleCloset() {
   const [top, setTop] = useState<string | null>("shirt");
   const [bottom, setBottom] = useState<string | null>("trousers");
-  const worn = SAMPLE_GARMENTS.filter((g) => g.id === top || g.id === bottom);
+  const [started, setStarted] = useState(false);
+  const [upper, lower] = [top ?? "shirt", bottom ?? "trousers"];
+  // Once someone starts trying things, the rest are fetched ahead, so each is there the moment it's picked.
+  if (started) for (const t of TOPS) for (const b of BOTTOMS) preload(wearing(t.id, b.id), { as: "image", fetchPriority: "low" });
+  const name = (id: string) => SAMPLE_GARMENTS.find((g) => g.id === id)!.name;
   return (
-    <section aria-label="Try the sample closet">
-      <div className="relative h-[36dvh] lg:h-[24rem] overflow-hidden">
-        <Sunset className="absolute inset-0 h-full w-full" />
-        <Figure
-          wearing={worn.map((g) => g.id as SampleId)}
-          label={`Drawing of a person wearing: ${worn.map((g) => g.name).join(", ")}`}
-          className="absolute inset-x-0 bottom-2 mx-auto h-[94%]"
-        />
-      </div>
+    <section aria-label="Try the sample closet" onPointerDown={() => setStarted(true)} onKeyDown={() => setStarted(true)}>
+      <Scene
+        lively
+        isCutout
+        src={wearing(upper, lower)}
+        alt={`A woman wearing: ${name(upper)}, ${name(lower)}`}
+        className="h-[35dvh] lg:h-[30rem]"
+      />
       <div className="mt-3 flex flex-col gap-3">
         <Rail label="Sample tops" garments={TOPS} emptyHanger="none" selected={top} onSelect={setTop} />
-        <Rail
-          label="Sample bottoms"
-          garments={BOTTOMS}
-          emptyHanger="none"
-         
-          selected={bottom}
-          onSelect={setBottom}
-        />
+        <Rail label="Sample bottoms" garments={BOTTOMS} emptyHanger="none" selected={bottom} onSelect={setBottom} />
       </div>
       <p className="px-5 text-center">Pick other clothes to change the outfit.</p>
     </section>

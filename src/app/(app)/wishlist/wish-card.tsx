@@ -26,7 +26,7 @@ export function WishCard({ wish, look, hasPhoto, hasClothes, advice, partners, t
   const about = [wish.brand, wish.price].filter(Boolean).join(", ");
 
   return (
-    <article className="flex h-full flex-col">
+    <article className="swing-tag flex h-full flex-col">
       <div className="relative overflow-hidden">
         {worn ? (
           <>

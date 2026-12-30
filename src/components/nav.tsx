@@ -17,7 +17,7 @@ export function Nav({ children }: { children?: ReactNode }) {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] lg:static lg:border-0 lg:bg-transparent lg:p-0"
+      className="tabs fixed inset-x-0 bottom-0 z-10 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] lg:static lg:border-0 lg:bg-transparent lg:p-0"
     >
       <ul className="mx-auto flex max-w-md lg:max-w-none lg:gap-2">
         {LINKS.map((link) => (

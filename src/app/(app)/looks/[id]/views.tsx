@@ -5,6 +5,7 @@ import { preload } from "react-dom";
 import { makeViews } from "@/app/actions";
 import { alertBox, quietButton } from "@/components/button";
 import { Hanger } from "@/components/hanger";
+import { LookPicture } from "@/components/look-link";
 import { Photo } from "@/components/photo";
 import { BackdropSwitch, Scene } from "@/components/scene";
 import type { LookViews } from "@/lib/closet";
@@ -32,6 +33,9 @@ type Props = { lookId: string; name: string; front: { imageUrl: string; thumbUrl
 /** The look on its backdrop, with every other view of it underneath. Swiping goes to the next one. */
 export function LookStage({ lookId, name, front, views }: Props) {
   const { viewId, show } = useShowing();
+  /** Not the picture the page opened with: that one has just grown into place. */
+  const [first] = useState(viewId);
+  const touched = viewId !== first;
   const [error, setError] = useState<string | null>(null);
   const [asking, startAsking] = useTransition();
   const swipeFrom = useRef<number | null>(null);
@@ -75,12 +79,15 @@ export function LookStage({ lookId, name, front, views }: Props) {
           show(pictures[(at + (moved < 0 ? 1 : -1) + pictures.length) % pictures.length].id);
         }}
       >
+        <LookPicture id={lookId}>
         <Scene
+          lively={touched}
           src={current.imageUrl}
           alt={`You wearing ${name}${current.id ? `, ${current.name.toLowerCase()}` : ""}`}
           isCutout
           className={`${pictures.length > 1 || working.length ? "h-[54dvh] lg:h-[calc(100dvh-20rem)]" : "h-[58dvh] lg:h-[calc(100dvh-17rem)]"} w-full lg:min-h-100`}
         />
+        </LookPicture>
       </div>
 
       {(pictures.length > 1 || working.length > 0) && (

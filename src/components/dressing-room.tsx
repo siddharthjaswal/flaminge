@@ -19,6 +19,7 @@ import { KeepChecking } from "./keep-checking";
 import { recallOutfit, rememberOutfit, type Picks, type Style } from "./last-outfit";
 import { PieceRow } from "./piece-row";
 import { Rail } from "./rail";
+import { Rolling } from "./rolling";
 import { Backdrop, BackdropSwitch, Scene } from "./scene";
 import { Segmented } from "./segmented";
 import { Busy, Working } from "@/components/loaders";
@@ -211,6 +212,7 @@ function Mirror({ body, look, dressMe }: MirrorProps) {
         src={shown.imageUrl}
         alt={look ? "You in this outfit" : "You"}
         isCutout={shown.isCutout}
+        lively
         className={size}
       />
       {dressMe && (
@@ -262,7 +264,7 @@ function TryOn({ left, body, look, chosen, pending, error, tryOn }: TryOnProps) 
       )}
       {!error && left !== null && left <= FEW_LEFT && (
         <p className="mt-2 text-center text-sm">
-          {left ? `${left} AI ${left === 1 ? "picture" : "pictures"} left` : "You've used all your AI pictures"}
+          {left ? <><Rolling>{left}</Rolling> AI {left === 1 ? "picture" : "pictures"} left</> : "You've used all your AI pictures"}
         </p>
       )}
     </div>

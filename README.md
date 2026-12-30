@@ -21,7 +21,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/readme/closet-night.webp">
-    <img src=".github/readme/closet-day.webp" width="100%" alt="The closet on a wide screen: you in front of a mirror wearing the outfit you picked, beside rails of tops and bottoms on pink hangers.">
+    <img src=".github/readme/closet-day.webp" width="100%" alt="The closet on a wide screen: you in front of a mirror wearing the outfit you picked, in a walk-in closet, beside brass rails of tops and bottoms.">
   </picture>
 </p>
 
@@ -42,7 +42,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
     <td width="33%" valign="top">
       <img src=".github/readme/icon-mirror.svg" width="44" alt=""><br>
       <b>Tries it on for you</b><br>
-      Add a Gemini key and AI dresses your own photo, then stands you in a closet or a sunset. Each look gets a pose of its own. No queue, no curtain, no lighting that hates you.
+      Add a Gemini key and AI dresses your own photo, then stands you in a walk-in closet or above the city at dusk. Each look gets a pose of its own. No queue, no curtain, no lighting that hates you.
     </td>
   </tr>
   <tr>
@@ -59,7 +59,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
     <td valign="top">
       <img src=".github/readme/icon-moon.svg" width="44" alt=""><br>
       <b>Dresses for the hour</b><br>
-      Four themes: Vice, Summer, Gatsby and Minimal. Hot pink one day, black and gold the next. It follows your phone, or your mood.
+      Five themes. It opens in a walk-in closet, all lit walnut and cashmere, in five colours. Then there's hot pink, lemons, black and gold, or nothing at all.
     </td>
   </tr>
   <tr>
@@ -94,11 +94,11 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
 <p align="center"><sub>One outfit, five moods. Every new look gets a different pose, because nobody stands like a passport photo all week. He was made with AI too, and never asked for a break.</sub></p>
 
 <p align="center">
-  <img src=".github/readme/phone-add.webp" width="31%" alt="Adding a kurta from a photo of it lying crumpled on an unmade bed.">
+  <img src=".github/readme/phone-closet.webp" width="31%" alt="The closet: a woman in a plum tee and a pink pleated skirt in front of lit walnut shelves, above a rail of clothes.">
   &nbsp;
-  <img src=".github/readme/phone-many.webp" width="31%" alt="Adding five photos at once, each already named by AI.">
+  <img src=".github/readme/phone-look.webp" width="31%" alt="A look laid out like a magazine page: its name in italics, each piece with its price, and what it comes to.">
   &nbsp;
-  <img src=".github/readme/phone-closet.webp" width="31%" alt="The same kurta in the closet: flat, front-on and on a hanger, and worn with jeans in the mirror above.">
+  <img src=".github/readme/phone-clothes.webp" width="31%" alt="Every piece on a paper swing tag, with a filter for each kind and each colour.">
 </p>
 <p align="center">
   <img src=".github/readme/phone-ideas.webp" width="31%" alt="An outfit idea laid out flat: the kurta with cream trousers and embroidered juttis.">
@@ -110,19 +110,17 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
 <p align="center">
   <img src=".github/readme/phone-wishlist.webp" width="31%" alt="A wishlist with a green dress and a denim jacket, each shown on the person before buying.">
   &nbsp;
-  <img src=".github/readme/phone-clothes.webp" width="31%" alt="Every piece on one page, with a search box and a filter for each kind.">
-  &nbsp;
   <img src=".github/readme/phone-pack.webp" width="31%" alt="Packing a suitcase: seven looks made from six picked pieces, two of them being taken.">
-</p>
-<p align="center">
-  <img src=".github/readme/phone-event.webp" width="31%" alt="A wedding planned with friends: the haldi on Friday, with three people's outfits side by side.">
   &nbsp;
   <img src=".github/readme/phone-diary.webp" width="31%" alt="A diary month with small pictures of what was worn on each day.">
+</p>
+<p align="center">
+  <img src=".github/readme/phone-event.webp" width="31%" alt="A wedding planned with friends: the haldi on Friday, with everyone's outfits side by side.">
   &nbsp;
   <img src=".github/readme/phone-borrow.webp" width="31%" alt="A friend's pleated skirt, with buttons to style it with your own clothes or ask to borrow it.">
 </p>
 
-<p align="center"><sub>Real screenshots, sample clothes. Yes, that's the same kurta. The model was made by AI and has never once complained about the lighting.</sub></p>
+<p align="center"><sub>Real screenshots, sample clothes. The model was made by AI and has never once complained about the lighting.</sub></p>
 
 ## Get dressed
 
@@ -180,7 +178,7 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 - **Stats:** the people listed in `ADMIN_EMAILS` get a Stats tab: who signed up, how far they got, what broke, and what the AI cost. Everyone else gets a 404. It shows numbers, never photos or what's in a closet.
 - **Poses:** each new look takes the pose someone has gone longest without, out of nine. It's part of the same AI picture, so it costs nothing more. On the Looks page no pose comes round again within eight looks (`spreadPoses`). Where one would, the app draws that look in four new poses by itself: one AI picture, once per look, at most `POSES_PER_DAY` a day for each person. It isn't counted against them, and it stops at four fifths of the budget.
 - **Extra views:** one AI picture holds four figures, which are cut apart at the gaps between them. If two touch, it counts as failed and the picture is given back. AI makes up the back of clothes it has only seen from the front.
-- **Themes:** picked on the You tab and remembered in that browser. Vice and Minimal have a day and a night, which follow the phone unless someone chooses. To add one, copy a block in `src/app/themes.css` and list it in `src/lib/theme.ts`; a test checks that it's readable.
+- **Themes:** picked on the You tab and remembered in that browser. People start in the walnut closet (`FIRST_LOOK` in `src/lib/theme.ts`), whose five colours share one block of `src/app/themes.css`. Its rooms are AI-made pictures in `public/scenes`. Vice and Minimal have a day and a night, which follow the phone unless someone chooses. To add one, copy a block in `src/app/themes.css` and list it in `src/lib/theme.ts`; a test checks that it's readable.
 - **Cut-outs:** one AI picture per piece and one per photo of you, each tried three times at most. Pieces added together share: three or four go on one bigger picture (about $0.065, counted as two), which is cut apart and checked against the photos. Any that came out wrong are made again alone, without using up the person's share. Shop photos that are already front-on against a plain backdrop skip the AI artist: a little code clears the backdrop for free, and a cheap check decides if it's good enough. The original photo is kept, it's what try-ons use, and you can go back to it.
 - **Labels:** every piece has a type, such as "Oversized T-Shirt". Names, brands and sizes are put into one style when they're saved, so "OVERSIZED TEE" and "size medium" don't survive. AI may add the missing spaces to a brand but can't change its letters.
 - **Shop links:** the shop's photo is shown before anything is saved, and the type is guessed from its name (`src/lib/guess-category.ts`). Some shops block this, so the app asks for a screenshot instead.
@@ -203,23 +201,30 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 - **Photos:** kept in `PHOTO_DIR`, one folder per person, with a small thumbnail beside each. The app checks who's asking before it hands one over, and the browser keeps a copy so it loads once.
 - **Changing tables:** edit `src/lib/db/schema.ts`, then run `pnpm db:generate` and `pnpm db:migrate`.
 - **New releases:** a page that was open before a release keeps working. `deploy/ship.sh` makes one key, kept in `.deploy.env`, and builds every release with it, so old buttons still work. Keep that file: with a new key, open pages have to reload once. Going to another page picks up the new release, and an untouched page refreshes itself when someone comes back to it (`src/components/release-watch.tsx`).
+- **Movement:** one curve, `--ease`, for everything. A look's card grows into its page with React's own `ViewTransition` (`src/components/look-link.tsx`), outfits in a planned week can be dragged with dnd kit, which only loads there, and counts roll with NumberFlow. All of it stops for people who ask for less motion.
 - **Try-ons:** run after the response is sent, and the look page checks until they finish. One cut off by a restart says so as soon as the app is back, and the picture is given back (`src/lib/after-restart.ts`).
 
 </details>
 
-### Four moods, one flamingo
+### Five moods, one flamingo
 
 <p align="center">
-  <img src=".github/readme/theme-vice.webp" width="23%" alt="Vice: hot pink with teal rails and a brush-script logo.">
-  &nbsp;
-  <img src=".github/readme/theme-summer.webp" width="23%" alt="Summer: pool blue with lemons and yellow buttons.">
-  &nbsp;
-  <img src=".github/readme/theme-gatsby.webp" width="23%" alt="Gatsby: black and gold with an Art Deco arch.">
-  &nbsp;
-  <img src=".github/readme/theme-minimal.webp" width="23%" alt="Minimal: black on white with no scenery.">
+  <img src=".github/readme/closets.webp" width="100%" alt="The same walk-in closet in five colours: walnut, bottle green, midnight blue, ivory and oxblood.">
 </p>
 
-<p align="center"><sub>Vice for the heat. Summer for the pool. Gatsby for the party. Minimal for people who iron.</sub></p>
+<p align="center">
+  <img src=".github/readme/theme-walnut.webp" width="18%" alt="Closet: dark walnut, brass and fine serif lettering.">
+  &nbsp;
+  <img src=".github/readme/theme-vice.webp" width="18%" alt="Vice: hot pink with teal rails and a brush-script logo.">
+  &nbsp;
+  <img src=".github/readme/theme-summer.webp" width="18%" alt="Summer: pool blue with lemons and yellow buttons.">
+  &nbsp;
+  <img src=".github/readme/theme-gatsby.webp" width="18%" alt="Gatsby: black and gold with an Art Deco arch.">
+  &nbsp;
+  <img src=".github/readme/theme-minimal.webp" width="18%" alt="Minimal: black on white with no scenery.">
+</p>
+
+<p align="center"><sub>The closet for old money, or for pretending. Vice for the heat. Summer for the pool. Gatsby for the party. Minimal for people who iron.</sub></p>
 
 ## Take her out
 

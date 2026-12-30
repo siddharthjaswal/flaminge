@@ -10,6 +10,7 @@ import { KeepChecking } from "@/components/keep-checking";
 import { NewPoses } from "@/components/new-poses";
 import { HangerRail } from "@/components/loaders";
 import { Loading } from "@/components/logo";
+import { LookLink, LookPicture } from "@/components/look-link";
 import { Photo } from "@/components/photo";
 import { BackdropSwitch, Scene } from "@/components/scene";
 import { TogetherInvites } from "@/components/together-invites";
@@ -161,9 +162,15 @@ function LookCard({ look, big, stance }: { look: Look; big: boolean; stance?: Lo
     : "aspect-[3/4] w-full";
   const src = big ? stance?.imageUrl : stance?.thumbUrl;
   return (
-    <Link href={`/looks/${look.id}${stance?.id ? `?view=${stance.id}` : ""}`} className="group block">
+    <LookLink
+      look={src ? { id: look.id, src, isCutout: look.isCutout } : null}
+      href={`/looks/${look.id}${stance?.id ? `?view=${stance.id}` : ""}`}
+      className="group block"
+    >
       {look.state === "done" && src ? (
-        <Scene src={src} alt="" isCutout={look.isCutout} className={frame} />
+        <LookPicture id={look.id}>
+          <Scene src={src} alt="" isCutout={look.isCutout} className={frame} />
+        </LookPicture>
       ) : (
         <span className={`flex flex-col items-center justify-center gap-3 bg-panel ${frame}`}>
           {look.state === "working" ? (
@@ -196,6 +203,6 @@ function LookCard({ look, big, stance }: { look: Look; big: boolean; stance?: Lo
           ))}
         </span>
       </span>
-    </Link>
+    </LookLink>
   );
 }

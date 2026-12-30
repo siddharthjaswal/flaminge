@@ -2,7 +2,8 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { APP_NAME } from "@/lib/app";
-import { defaultTheme, LOOKS, onThemeChange, savedTheme, saveTheme, showTheme } from "@/lib/theme";
+import { defaultTheme, isCloset, LOOKS, onThemeChange, savedTheme, saveTheme, showTheme, type Look } from "@/lib/theme";
+import { Photo } from "./photo";
 import { Hanger } from "./hanger";
 import { Logo } from "./logo";
 import { Segmented } from "./segmented";
@@ -17,13 +18,18 @@ export function ThemeSync() {
 export function ThemePicker() {
   const { look, mode } = useSyncExternalStore(onThemeChange, savedTheme, defaultTheme);
   const chosen = LOOKS.find((l) => l.id === look)!;
+  // The closets are one choice here, and their colours a second one below.
+  const cards: { id: Look; name: string; about: string }[] = [
+    { id: isCloset(look) ? look : "closet-walnut", name: "Closet", about: "Quiet luxury, in five colours" },
+    ...LOOKS.filter((l) => !isCloset(l.id)),
+  ];
   return (
     <>
       <fieldset>
         <legend className="sr-only">Theme</legend>
         <div className="grid grid-cols-2 gap-3">
-          {LOOKS.map(({ id, name, about }) => (
-            <label key={id} className="cursor-pointer has-focus-visible:outline-3 has-focus-visible:outline-offset-3">
+          {cards.map(({ id, name, about }) => (
+            <label key={name} className="cursor-pointer has-focus-visible:outline-3 has-focus-visible:outline-offset-3">
               <input
                 type="radio"
                 name="look"
@@ -59,6 +65,24 @@ export function ThemePicker() {
           ))}
         </div>
       </fieldset>
+      {isCloset(look) && (
+        <fieldset className="mt-6">
+          <legend className="font-semibold">Closet colour</legend>
+          <div className="mt-3 grid grid-cols-5 gap-2.5">
+            {LOOKS.filter((l) => isCloset(l.id)).map(({ id, name }) => (
+              <label key={id} className="cursor-pointer text-center text-sm leading-tight has-focus-visible:outline-3 has-focus-visible:outline-offset-3">
+                <input type="radio" name="closet" className="sr-only" checked={look === id} onChange={() => saveTheme({ look: id })} />
+                <Photo
+                  src={`/scenes/${id}-small.webp`}
+                  alt=""
+                  className={`mb-2 aspect-square w-full object-cover ${look === id ? "outline-3 outline-offset-2 outline-ink" : "outline outline-line"}`}
+                />
+                <span className={look === id ? "font-semibold" : ""}>{name}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       {chosen.hasNight && (
         <Segmented
           legend="Day or night"

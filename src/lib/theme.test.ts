@@ -7,7 +7,9 @@ const css = readFileSync(new URL("../app/themes.css", import.meta.url), "utf8");
 
 /** The values one look gives its names, by day or by night. */
 function tokens(look: string, mode: "light" | "dark") {
-  const block = new RegExp(`\\[data-look="${look}"\\] \\{([^}]*)\\}`).exec(css)![1];
+  // The closets share a block, and then each has its own.
+  const shared = look.startsWith("closet") ? /\[data-look\^="closet"\] \{([^}]*)\}/.exec(css)![1] : "";
+  const block = shared + new RegExp(`\\[data-look="${look}"\\] \\{([^}]*)\\}`).exec(css)![1];
   return Object.fromEntries(
     [...block.matchAll(/--([\w-]+): ([^;]+);/g)].map(([, name, value]) => {
       const pair = /light-dark\((#\w+), (#\w+)\)/.exec(value);

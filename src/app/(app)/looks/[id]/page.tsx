@@ -6,14 +6,14 @@ import { primaryButton, screenTitle } from "@/components/button";
 import { DeleteLook, Heart } from "@/components/look-buttons";
 import { KeepChecking } from "@/components/keep-checking";
 import { LongWait } from "@/components/long-wait";
-import { Loading } from "@/components/logo";
+import { LookOpening } from "@/components/look-link";
 import { Photo } from "@/components/photo";
-import { PieceRow } from "@/components/piece-row";
 import { requireSession } from "@/lib/auth";
 import type { Look } from "@/lib/closet";
 import { WearButton } from "@/components/wear-button";
 import { env } from "@/lib/env";
 import { lookName } from "@/lib/look-name";
+import { addPrices } from "@/lib/style/diary";
 import { isUuid } from "@/lib/uuid";
 import { AudiencePicker } from "./audience";
 import { ShareLook } from "./share";
@@ -26,7 +26,7 @@ export const maxDuration = 120;
 export default function LookPage({ params, searchParams }: PageProps<"/looks/[id]">) {
   return (
     <div className="mx-auto mt-4 flex w-full max-w-5xl flex-1 flex-col px-5 lg:mt-8 lg:px-8">
-      <Suspense fallback={<Loading label="Opening your look" />}>
+      <Suspense fallback={<LookOpening />}>
         <LookDetail params={params} searchParams={searchParams} />
       </Suspense>
     </div>
@@ -94,15 +94,15 @@ async function LookDetail({ params, searchParams }: PageProps<"/looks/[id]">) {
         )}
         <div className="lg:pt-4">
           <div className="flex items-start justify-between gap-4">
-            <h1 className={`${screenTitle} text-balance`}>{name}</h1>
+            <h1 className="look-title text-4xl leading-[1.08] font-semibold text-balance text-title lg:text-5xl">{name}</h1>
             <Heart lookId={look.id} name={name} on={look.favourite} className="shrink-0" />
           </div>
-          <p className="mt-3">
+          <Pieces look={look} />
+          <p className="mt-4">
             {look.isSample
               ? "This is a sample layout, not a real try-on. Add a Gemini API key to see the clothes on you."
               : "Made with AI. It shows the style, not how the size will fit."}
           </p>
-          <Pieces look={look} />
           <AudiencePicker
             lookId={look.id}
             audience={look.audience}
@@ -137,13 +137,31 @@ async function LookDetail({ params, searchParams }: PageProps<"/looks/[id]">) {
 }
 
 function Pieces({ look }: { look: Look }) {
+  const total = addPrices(look.garments.map((g) => g.price));
   return (
-    <ul className="mt-6 flex flex-col gap-2">
-      {look.garments.map((g) => (
-        <li key={g.id}>
-          <PieceRow garment={g} />
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="mt-6 border-t border-line">
+        {look.garments.map((g) => (
+          <li key={g.id} className="border-b border-line">
+            <Link href={`/clothes/${g.id}`} className="group flex items-center gap-4 py-3">
+              <span className="block size-16 shrink-0 bg-panel p-1.5 lg:size-20">
+                <Photo src={g.imageUrl} alt="" className={`h-full w-full ${g.isCutout ? "cloth object-contain" : "object-cover"}`} />
+              </span>
+              <span className="min-w-0 flex-1 leading-snug">
+                <span className="block text-lg font-semibold underline-offset-4 group-hover:underline">{g.name}</span>
+                {g.note && <span className="block">{g.note}</span>}
+              </span>
+              {g.price && <span className="shrink-0 text-lg">{g.price}</span>}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {total && (
+        <p className="mt-3 flex items-baseline justify-between">
+          <span>Everything together</span>
+          <span className="font-display text-4xl text-title">{total}</span>
+        </p>
+      )}
+    </>
   );
 }

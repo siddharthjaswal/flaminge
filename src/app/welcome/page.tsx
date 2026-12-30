@@ -2,23 +2,23 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { Figure } from "@/components/figure";
 import { Logo } from "@/components/logo";
+import { Scene } from "@/components/scene";
 import { currentSession } from "@/lib/auth";
 import { APP_NAME } from "@/lib/app";
 import { env } from "@/lib/env";
 import { nextPath } from "@/lib/next-path";
-import type { SampleId } from "@/lib/samples";
+import { wearing } from "@/lib/samples";
 import { signInError } from "@/lib/sign-in-errors";
 import { SampleCloset } from "./sample-closet";
 import { SignIn } from "./sign-in";
 
 export const metadata: Metadata = { title: { absolute: `${APP_NAME}: see your clothes on you` } };
 
-const LOOKS: { name: string; wearing: SampleId[] }[] = [
-  { name: "Sunday brunch", wearing: ["tee", "skirt"] },
-  { name: "Cousin's wedding", wearing: ["saree"] },
-  { name: "Diwali at home", wearing: ["kurta", "jeans"] },
+const LOOKS = [
+  { name: "Sunday brunch", src: wearing("tee", "skirt"), alt: "A woman in a plum t-shirt and a pleated pink skirt" },
+  { name: "Cousin's wedding", src: wearing("saree"), alt: "The same woman in a red and gold silk saree" },
+  { name: "Diwali at home", src: wearing("kurta", "jeans"), alt: "The same woman in an ivory kurta and jeans" },
 ];
 
 const FEATURES = [
@@ -33,8 +33,8 @@ const FEATURES = [
 export default function WelcomePage({ searchParams }: PageProps<"/welcome">) {
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 pb-44 lg:pb-16">
-      <div className="lg:grid lg:grid-cols-2 lg:items-center lg:gap-12 lg:px-8 lg:pt-10">
-        <div className="px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-6">
+      <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-12 lg:px-8 lg:pt-10">
+        <div className="px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-6 lg:sticky lg:top-0 lg:pt-20">
           <p className="flex items-center gap-2.5 logo-text font-display text-(length:--logo-size) leading-tight text-title">
             <Logo className="size-11" />
             {APP_NAME}
@@ -59,11 +59,9 @@ export default function WelcomePage({ searchParams }: PageProps<"/welcome">) {
         <h2 className="text-3xl font-semibold">Keep every look</h2>
         <p className="mt-2 max-w-md">Save outfits for the days that matter, and compare them side by side.</p>
         <ul className="mt-6 grid grid-cols-3 gap-3 lg:gap-6">
-          {LOOKS.map(({ name, wearing }) => (
+          {LOOKS.map(({ name, src, alt }) => (
             <li key={name}>
-              <div className="bg-[linear-gradient(var(--sky-top),var(--sky-mid)_60%,var(--sky-low))] px-2 pt-3">
-                <Figure wearing={wearing} label={`Drawing of a look for: ${name}`} className="mx-auto h-48 lg:h-96" />
-              </div>
+              <Scene isCutout src={src} alt={alt} className="h-52 lg:h-120" />
               <p className="mt-2 leading-snug">{name}</p>
             </li>
           ))}
@@ -80,7 +78,7 @@ export default function WelcomePage({ searchParams }: PageProps<"/welcome">) {
             </li>
           ))}
         </ul>
-        <p className="mt-10">The clothes and people on this page are drawings.</p>
+        <p className="mt-10">The woman and the clothes on this page were made with AI.</p>
         <Link href="/privacy" className="mt-2 inline-flex min-h-11 items-center underline decoration-1 underline-offset-4">
           Your privacy
         </Link>

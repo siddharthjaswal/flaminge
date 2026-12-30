@@ -66,10 +66,18 @@ export function readPrice(text: string | null): { amount: number; symbol: string
   return amount > 0 ? { amount, symbol: found[1] || found[3] } : null;
 }
 
+const write = (amount: number, symbol: string) =>
+  `${symbol}${amount >= 20 ? Math.round(amount).toLocaleString(symbol === "₹" ? "en-IN" : "en-US") : amount.toFixed(2)}`;
+
 /** What each wear has cost so far, such as "₹292 a wear". Null until there's a price and a wear. */
 export function costPerWear(price: string | null, times: number) {
   const read = readPrice(price);
-  if (!read || !times) return null;
-  const each = read.amount / times;
-  return `${read.symbol}${each >= 20 ? Math.round(each).toLocaleString(read.symbol === "₹" ? "en-IN" : "en-US") : each.toFixed(2)} a wear`;
+  return read && times ? `${write(read.amount / times, read.symbol)} a wear` : null;
+}
+
+/** What a whole outfit costs. Null unless there are a few pieces, all with a price, in the same money. */
+export function addPrices(prices: (string | null)[]) {
+  const read = prices.map(readPrice);
+  if (read.length < 2 || !read.every((price) => price !== null) || new Set(read.map((price) => price.symbol)).size > 1) return null;
+  return write(read.reduce((sum, price) => sum + price.amount, 0), read[0].symbol);
 }

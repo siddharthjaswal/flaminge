@@ -83,6 +83,9 @@ async function Closet({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
       <TogetherInvites togethers={togethers} events={events} loans={loans} className="mx-auto mt-3 w-full max-w-7xl px-5 lg:px-8" />
       <div aria-hidden className="relative mt-4 flex h-[min(38dvh,20rem)] justify-center gap-10 overflow-hidden pt-2">
         <Sunset className="absolute inset-x-0 top-3.5 h-[calc(100%-0.875rem)] w-full" />
+        <div className="room absolute inset-x-0 top-3.5 bottom-0">
+          <div className="room-picture empty-room absolute inset-0" />
+        </div>
         <div className="absolute inset-x-0 top-3 h-1 bg-rail" />
         {[0, 1, 2].map((i) => (
           <Hanger key={i} onRail className="relative h-fit w-20 shrink-0" />

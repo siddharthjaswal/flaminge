@@ -6,7 +6,7 @@ export function Sunset({ className, fill }: { className?: string; fill?: boolean
     <svg
       viewBox="200 0 400 420"
       preserveAspectRatio={fill ? "xMidYMax slice" : undefined}
-      className={`overflow-visible ${className}`}
+      className={`sunset overflow-visible ${className}`}
       aria-hidden
     >
       <defs>

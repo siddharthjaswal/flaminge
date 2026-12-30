@@ -5,6 +5,7 @@ import { emptySuitcase, tickPacked } from "@/app/actions";
 import { quietButton } from "@/components/button";
 import { Busy } from "@/components/loaders";
 import { FlatLay } from "@/components/flat-lay";
+import { Rolling } from "@/components/rolling";
 import type { Garment, Suitcase } from "@/lib/closet";
 import { PieceGrid } from "./piece-grid";
 
@@ -19,7 +20,7 @@ export function Checklist({ garments, suitcase, onChange, onEmpty }: Props) {
   const left = coming.filter((g) => !packed.includes(g.id)).length;
   return (
     <section aria-label="Your suitcase">
-      <h2 className="mt-6 text-3xl font-semibold">{left ? `${left} to go` : "All packed"}</h2>
+      <h2 className="mt-6 text-3xl font-semibold">{left ? <><Rolling>{left}</Rolling> to go</> : "All packed"}</h2>
       <p role="status" className="mt-1 text-lg">
         {coming.length - left} of {coming.length} in the suitcase. {left ? "Tap each piece as it goes in." : "Have a lovely time."}
       </p>
