@@ -121,7 +121,7 @@ async function LookDetail({ params }: Pick<PageProps<"/looks/[id]">, "params">) 
               <ShareLook
                 lookId={look.id}
                 name={name}
-                canLink={look.canLink}
+                canSend={look.canSend}
                 link={look.shareToken && new URL(`/s/${look.shareToken}`, env.appUrl).href}
                 kinds={[
                   ...(look.isCutout ? (["half", "full"] as const) : []),

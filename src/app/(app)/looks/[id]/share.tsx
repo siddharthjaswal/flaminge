@@ -17,7 +17,7 @@ type Props = {
   /** The link, while the look is being shared. */
   link: string | null;
   /** False while it has a friend's piece in it that they haven't lent. */
-  canLink: boolean;
+  canSend: boolean;
   kinds: StickerKind[];
 };
 
@@ -37,18 +37,20 @@ export function ShareLook(props: Props) {
   );
 }
 
-function ShareDialog({ lookId, name, link, canLink, kinds, onClose }: Props & { onClose: () => void }) {
+function ShareDialog({ lookId, name, link, canSend, kinds, onClose }: Props & { onClose: () => void }) {
   const { viewId } = useShowing();
   return (
     <Dialog label="Share this look" onClose={onClose}>
-      {kinds.length > 0 && <Sticker name={name} choices={lookStickers(lookId, kinds, viewId)} />}
-      {canLink ? (
+      {canSend && kinds.length > 0 && <Sticker name={name} choices={lookStickers(lookId, kinds, viewId)} />}
+      {canSend ? (
         <ShareLink lookId={lookId} name={name} link={link} />
       ) : (
         <section>
-          <h2 className="text-2xl font-semibold">No link yet</h2>
+          <h2 className="text-2xl font-semibold">Not to send yet</h2>
           <p className="mt-2">
-            This look has a friend&rsquo;s piece in it. Once they lend it to you, you can make a link that anyone can open.
+            This look has a friend&rsquo;s piece in it. Once they lend it to you, you can send it as a sticker or a link.
+          </p>
+          <p className="mt-2">Until then you can still show it to your friends in the app, if you choose to.
           </p>
           <Link href="/borrowing" className={`${quietButton} mt-2 inline-flex items-center`}>
             See what you&rsquo;ve asked for

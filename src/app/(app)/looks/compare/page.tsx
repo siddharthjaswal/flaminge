@@ -37,7 +37,7 @@ async function Compare({ searchParams }: Pick<PageProps<"/looks/compare">, "sear
   if (!looks.length) notFound();
   const finished = looks.filter((look) => look.state === "done" && look.imageUrl).map((look) => look.id);
   // A vote is a public link too.
-  const canAsk = finished.length > 1 && looks.every((look) => look.canLink || !finished.includes(look.id));
+  const canAsk = finished.length > 1 && looks.every((look) => look.canSend || !finished.includes(look.id));
   const vote = canAsk ? await closet.pollResults(finished) : null;
   // What all of them share is said once, so each caption is only what makes it different.
   const shared = looks[0].garments.filter((g) => looks.every((look) => look.garments.some((other) => other.id === g.id)));

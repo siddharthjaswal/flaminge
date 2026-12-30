@@ -43,10 +43,10 @@ export function IdeaCard({ idea, look, hasPhoto, bodyUrl, showOccasion, onSave, 
 
   // Just the clothes, and them too once they've tried it on.
   const stickers: StickerChoice[] = [
-    ...(!onSave && idea.garments.every((g) => g.isCutout)
+    ...(!onSave && idea.garments.every((g) => g.isCutout && !g.wished)
       ? [{ kind: "clothes" as const, src: `/ideas/${idea.id}/sticker` }]
       : []),
-    ...(worn && look.isCutout ? lookStickers(look.id, ["half", "full"], null) : []),
+    ...(worn && look.isCutout && look.canSend ? lookStickers(look.id, ["half", "full"], null) : []),
   ];
 
   return (

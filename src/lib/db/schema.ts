@@ -209,7 +209,7 @@ export const render = pgTable(
     /** Anyone with a link containing this can see the look. Null means nobody but its owner can. */
     shareToken: text("share_token").unique(),
     /**
-     * Friends' pieces in it that they hadn't lent when it was made. No public link until this is empty. Kept here,
+     * Friends' pieces in it that they hadn't lent when it was made. No public link or sticker until this is empty. Kept here,
      * not worked out from the clothes, so that a piece being deleted or a friendship ending doesn't open it up.
      */
     notLent: uuid("not_lent").array().notNull().default(sql`'{}'`),

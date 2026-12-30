@@ -189,8 +189,8 @@ export type Look = {
   startedAt: Date;
   /** The secret part of its link, while it is being shared. */
   shareToken: string | null;
-  /** False while it has a friend's piece in it that they haven't lent. */
-  canLink: boolean;
+  /** False while it has a friend's piece in it that they haven't lent. No link, vote or sticker until then. */
+  canSend: boolean;
   garments: Garment[];
 };
 export type LookViews = {
@@ -205,6 +205,8 @@ export type Idea = { id: string; ask: Ask; name: string; why: string; saved: boo
 export type CutoutTarget = { garmentId: string } | "body";
 type RenderRow = typeof render.$inferSelect;
 type GarmentRow = typeof garment.$inferSelect;
+/** A friend's piece, tried on or given back. Nothing with it in goes outside the app. */
+const isNotLent = (g: GarmentRow) => Boolean(g.lentBy) && g.wished;
 type CutoutRow = Pick<GarmentRow, "cutoutId" | "cutoutStatus" | "cutoutStartedAt">;
 
 function isStale({ status, startedAt }: Pick<RenderRow, "status" | "startedAt">) {
@@ -892,7 +894,7 @@ export function closetOf(userId: string) {
         madeAt: r.createdAt,
         startedAt: r.startedAt,
         shareToken: r.shareToken,
-        canLink: !r.notLent.length,
+        canSend: !r.notLent.length,
         garments: worn
           .filter((w) => w.renderId === r.id)
           .map((w) => toGarment(w.garment))
@@ -1138,7 +1140,7 @@ export function closetOf(userId: string) {
       const [row] = await db()
         .select()
         .from(render)
-        .where(and(mine.render, eq(render.id, id), eq(render.status, "done")));
+        .where(and(mine.render, eq(render.id, id), eq(render.status, "done"), allLent));
       if (!row?.photoId) return null;
       if (viewId && !(await this.lookViews(id)).some((v) => v.pictures.some((p) => p.id === viewId))) return null;
       const pieces = await db()
@@ -1264,15 +1266,17 @@ export function closetOf(userId: string) {
       return true;
     },
 
-    /** The cut-outs of an idea's clothes. Null when it isn't theirs, or a piece has no cut-out. */
+    /** The cut-outs of an idea's clothes. Null when it isn't theirs, a piece has no cut-out, or a borrowed one has gone back. */
     async ideaCutouts(id: string) {
       const [row] = await db()
         .select({ garmentIds: idea.garmentIds })
         .from(idea)
         .where(and(eq(idea.userId, userId), eq(idea.id, id)));
       if (!row) return null;
+      const worn = await garmentsWhere(row.garmentIds);
+      if (worn.some(isNotLent)) return null;
       const pieces = await Promise.all(
-        (await garmentsWhere(row.garmentIds)).map(async ({ category, cutoutId }) => ({
+        worn.map(async ({ category, cutoutId }) => ({
           category,
           cutout: cutoutId && (await readPhoto(userId, cutoutId, "cutout")),
         })),
@@ -1689,7 +1693,7 @@ export function closetOf(userId: string) {
     /** Picks what to wear and agrees to be in the picture. Only ever for yourself, and only with your own clothes. */
     async joinTogether(id: string, garmentIds: string[]) {
       const own = garmentIds.length ? await garmentsWhere(garmentIds) : [];
-      if (!own.length || own.length !== garmentIds.length) return false;
+      if (!own.length || own.length !== garmentIds.length || own.some(isNotLent)) return false;
       const [row] = await db()
         .update(togetherMember)
         .set({ garmentIds, readyAt: new Date() })
