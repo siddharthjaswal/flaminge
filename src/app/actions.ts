@@ -24,7 +24,7 @@ import { isTypeId, isWornBy, OTHER, typeOf, type Kind } from "@/lib/clothing-typ
 import { describeGarment, type Details, type Hints, type MostlyFor } from "@/lib/describe";
 import { drawTogether } from "@/lib/draw-together";
 import { drawViews } from "@/lib/draw-views";
-import { env } from "@/lib/env";
+import { env, startOfDay } from "@/lib/env";
 import { normaliseImage, splitSheet, trimCutout } from "@/lib/images";
 import { readProductPage } from "@/lib/import/product-page";
 import { parsePublicUrl, safeFetch } from "@/lib/import/safe-fetch";
@@ -961,11 +961,8 @@ export async function makeViews(lookId: string, kind: ViewKind): Promise<FormSta
 }
 
 async function limitReached(closet: Closet, provider: TryOnProvider) {
-  const midnight = new Date();
-  midnight.setUTCHours(0, 0, 0, 0);
-  if ((await closet.rendersSince(midnight)) >= env.rendersPerUserPerDay) {
-    return "You've used all of today's try-ons. Come back tomorrow.";
-  }
+  const perDay = env.tryOnsPerDay((await requireSession()).isAdmin);
+  if ((await closet.rendersSince(startOfDay())) >= perDay) return `You've used all ${perDay} of today's try-ons. Come back tomorrow.`;
   if (provider.id === "sample") return null; // Free, so there's no budget to protect.
   return claimPicture(closet);
 }

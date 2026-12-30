@@ -9,7 +9,7 @@ import { BackdropSwitch, Scene } from "@/components/scene";
 import { PlanLinks } from "@/components/plan-links";
 import { ThemePicker } from "@/components/theme";
 import { requireSession } from "@/lib/auth";
-import { env, picturesLeft } from "@/lib/env";
+import { env, picturesLeft, startOfDay } from "@/lib/env";
 import { BodyPhotoForm, DeleteEverything, SignOut } from "./forms";
 
 export const metadata: Metadata = { title: "You" };
@@ -25,14 +25,16 @@ export default function YouPage() {
 }
 
 async function You() {
-  const { closet, email } = await requireSession();
-  const [body, { length: pieces }, used, friends] = await Promise.all([
+  const { closet, email, isAdmin } = await requireSession();
+  const [body, { length: pieces }, used, friends, triedToday] = await Promise.all([
     closet.body(),
     closet.garments(),
     closet.picturesUsed(),
     closet.friends(),
+    closet.rendersSince(startOfDay()),
   ]);
   const left = picturesLeft(used);
+  const today = env.tryOnsPerDay(isAdmin);
   return (
     <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-14">
       <div className="min-w-0 lg:sticky lg:top-6 lg:self-start">
@@ -77,6 +79,9 @@ async function You() {
           <Part title="AI pictures">
             <p className="text-lg">
               {left} of {env.picturesPerPerson} left
+            </p>
+            <p className="mt-1">
+              Today you can start {Math.max(0, today - triedToday)} more {today - triedToday === 1 ? "try-on" : "try-ons"}, out of {today} a day.
             </p>
             <p className="mt-1">
               Each new piece, each photo of you, each new look and each set of extra views uses one. Add clothes together

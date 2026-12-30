@@ -88,6 +88,12 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
 <p align="center"><sub>One photo of a folded saree in, one draped saree out. Nobody had to find the safety pins. The clothes and the model were made with AI, and the try-ons are straight from the app's own instructions.</sub></p>
 
 <p align="center">
+  <img src=".github/readme/poses.webp" width="100%" alt="The same man in the same teal shirt and jeans, five ways: hand in pocket, walking, slightly turned, hand on hip, and glancing aside.">
+</p>
+
+<p align="center"><sub>One outfit, five moods. Every new look gets a different pose, because nobody stands like a passport photo all week. He was made with AI too, and never asked for a break.</sub></p>
+
+<p align="center">
   <img src=".github/readme/phone-add.webp" width="31%" alt="Adding a kurta from a photo of it lying crumpled on an unmade bed.">
   &nbsp;
   <img src=".github/readme/phone-many.webp" width="31%" alt="Adding five photos at once, each already named by AI.">
@@ -106,7 +112,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
   &nbsp;
   <img src=".github/readme/phone-clothes.webp" width="31%" alt="Every piece on one page, with a search box and a filter for each kind.">
   &nbsp;
-  <img src=".github/readme/phone-shared.webp" width="31%" alt="A partner's shared closet, with their tops and jeans on rails.">
+  <img src=".github/readme/phone-pack.webp" width="31%" alt="Packing a suitcase: seven looks made from six picked pieces, two of them being taken.">
 </p>
 <p align="center">
   <img src=".github/readme/phone-event.webp" width="31%" alt="A wedding planned with friends: the haldi on Friday, with three people's outfits side by side.">
@@ -153,7 +159,9 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 | Outfit ideas by occasion | `src/lib/ideas.ts` |
 | Clothes from a selfie | `src/lib/selfie.ts` |
 | Looks together | `src/lib/draw-together.ts` |
+| How people stand in a try-on | `src/lib/poses.ts` |
 | Side, back and posed views | `src/lib/draw-views.ts` |
+| Packing | `src/lib/style/pack.ts` |
 | Stickers and link previews | `src/lib/sticker.ts` |
 | Every theme's colours, fonts and shapes | `src/app/themes.css` |
 | The one door to anyone's data | `src/lib/closet.ts` |
@@ -168,15 +176,16 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 
 - **The name:** the project is `flaminge`. The name people see is Flamingle, set in `src/lib/app.ts`.
 - **Sign-in:** signed-out visitors see `/welcome`. With Google keys in the settings it's real Google sign-in, for people on the invite list only (`INVITES_FILE`). Without keys the button starts a guest account tied to that browser, so you can try the app anywhere.
-- **Spending:** `RENDERS_PER_USER_PER_DAY`, `RENDERS_TOTAL_PER_DAY` and `RENDERS_EVER` cap the AI pictures: try-ons and cut-outs, about $0.046 each. `RENDERS_EVER` is a hard stop, and deleting an account doesn't reset it. `PICTURES_PER_PERSON` gives everyone a fair share.
+- **Spending:** `RENDERS_PER_USER_PER_DAY`, `RENDERS_TOTAL_PER_DAY` and `RENDERS_EVER` cap the AI pictures: try-ons and cut-outs, about $0.046 each. `RENDERS_EVER` is a hard stop, and deleting an account doesn't reset it. `PICTURES_PER_PERSON` gives everyone a fair share. People in `ADMIN_EMAILS` can start more try-ons a day (`RENDERS_PER_ADMIN_PER_DAY`), but the hard stop counts for them too. The You tab shows what's left.
 - **Stats:** the people listed in `ADMIN_EMAILS` get a Stats tab: who signed up, how far they got, what broke, and what the AI cost. Everyone else gets a 404. It shows numbers, never photos or what's in a closet.
+- **Poses:** each new look takes the pose someone has gone longest without, out of six. It's part of the same AI picture, so it costs nothing more. On the Looks page, older looks show another pose if one has been made.
 - **Extra views:** one AI picture holds four figures, which are cut apart at the gaps between them. If two touch, it counts as failed and the picture is given back. AI makes up the back of clothes it has only seen from the front.
 - **Themes:** picked on the You tab and remembered in that browser. Vice and Minimal have a day and a night, which follow the phone unless someone chooses. To add one, copy a block in `src/app/themes.css` and list it in `src/lib/theme.ts`; a test checks that it's readable.
 - **Cut-outs:** one AI picture per piece and one per photo of you, each tried three times at most. Pieces added together share: three or four go on one bigger picture (about $0.065, counted as two), which is cut apart and checked against the photos. Any that came out wrong are made again alone, without using up the person's share. Shop photos that are already front-on against a plain backdrop skip the AI artist: a little code clears the backdrop for free, and a cheap check decides if it's good enough. The original photo is kept, it's what try-ons use, and you can go back to it.
 - **Labels:** every piece has a type, such as "Oversized T-Shirt". Names, brands and sizes are put into one style when they're saved, so "OVERSIZED TEE" and "size medium" don't survive. AI may add the missing spaces to a brand but can't change its letters.
 - **Shop links:** the shop's photo is shown before anything is saved, and the type is guessed from its name (`src/lib/guess-category.ts`). Some shops block this, so the app asks for a screenshot instead.
 - **Style engine:** `src/lib/style` works out each piece's colours from its pixels, knows how dressy and warm each kind is, and scores whole outfits. It runs in the browser, so picks change as you tap and cost nothing. "What your closet is missing" puts each thing on a shop's shelf into the closet for a moment and counts the outfits it adds. It learns from hearts, from what gets worn again, and from "Not for me".
-- **Borrowing:** a friend's piece is tried on and borrowed as a copy of its cut-out, so the borrower's closet, picks and looks all work with it. Only the owner can say yes, one person has it at a time, and the copies go when the piece, the friendship or the account does.
+- **Borrowing:** a friend's piece is tried on and borrowed as a copy of its cut-out, so the borrower's closet, picks and looks all work with it. Only the owner can say yes, one person has it at a time, and the copies go when the piece, the friendship or the account does. A look with a friend's piece can't become a link, a vote or a sticker until they've lent it.
 - **Event rooms:** friends only, and each has to say yes. People in a room see first names and the clothes picked for it, never a closet, a photo or a look. Suggestions know a few customs, like yellow for a haldi, and leave a bright colour to whoever picked it first.
 - **Diary and packing:** the diary holds days in the person's own time zone, tells the picks what was worn lately, and works out what each wear has cost. Packing starts from pieces someone picked, or picks the fewest that cover the trip, and remembers what is already in the case.
 - **Sizes:** the best evidence wins: what they already own in that brand, then their usual size, then their measurements against a middle-of-the-road chart. Measurements stay on the server, apart from height, which goes along for looks together.
@@ -193,7 +202,7 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 - **Photo checks:** every new photo is checked by AI before it's saved (`src/lib/screen.ts`): adults only, one person, no nudity, underwear or swimwear, and clothes that are clothes. If the check can't run, the photo isn't saved. It can't tell whether the person is really you.
 - **Photos:** kept in `PHOTO_DIR`, one folder per person, with a small thumbnail beside each. The app checks who's asking before it hands one over, and the browser keeps a copy so it loads once.
 - **Changing tables:** edit `src/lib/db/schema.ts`, then run `pnpm db:generate` and `pnpm db:migrate`.
-- **Try-ons:** run after the response is sent, and the look page checks until they finish.
+- **Try-ons:** run after the response is sent, and the look page checks until they finish. One cut off by a restart says so as soon as the app is back, and the picture is given back (`src/lib/after-restart.ts`).
 
 </details>
 
@@ -222,6 +231,8 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 5. From then on, `deploy/ship.sh` builds your last commit and puts it live. If the new one isn't healthy, the old one comes straight back.
 
 Visitors need a beta password until you run `open-gate.sh`. With Google sign-in on, `deploy/invite.sh add someone@gmail.com` decides who gets in. `backup.sh` copies the database and photos and keeps 14 days, so schedule it nightly.
+
+`sudo bash http2.sh` turns on HTTP/2, which loads pages faster. It checks every site on the server and undoes itself if one changes.
 
 ## Before you walk out the door
 

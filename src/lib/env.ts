@@ -53,8 +53,10 @@ export const env = {
   get geminiStylistModel() {
     return process.env.GEMINI_STYLIST_MODEL || "gemini-3.8-flash";
   },
-  get rendersPerUserPerDay() {
-    return Number(process.env.RENDERS_PER_USER_PER_DAY || 20);
+  /** Try-ons one person can start in a day. Whoever runs the app gets more, since they're the one testing it. */
+  tryOnsPerDay(isAdmin: boolean) {
+    const everyone = Number(process.env.RENDERS_PER_USER_PER_DAY || 20);
+    return isAdmin ? Math.max(everyone, Number(process.env.RENDERS_PER_ADMIN_PER_DAY || 20)) : everyone;
   },
   get rendersTotalPerDay() {
     return Number(process.env.RENDERS_TOTAL_PER_DAY || 200);
@@ -78,6 +80,13 @@ export const env = {
     return Number(process.env.MAX_GARMENTS || 200);
   },
 };
+
+/** Days here start at midnight UTC, which is 5:30 in the morning in India. */
+export function startOfDay() {
+  const midnight = new Date();
+  midnight.setUTCHours(0, 0, 0, 0);
+  return midnight;
+}
 
 /** Null when there's no limit per person, or no AI to spend it on. */
 export function picturesLeft(used: number) {
