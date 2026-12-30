@@ -176,6 +176,13 @@
       "when": 1798608779472,
       "tag": "0024_pose_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798612263059,
+      "tag": "0025_first_visit",
+      "breakpoints": true
     }
   ]
 }

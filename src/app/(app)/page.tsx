@@ -1,15 +1,19 @@
 import { Suspense } from "react";
-import { screenTitle } from "@/components/button";
+import Link from "next/link";
+import { quietButton, screenTitle } from "@/components/button";
 import { DressingRoom } from "@/components/dressing-room";
 import { GettingStarted } from "@/components/getting-started";
+import { NextSteps } from "@/components/next-steps";
 import { Hanger } from "@/components/hanger";
 import { Loading } from "@/components/logo";
 import { Sunset } from "@/components/sunset";
 import { TogetherInvites } from "@/components/together-invites";
 import { requireSession } from "@/lib/auth";
 import { env, picturesLeft } from "@/lib/env";
+import { coversYou } from "@/lib/outfit";
 import { isUuid } from "@/lib/uuid";
 import { FriendLinks } from "./people/friend-links";
+import { AskForPhoto } from "./start/ask-for-photo";
 
 // Try-ons started here finish after the response is sent, within this limit.
 export const maxDuration = 120;
@@ -66,6 +70,9 @@ async function Closet({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
             className="mx-auto mt-3 w-full max-w-7xl px-5 lg:px-8"
           />
         )}
+        {!trying && body && coversYou(owned.map((g) => g.category)) && (
+          <NextSteps pieces={owned.length} className="mx-auto mt-3 w-full max-w-7xl px-5 lg:px-8" />
+        )}
         <DressingRoom
           key={key}
           {...{ garments, body, worn, trying, start, diary, opinions }}
@@ -74,6 +81,16 @@ async function Closet({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
           left={picturesLeft(used)}
         />
       </>
+    );
+  }
+
+  // Nothing here yet, so nothing to miss by starting properly. Unless a friend has something waiting for them.
+  // Shown here, not by going to /start: the browser would remember that, and go there again once there are clothes.
+  if (env.geminiApiKey && !body && ![friends, togethers, events, loans].some((some) => some.length)) {
+    return (
+      <div className="mx-auto mt-4 w-full max-w-5xl px-5 lg:mt-8 lg:px-8">
+        <AskForPhoto />
+      </div>
     );
   }
 
@@ -95,6 +112,11 @@ async function Closet({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
         <h1 className={`${screenTitle} text-balance`}>Your closet is empty</h1>
         <p className="mt-4 mb-6 text-lg">Three things, and you&rsquo;ll see yourself dressed before you get dressed.</p>
         <GettingStarted owned={[]} hasPhoto={Boolean(body)} />
+        {env.geminiApiKey && (
+          <Link href="/start" className={`${quietButton} mt-3 inline-flex items-center`}>
+            {body ? "Or try on one of our outfits first" : "Or start with one photo of you"}
+          </Link>
+        )}
       </div>
     </div>
   );

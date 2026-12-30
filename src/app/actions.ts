@@ -1,6 +1,8 @@
 "use server";
 
 import { createHash, randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { refresh } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -22,6 +24,7 @@ import {
 import { cutOutGarment, cutOutPerson, cutOutPlain, cutOutSheet, isSameGarment, PER_SHEET } from "@/lib/cutouts";
 import { isTypeId, isWornBy, OTHER, typeOf, type Kind } from "@/lib/clothing-types";
 import { describeGarment, type Details, type Hints, type MostlyFor } from "@/lib/describe";
+import { firstOutfit, outfitPicture } from "@/lib/first-outfits";
 import { drawTogether } from "@/lib/draw-together";
 import { drawViews } from "@/lib/draw-views";
 import { env, startOfDay } from "@/lib/env";
@@ -404,26 +407,31 @@ export async function takeFromSelfie(formData: FormData): Promise<{ error: strin
     const missed: string[] = groups.slice(paid.length).flat().map((p) => p.name);
     await Promise.all(
       paid.map(async ({ group, cost }) => {
-        const drawn = await drawFromSelfie(photo, group).catch(async (error) => {
-          await report("Clothes from a selfie", error, closet.userId);
-          return [];
-        });
-        let made = 0;
-        for (const [i, { name, category, type, wornBy, colour }] of group.entries()) {
-          const picture = drawn[i];
-          if (picture) {
-            await closet.addDrawnGarment({ name, category, type, wornBy, colour }, picture);
-            added.push(name);
-            made++;
-          } else missed.push(name);
-        }
-        if (!made) await closet.refundPicture(cost);
-        else if (cost === 2 && made <= group.length / 2) await closet.refundPicture();
+        const made = await hangFromPhoto(closet, photo, group);
+        added.push(...made);
+        missed.push(...group.map((p) => p.name).filter((name) => !made.includes(name)));
+        if (!made.length) await closet.refundPicture(cost);
+        else if (cost === 2 && made.length <= group.length / 2) await closet.refundPicture();
       }),
     ).catch((error) => report("Clothes from a selfie", error, closet.userId));
     finishJob(job, added, missed);
   });
   return { job };
+}
+
+/** Draws up to four things someone is wearing, and puts them in the closet. Returns the names of those that worked. */
+async function hangFromPhoto(closet: Closet, photo: Buffer, group: SelfiePiece[]) {
+  const drawn = await drawFromSelfie(photo, group).catch(async (error) => {
+    await report("Clothes from a selfie", error, closet.userId);
+    return [];
+  });
+  const made: string[] = [];
+  for (const [i, { name, category, type, wornBy, colour }] of group.entries()) {
+    if (!drawn[i]) continue;
+    await closet.addDrawnGarment({ name, category, type, wornBy, colour }, drawn[i]);
+    made.push(name);
+  }
+  return made;
 }
 
 export async function checkSelfie(job: string): Promise<SelfieJob | null> {
@@ -486,7 +494,7 @@ export async function showPhotoInstead(garmentId: string) {
 }
 
 /** Starts cut-outs that finish after the response is sent. Without an AI key, photos simply stay as they are. */
-async function cutOut(closet: Closet, targets: CutoutTarget[]): Promise<FormState> {
+async function cutOut(closet: Closet, targets: CutoutTarget[], claim = claimPicture): Promise<FormState> {
   if (!env.geminiApiKey) return null;
   const started: CutoutJob[] = [];
   for (const target of targets) {
@@ -501,12 +509,12 @@ async function cutOut(closet: Closet, targets: CutoutTarget[]): Promise<FormStat
   let problem: FormState = null;
   for (const group of groupForSheets(toDraw)) {
     // A sheet costs one and a half pictures, so it counts as two.
-    if (group.length > 1 && !(await claimPicture(closet, 2))) {
+    if (group.length > 1 && !(await claim(closet, 2))) {
       work.push(() => runSheet(closet, group));
       continue;
     }
     for (const job of group) {
-      const limited = await claimPicture(closet);
+      const limited = await claim(closet);
       if (!limited) work.push(() => runCutout(closet, job));
       else {
         await closet.cancelCutout(job.target, job.photoId);
@@ -761,6 +769,59 @@ export async function saveBodyPhoto(_: FormState, formData: FormData): Promise<F
   redirect("/");
 }
 
+/**
+ * The first photo from someone new. It cuts them out, and hangs up what they're wearing in it, so there's something
+ * in their closet before they've photographed a single piece.
+ */
+export async function startWithPhoto(_: FormState, formData: FormData): Promise<FormState> {
+  if (formData.get("consent") !== "on") return { error: "Tick the box to agree before using your photo." };
+  const image = await readPhoto(formData);
+  if (!image) return { error: "That photo couldn't be read. Try a JPEG or PNG." };
+  const { closet } = await requireSession();
+  const refused = await refusePhoto(image, screenPerson);
+  if (refused) return refused;
+  const [before, owned] = await Promise.all([closet.body(), closet.garments()]);
+  const isNew = !before && !owned.length;
+  await closet.setBodyPhoto(image);
+  await cutOut(closet, ["body"], isNew ? claimFirst : claimPicture);
+  if (isNew && env.geminiApiKey) {
+    const job = startJob(closet.userId);
+    after(async () => {
+      const added = await hangWhatTheyWore(closet, image).catch(async (error) => {
+        await report("Clothes from a first photo", error, closet.userId);
+        return [];
+      });
+      finishJob(job, added, []);
+    });
+  }
+  redirect("/start");
+}
+
+async function hangWhatTheyWore(closet: Closet, photo: Buffer) {
+  if (!(await claimCheck(env.checksPerDay))) return [];
+  const read = await readSelfie(photo, [], null);
+  if ("error" in read) return [];
+  const group = read.pieces.slice(0, PER_SHEET);
+  if (await claimFirst(closet, group.length === 1 ? 1 : 2)) return [];
+  return hangFromPhoto(closet, photo, group);
+}
+
+/** Dresses someone in one of our outfits, before they have any here. The first is on us. */
+export async function tryOurs(outfitId: string): Promise<FormState> {
+  const { closet } = await requireSession();
+  const outfit = firstOutfit(outfitId);
+  if (!outfit) return { error: "Pick one of the outfits first." };
+  const { bodyPhotoId } = await closet.outfit([]);
+  if (!bodyPhotoId) return { error: "Add a photo of yourself first." };
+  const isFirst = !(await closet.hasTriedOurs());
+  const image = await readFile(join(/* turbopackIgnore: true */ process.cwd(), "public", outfitPicture(outfit.id)));
+  const started = await startRenderOf(closet, bodyPhotoId, { sample: outfit.id, ids: [] }, isFirst ? claimFirst : claimPicture, (renderId, provider) =>
+    runRender({ closet, provider, renderId, bodyPhotoId, garments: [{ category: outfit.category, type: outfit.type, wornBy: outfit.for, name: outfit.name, words: outfit.words, image }] }),
+  );
+  if ("error" in started) return started;
+  redirect("/start");
+}
+
 /** Keeps an outfit the engine picked. Its words are worked out again here, not taken from the browser. */
 export async function savePick(garmentIds: string[], occasion: Occasion, weather: Weather): Promise<FormState> {
   const { closet } = await requireSession();
@@ -896,9 +957,25 @@ async function startLook(closet: Closet, garmentIds: string[]): Promise<{ error:
   const problem = outfitProblem(garments.map((g) => g.category));
   if (problem) return { error: problem };
 
+  const ids = garments.map((g) => g.id);
+  return startRenderOf(closet, bodyPhotoId, { sample: null, ids }, claimPicture, (renderId, provider) =>
+    runRender({ closet, provider, renderId, bodyPhotoId, garments }),
+  );
+}
+
+type Wearing = { sample: string | null; ids: string[] };
+
+/** Finds the look if it has been made before. Otherwise it's paid for and started, once, however often it's tapped. */
+async function startRenderOf(
+  closet: Closet,
+  bodyPhotoId: string,
+  { sample, ids }: Wearing,
+  claim: typeof claimPicture,
+  run: (renderId: string, provider: TryOnProvider) => Promise<void>,
+): Promise<{ error: string } | { lookId: string }> {
   const provider = tryOnProvider();
   const cacheKey = createHash("sha256")
-    .update(JSON.stringify([provider.id, bodyPhotoId, garments.map((g) => g.id).sort()]))
+    .update(JSON.stringify([provider.id, bodyPhotoId, sample ?? [...ids].sort()]))
     .digest("hex");
 
   const existing = await closet.findRender(cacheKey);
@@ -906,7 +983,7 @@ async function startLook(closet: Closet, garmentIds: string[]): Promise<{ error:
   if (existing && existing.attempts >= MAX_ATTEMPTS) {
     return { error: "This look has failed three times. Try different clothes or a new photo of yourself." };
   }
-  const limited = await limitReached(closet, provider);
+  const limited = await limitReached(closet, provider, claim);
   if (limited) return { error: limited };
 
   let renderId: string;
@@ -917,11 +994,7 @@ async function startLook(closet: Closet, garmentIds: string[]): Promise<{ error:
       return { lookId: renderId };
     }
   } else {
-    const started = await closet.startRender(
-      cacheKey,
-      provider.id,
-      garments.map((g) => g.id),
-    );
+    const started = await closet.startRender(cacheKey, provider.id, ids, sample);
     if (!started) {
       await closet.refundPicture(); // A double tap got here first.
       const theirs = await closet.findRender(cacheKey);
@@ -930,7 +1003,7 @@ async function startLook(closet: Closet, garmentIds: string[]): Promise<{ error:
     renderId = started;
   }
 
-  after(() => runRender({ closet, provider, renderId, bodyPhotoId, garments }));
+  after(() => run(renderId, provider));
   return { lookId: renderId };
 }
 
@@ -971,6 +1044,7 @@ async function runViews(closet: Closet, lookId: string, kind: ViewKind, photoId:
 
 /** The app's own pictures stop here, so that there are always some left for people's try-ons. */
 const OUR_SHARE = 0.8;
+const ourLimits = () => ({ perDay: env.rendersTotalPerDay * OUR_SHARE, ever: env.rendersEver * OUR_SHARE, perPerson: null });
 
 /**
  * Draws looks in other poses where two on the Looks page would stand alike. The page calls this by itself, so it works
@@ -986,11 +1060,7 @@ export async function drawNewPoses() {
   for (const { lookId, poses } of draw.slice(0, room)) {
     const photoId = await closet.startViews(lookId, "poses", true);
     if (!photoId) continue; // Another tab got here first.
-    const limited = await closet.claimPicture(
-      { perDay: env.rendersTotalPerDay * OUR_SHARE, ever: env.rendersEver * OUR_SHARE, perPerson: null },
-      1,
-      true,
-    );
+    const limited = await closet.claimPicture(ourLimits(), 1, true);
     if (limited) {
       await closet.cancelViews(lookId, "poses");
       break;
@@ -1001,11 +1071,20 @@ export async function drawNewPoses() {
   if (started) refresh();
 }
 
-async function limitReached(closet: Closet, provider: TryOnProvider) {
+async function limitReached(closet: Closet, provider: TryOnProvider, claim: typeof claimPicture) {
   const perDay = env.tryOnsPerDay((await requireSession()).isAdmin);
   if ((await closet.rendersSince(startOfDay())) >= perDay) return `You've used all ${perDay} of today's try-ons. Come back tomorrow.`;
   if (provider.id === "sample") return null; // Free, so there's no budget to protect.
-  return claimPicture(closet);
+  return claim(closet);
+}
+
+/**
+ * Pays for a new person's first few pictures out of our own share, so they don't start with fewer. Once that share is
+ * gone they count as theirs, like any other.
+ */
+async function claimFirst(closet: Closet, n = 1) {
+  const ours = await closet.claimPicture(ourLimits(), n, true);
+  return ours ? claimPicture(closet, n) : null;
 }
 
 /** Pays for AI pictures out of the budget, or says why it can't. */
@@ -1023,7 +1102,8 @@ type RenderJob = {
   provider: TryOnProvider;
   renderId: string;
   bodyPhotoId: string;
-  garments: (Kind & { name: string; photoId: string })[];
+  /** With the id of the photo to use, or the picture itself when it's one of ours. */
+  garments: (Kind & { name: string; words?: string } & ({ photoId: string } | { image: Buffer }))[];
 };
 
 // Runs in the same process after the response is sent. Good enough for early use: a crash shows up as a
@@ -1032,11 +1112,11 @@ async function runRender({ closet, provider, renderId, bodyPhotoId, garments }: 
   try {
     const pose = await closet.markRunning(renderId);
     const [person, ...images] = await Promise.all(
-      [bodyPhotoId, ...garments.map((g) => g.photoId)].map((id) => closet.photo(id)),
+      [closet.photo(bodyPhotoId), ...garments.map((g) => ("image" in g ? g.image : closet.photo(g.photoId)))],
     );
     const result = await provider.tryOn({
       person,
-      garments: garments.map((g, i) => ({ image: images[i], ...kindOf(g), name: g.name })),
+      garments: garments.map((g, i) => ({ image: images[i], ...kindOf(g), name: g.name, words: g.words })),
       pose: POSES.find((p) => p.id === pose)?.how ?? null,
     });
     const cutout = await trimCutout(result);

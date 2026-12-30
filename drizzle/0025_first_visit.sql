@@ -1,0 +1,1 @@
+ALTER TABLE "render" ADD COLUMN "sample" text;

@@ -17,7 +17,7 @@ export const geminiProvider = (model: string): TryOnProvider => ({
 
 function prompt({ garments, pose }: TryOnRequest) {
   const list = garments
-    .map((garment, i) => [`Image ${i + 2}: ${inWords(garment)}.`, typeOf(garment.type)?.cut].filter(Boolean).join(" "))
+    .map((garment, i) => [`Image ${i + 2}: ${garment.words ?? inWords(garment)}.`, typeOf(garment.type)?.cut].filter(Boolean).join(" "))
     .join("\n");
   return `Edit the photo in image 1 so the person is wearing the clothing from the other images.
 Image 1: the person.

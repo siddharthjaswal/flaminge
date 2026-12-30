@@ -595,6 +595,24 @@ try {
   for (let i = 0; i < 4; i++) stances.push(await model.closet.markRunning((await model.closet.startRender(`pose ${i}`, "gemini", [vest]))!));
   assert.ok(stances.every(Boolean) && new Set(stances).size === 4, `The same pose came round too soon: ${stances}`);
   assert.equal(await bystander.closet.markRunning((await model.closet.looks())[0].id), null);
+  // A first look in one of our outfits: theirs alone, has a name of its own, and puts nothing in anyone's closet.
+  assert.equal(await bystander.closet.hasTriedOurs(), false);
+  const ours = (await bystander.closet.startRender("ours", "gemini", [], "m-date"))!;
+  assert.equal(await bystander.closet.startRender("ours", "gemini", [], "m-date"), null, "A double tap paid twice for a first look");
+  await bystander.closet.finishRender(ours, webp, true);
+  const oursLook = (await bystander.closet.looks(ours))[0];
+  assert.deepEqual([oursLook.sample, oursLook.garments.map((g) => g.name), oursLook.canPose], ["m-date", ["Black polo and camel trousers"], false]);
+  assert.deepEqual([await bystander.closet.hasTriedOurs(), await model.closet.hasTriedOurs()], [true, false]);
+  assert.deepEqual(await model.closet.looks(ours), [], "Someone else saw a first look");
+  assert.deepEqual((await bystander.closet.garments()).map((g) => g.name), ["Vest"], "Our outfit ended up in their closet");
+  assert.deepEqual((await sharedLook((await bystander.closet.shareLook(ours))!))!.pieces, [{ name: "Black polo and camel trousers", brand: null, category: "one_piece" }]);
+  const spent = { perDay: 1e9, ever: 1e9 };
+  assert.equal(await model.closet.claimPicture({ ...spent, perPerson: null }, 1, true), null);
+  assert.deepEqual(
+    [await model.closet.budgetGone(spent), await model.closet.budgetGone({ ...spent, perDay: 1 }), await model.closet.budgetGone({ ...spent, ever: 1 })],
+    [null, "today", "ever"],
+    "A newcomer could be asked for a photo with no pictures left",
+  );
   // Poses the app draws by itself: once for each look, counted for the day, and never charged to the person.
   const posing = (await model.closet.looks())[0].id;
   const midnightAgo = new Date(Date.now() - 60_000);

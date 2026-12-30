@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import sharp from "sharp";
-import { and, count, desc, eq, gt, gte, inArray, isNull, lt, ne, not, notExists, or, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, not, notExists, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Category } from "./categories.ts";
 import type { WornBy } from "./clothing-types.ts";
@@ -37,6 +37,7 @@ import {
 import type { Missing, NewIdea } from "./ideas.ts";
 import { lookName } from "./look-name.ts";
 import type { Ask } from "./occasions.ts";
+import { asGarment, FIRST_POSE, firstOutfit } from "./first-outfits.ts";
 import { nextPose, POSES, type PoseId } from "./poses.ts";
 import { VIEW_KINDS, VIEWS, type ViewKind } from "./views.ts";
 import { measureColours } from "./style/measure.ts";
@@ -52,6 +53,7 @@ const flatten = (webp: Buffer) => sharp(webp).flatten({ background: "#dcd8d2" })
 /** A render still unfinished after this long has died with its server. */
 const STALE_MS = 5 * 60 * 1000;
 
+const oursIn = (sample: string) => [firstOutfit(sample)].flatMap((outfit) => (outfit ? asGarment(outfit) : []));
 const HEAD_TO_TOE: Category[] = ["outerwear", "top", "one_piece", "bottom", "shoes", "accessory"];
 /** After this many tries at a cut-out, the photo stays as it is. */
 const MAX_CUTOUTS = 3;
@@ -201,6 +203,8 @@ export type Look = {
   shareToken: string | null;
   /** False while it has a friend's piece in it that they haven't lent. No link, vote or sticker until then. */
   canSend: boolean;
+  /** One of our outfits, from their first visit. `garments` then has that outfit, which isn't in their closet. */
+  sample: string | null;
   garments: Garment[];
 };
 export type LookViews = {
@@ -972,14 +976,17 @@ export function closetOf(userId: string) {
                 ...standing(r.id),
               ]
             : [],
-        canPose: r.status === "done" && r.isCutout && r.provider !== "sample" && !posesOf(r.id),
+        canPose: r.status === "done" && r.isCutout && r.provider !== "sample" && !r.sample && !posesOf(r.id),
         posing: views.some((v) => v.renderId === r.id && v.kind === "poses" && v.status === "running" && !isStale(v)),
         shareToken: r.shareToken,
         canSend: !r.notLent.length,
-        garments: worn
-          .filter((w) => w.renderId === r.id)
-          .map((w) => toGarment(w.garment))
-          .sort((x, y) => HEAD_TO_TOE.indexOf(x.category) - HEAD_TO_TOE.indexOf(y.category)),
+        sample: r.sample,
+        garments: r.sample
+          ? oursIn(r.sample)
+          : worn
+              .filter((w) => w.renderId === r.id)
+              .map((w) => toGarment(w.garment))
+              .sort((x, y) => HEAD_TO_TOE.indexOf(x.category) - HEAD_TO_TOE.indexOf(y.category)),
       }));
     },
 
@@ -1023,9 +1030,11 @@ export function closetOf(userId: string) {
       return rows.flatMap(({ look, owner, loved }) => {
         if (!look.photoId) return [];
         const url = (size: PhotoSize) => friendUrl(look.userId, look.photoId!, size);
-        const pieces = worn
-          .filter((w) => w.renderId === look.id)
-          .sort((x, y) => HEAD_TO_TOE.indexOf(x.category) - HEAD_TO_TOE.indexOf(y.category));
+        const pieces = look.sample
+          ? oursIn(look.sample)
+          : worn
+              .filter((w) => w.renderId === look.id)
+              .sort((x, y) => HEAD_TO_TOE.indexOf(x.category) - HEAD_TO_TOE.indexOf(y.category));
         return {
           id: look.id,
           friendId: look.userId,
@@ -1259,7 +1268,7 @@ export function closetOf(userId: string) {
     },
 
     /** Null when a double tap got here first, so only one of them pays for the picture. */
-    async startRender(cacheKey: string, provider: string, garmentIds: string[]) {
+    async startRender(cacheKey: string, provider: string, garmentIds: string[], sample: string | null = null) {
       return db().transaction(async (tx) => {
         // Held until this is done, so a yes that comes in meanwhile finds this look and clears it.
         const notLent = await tx
@@ -1270,13 +1279,19 @@ export function closetOf(userId: string) {
         const recent = await tx.select({ pose: render.pose }).from(render).where(mine.render).orderBy(desc(render.createdAt)).limit(POSES.length * 2);
         const [row] = await tx
           .insert(render)
-          .values({ userId, cacheKey, provider, notLent: notLent.map((g) => g.id), pose: nextPose(recent.map((r) => r.pose ?? "photo")) })
+          .values({ userId, cacheKey, provider, notLent: notLent.map((g) => g.id), sample, pose: sample ? FIRST_POSE : nextPose(recent.map((r) => r.pose ?? "photo")) })
           .onConflictDoNothing()
           .returning();
         if (!row) return null;
-        await tx.insert(renderGarment).values(garmentIds.map((garmentId) => ({ userId, renderId: row.id, garmentId })));
+        if (garmentIds.length) await tx.insert(renderGarment).values(garmentIds.map((garmentId) => ({ userId, renderId: row.id, garmentId })));
         return row.id;
       });
+    },
+
+    /** Whether they've been dressed in one of our outfits before. The first time is on us. */
+    async hasTriedOurs() {
+      const [row] = await db().select({ n: count() }).from(render).where(and(mine.render, isNotNull(render.sample)));
+      return row.n > 0;
     },
 
     /** Matching on attempts means two quick taps can't both start a paid retry. */
@@ -1929,6 +1944,14 @@ export function closetOf(userId: string) {
       });
     },
 
+    /** Whether the app can still make pictures for someone new, or how long it can't. Says nothing about their own share. */
+    async budgetGone({ perDay, ever }: { perDay: number; ever: number }) {
+      const rows = await db().select().from(renderTally);
+      if (rows.reduce((sum, row) => sum + row.n, 0) >= ever) return "ever" as const;
+      const today = new Date().toISOString().slice(0, 10);
+      return (rows.find((row) => row.day === today)?.n ?? 0) >= perDay ? ("today" as const) : null;
+    },
+
     /** Gives pictures back when they didn't work. The shared count keeps them, since we may still have paid. */
     async refundPicture(n = 1) {
       await db()
@@ -1974,7 +1997,9 @@ export async function sharedLook(token: string) {
   const { userId, photoId, isCutout } = row;
   return {
     isCutout,
-    pieces: pieces.sort((x, y) => HEAD_TO_TOE.indexOf(x.category) - HEAD_TO_TOE.indexOf(y.category)),
+    pieces: row.sample
+      ? oursIn(row.sample).map(({ name, brand, category }) => ({ name, brand, category }))
+      : pieces.sort((x, y) => HEAD_TO_TOE.indexOf(x.category) - HEAD_TO_TOE.indexOf(y.category)),
     picture: () => readPhoto(userId, photoId, isCutout ? "cutout" : "full"),
   };
 }
@@ -2004,6 +2029,7 @@ export async function openPoll(token: string) {
   const sorted = looks.sort((x, y) => x.createdAt.getTime() - y.createdAt.getTime());
   return {
     looks: sorted.map((look) => {
+      if (look.sample) return { id: look.id, isCutout: look.isCutout, name: lookName(oursIn(look.sample)) };
       const own = piecesOf(look.id).filter((p) => !shared.some((s) => s.id === p.id));
       return { id: look.id, isCutout: look.isCutout, name: lookName(own.length ? own : piecesOf(look.id)) };
     }),

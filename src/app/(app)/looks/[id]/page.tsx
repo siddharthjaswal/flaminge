@@ -59,7 +59,13 @@ async function LookDetail({ params, searchParams }: PageProps<"/looks/[id]">) {
       <div className="mx-auto mt-4 w-full max-w-md">
         <h1 className={screenTitle}>That look didn&rsquo;t work</h1>
         <p className="mt-3 mb-6 text-lg">{look.error ?? "It took too long to finish."}</p>
-        {look.garments.length > 0 && <TryAgain garmentIds={look.garments.map((g) => g.id)} />}
+        {look.sample ? (
+          <Link href="/start?pick=1" className={primaryButton}>
+            Pick an outfit again
+          </Link>
+        ) : (
+          look.garments.length > 0 && <TryAgain garmentIds={look.garments.map((g) => g.id)} />
+        )}
         <DeleteLook lookId={look.id} failed />
         <Pieces look={look} />
       </div>
@@ -121,11 +127,11 @@ async function LookDetail({ params, searchParams }: PageProps<"/looks/[id]">) {
                 link={look.shareToken && new URL(`/s/${look.shareToken}`, env.appUrl).href}
                 kinds={[
                   ...(look.isCutout ? (["half", "full"] as const) : []),
-                  ...(look.garments.every((g) => g.isCutout) ? (["clothes"] as const) : []),
+                  ...(!look.sample && look.garments.every((g) => g.isCutout) ? (["clothes"] as const) : []),
                 ]}
               />
             )}
-            {!look.garments.some((g) => g.wished) && look.garments.length > 0 && (
+            {!look.sample && !look.garments.some((g) => g.wished) && look.garments.length > 0 && (
               <WearButton garmentIds={look.garments.map((g) => g.id)} lookId={look.id} className="self-start" />
             )}
             <DeleteLook lookId={look.id} />
@@ -137,6 +143,16 @@ async function LookDetail({ params, searchParams }: PageProps<"/looks/[id]">) {
 }
 
 function Pieces({ look }: { look: Look }) {
+  if (look.sample) {
+    return (
+      <div className="mt-6 flex items-center gap-4 border-y border-line py-3">
+        <span className="block size-20 shrink-0 bg-panel p-1.5">
+          <Photo src={look.garments[0].imageUrl} alt="" className="h-full w-full object-contain" />
+        </span>
+        <p>One of ours, lent to you for your first look. It isn&rsquo;t in your closet.</p>
+      </div>
+    );
+  }
   const total = addPrices(look.garments.map((g) => g.price));
   return (
     <>

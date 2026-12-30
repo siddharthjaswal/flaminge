@@ -22,6 +22,9 @@ export function finishJob(id: string, added: string[], missed: string[]) {
   const found = jobs.get(id);
   if (found) found.job = { state: "done", added, missed };
 }
+/** Whether clothes are still being taken from a photo of theirs. */
+export const isTaking = (userId: string) => [...jobs.values()].some((found) => found.userId === userId && found.job.state === "working");
+
 /** Null when it's someone else's, or gone. */
 export function readJob(userId: string, id: string): SelfieJob | null {
   const found = jobs.get(id);

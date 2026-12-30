@@ -55,7 +55,7 @@ export default function PrivacyPage() {
           </p>
           <p>
             When you take clothes from a selfie, Google gets the selfie. We don&rsquo;t save it: we keep only the pictures
-            of the clothes. For a look together, Google gets the photo and chosen clothes of each person who said yes.
+            of the clothes. The first photo of you is used for this too, to hang up what you&rsquo;re wearing in it. For a look together, Google gets the photo and chosen clothes of each person who said yes.
           </p>
           <p>
             Google&rsquo;s terms for the paid service we use say it doesn&rsquo;t use this to improve its products. It
@@ -131,7 +131,7 @@ export default function PrivacyPage() {
             <Suspense fallback="us">
               <Contact subject={`${APP_NAME} privacy`} />
             </Suspense>
-            . {APP_NAME} is in a small, invite-only test. If what we do with your data changes, we&rsquo;ll change this
+            . {APP_NAME} is still being tested. If what we do with your data changes, we&rsquo;ll change this
             page first.
           </p>
         </Part>

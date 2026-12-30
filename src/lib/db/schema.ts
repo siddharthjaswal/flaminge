@@ -217,6 +217,8 @@ export const render = pgTable(
     provider: text("provider").notNull(),
     /** How they stand in it, from src/lib/poses.ts. Null in looks from before there was a choice: as in their photo. */
     pose: text("pose"),
+    /** One of our outfits from src/lib/first-outfits.ts, tried on before they had clothes of their own here. */
+    sample: text("sample"),
     photoId: uuid("photo_id"),
     /** True when the picture has a see-through background, so any backdrop can go behind it. */
     isCutout: boolean("is_cutout").notNull().default(false),
