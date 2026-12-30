@@ -13,13 +13,15 @@ type Props = {
   emptyHanger: "first" | "last" | "none";
   selected: string | null;
   onSelect: (id: string | null) => void;
+  /** For a page with something more important to load first. */
+  quietly?: boolean;
 };
 
 /**
  * A clothes rail. On phones, whatever hangs in the middle is what you're wearing.
  * On wide screens the whole rail is visible, and you pick by clicking.
  */
-export function Rail({ label, garments, emptyHanger, selected, onSelect }: Props) {
+export function Rail({ label, garments, emptyHanger, selected, onSelect, quietly }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
   /** The item a tap is sliding towards. Items passed on the way there must not be picked. */
@@ -171,7 +173,7 @@ export function Rail({ label, garments, emptyHanger, selected, onSelect }: Props
                 style={{ transformOrigin: shelf ? "50% var(--shoe)" : "50% 0.375rem" }}
               >
                 {garment ? (
-                  <Cloth garment={garment} onRail eager={i < 8} />
+                  <Cloth garment={garment} onRail eager={i < 8 && (quietly ? "quietly" : true)} />
                 ) : shelf ? (
                   <span className="block h-(--shoe)" />
                 ) : (

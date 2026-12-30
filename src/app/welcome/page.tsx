@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { preload } from "react-dom";
 import { Logo } from "@/components/logo";
 import { Scene } from "@/components/scene";
 import { currentSession } from "@/lib/auth";
@@ -10,6 +11,7 @@ import { env } from "@/lib/env";
 import { nextPath } from "@/lib/next-path";
 import { wearing } from "@/lib/samples";
 import { signInError } from "@/lib/sign-in-errors";
+import { FIRST_LOOK } from "@/lib/theme";
 import { SampleCloset } from "./sample-closet";
 import { SignIn } from "./sign-in";
 
@@ -31,6 +33,8 @@ const FEATURES = [
 ];
 
 export default function WelcomePage({ searchParams }: PageProps<"/welcome">) {
+  // Only the styles mention the room, so without this it isn't asked for until they're here.
+  preload(`/scenes/${FIRST_LOOK}.webp`, { as: "image", fetchPriority: "high" });
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 pb-44 lg:pb-16">
       <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-12 lg:px-8 lg:pt-10">
@@ -61,7 +65,7 @@ export default function WelcomePage({ searchParams }: PageProps<"/welcome">) {
         <ul className="mt-6 grid grid-cols-3 gap-3 lg:gap-6">
           {LOOKS.map(({ name, src, alt }) => (
             <li key={name}>
-              <Scene isCutout src={src} alt={alt} className="h-52 lg:h-120" />
+              <Scene below isCutout src={src} alt={alt} className="h-52 lg:h-120" />
               <p className="mt-2 leading-snug">{name}</p>
             </li>
           ))}

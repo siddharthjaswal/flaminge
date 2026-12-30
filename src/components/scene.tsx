@@ -35,10 +35,12 @@ type Props = {
   className?: string;
   /** Someone is changing what's in it, so a new picture arrives instead of just being there. */
   lively?: boolean;
+  /** Further down the page, so it can wait until someone gets there. */
+  below?: boolean;
 };
 
 /** A person standing in front of the chosen backdrop. Photos that still have their own background are shown whole. */
-export function Scene({ src, alt, isCutout, className = "", lively }: Props) {
+export function Scene({ src, alt, isCutout, className = "", lively, below }: Props) {
   if (!isCutout) return <Photo eager src={src} alt={alt} className={`bg-panel object-contain ${className}`} />;
   return (
     <div className={`relative isolate overflow-hidden ${className}`}>
@@ -46,7 +48,7 @@ export function Scene({ src, alt, isCutout, className = "", lively }: Props) {
       <div aria-hidden className="floor-shadow absolute inset-x-[24%] bottom-[3%] h-[5%]" />
       <Photo
         key={src}
-        eager
+        eager={!below}
         src={src}
         alt={alt}
         className={`absolute inset-x-0 bottom-[5%] h-[84%] w-full object-contain object-bottom ${lively ? "arrive" : ""}`}

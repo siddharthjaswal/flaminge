@@ -14,6 +14,13 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // Photos are shrunk in the browser before upload, so nothing honest is bigger than this.
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
+  // Pictures of the app's own that hardly ever change. Without this, browsers ask about each one on every visit.
+  async headers() {
+    return ["/scenes/:file*", "/samples/:file*"].map((source) => ({
+      source,
+      headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=2592000" }],
+    }));
+  },
   turbopack: {
     rules: {
       "*.css": {

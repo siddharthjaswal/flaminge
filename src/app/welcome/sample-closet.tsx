@@ -28,8 +28,8 @@ export function SampleCloset() {
         className="h-[35dvh] lg:h-[30rem]"
       />
       <div className="mt-3 flex flex-col gap-3">
-        <Rail label="Sample tops" garments={TOPS} emptyHanger="none" selected={top} onSelect={setTop} />
-        <Rail label="Sample bottoms" garments={BOTTOMS} emptyHanger="none" selected={bottom} onSelect={setBottom} />
+        <Rail quietly label="Sample tops" garments={TOPS} emptyHanger="none" selected={top} onSelect={setTop} />
+        <Rail quietly label="Sample bottoms" garments={BOTTOMS} emptyHanger="none" selected={bottom} onSelect={setBottom} />
       </div>
       <p className="px-5 text-center">Pick other clothes to change the outfit.</p>
     </section>

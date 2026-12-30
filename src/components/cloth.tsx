@@ -4,7 +4,7 @@ import { Hanger } from "./hanger";
 import { Working } from "./loaders";
 import { Photo } from "./photo";
 
-type Props = { garment: Garment; onRail?: boolean; /** On screen from the start, so load it first. */ eager?: boolean };
+type Props = { garment: Garment; onRail?: boolean; /** On screen from the start, so load it first. */ eager?: boolean | "quietly" };
 
 /** One piece the way it hangs in a closet: cut-out cloth over a hanger, or its photo until there is a cut-out.
  *  Goes inside `.rails`, which sets the sizes. */
