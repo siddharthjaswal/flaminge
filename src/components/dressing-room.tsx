@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { createLook, cutOutEverything } from "@/app/actions";
 import { lastWorn, type Entry } from "@/lib/style/diary";
+import { canLay } from "@/lib/style/dress";
 import { topPicks } from "@/lib/style/picks";
 import type { StylePiece } from "@/lib/style/score";
 import { learn, type Opinions } from "@/lib/style/taste";
 import { useWeather } from "@/lib/weather";
 import { useToday } from "./use-today";
+import { guessType } from "@/lib/clothing-types";
 import { setQuickPreview, useQuickPreview } from "@/lib/quick-preview";
 import { CATEGORIES, type Category } from "@/lib/categories";
 import type { Body, Garment, Wish } from "@/lib/closet";
@@ -229,6 +231,9 @@ function Mirror({ body, look, wearing, dressMe }: MirrorProps) {
           </svg>
           Dress me
         </button>
+      )}
+      {!look && preview && shown.isCutout && !canLay(wearing.map((g) => ({ category: g.category, type: g.type ?? guessType(g.name)?.id ?? null }))) && (
+        <p className="absolute top-3 right-3 rounded-pill bg-ground px-3 py-1 text-sm">Try it on to see it draped</p>
       )}
       {!look && shown.isCutout && wearing.length > 0 && (dressed || !preview) && (
         <button

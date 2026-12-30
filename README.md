@@ -82,6 +82,12 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
 </table>
 
 <p align="center">
+  <img src=".github/readme/indian-wear.webp" width="100%" alt="Four pictures: a red and gold silk saree folded on a bed, a woman wearing it properly draped, an emerald lehenga set laid on a wooden floor, and the same woman wearing it with its sheer dupatta.">
+</p>
+
+<p align="center"><sub>One photo of a folded saree in, one draped saree out. Nobody had to find the safety pins. The clothes and the model were made with AI, and the try-ons are straight from the app's own instructions.</sub></p>
+
+<p align="center">
   <img src=".github/readme/phone-add.webp" width="31%" alt="Adding a kurta from a photo of it lying crumpled on an unmade bed.">
   &nbsp;
   <img src=".github/readme/phone-many.webp" width="31%" alt="Adding five photos at once, each already named by AI.">

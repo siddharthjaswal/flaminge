@@ -121,7 +121,7 @@ const WORN_AT: Record<string, { on: "neck" | "hand"; top: number; size: number }
  * glasses, which are photographed at an angle and look silly on a face. */
 export function place(body: Body, person: Mask, { mask, category, type, under }: Cloth): Laid[] {
   const box = bounds(mask);
-  if (!box) return [];
+  if (!box || DRAPED.includes(type ?? "")) return [];
   const [tall, wide] = [box.bottom - box.top + 1, box.right - box.left + 1];
   const centre = (box.left + box.right) / 2;
   const across = (part: number) => {
@@ -241,6 +241,11 @@ export function rubOutCollar(pixels: Uint8ClampedArray | Uint8Array, width: numb
     }
   for (const i of [...cloth, ...outline]) pixels[i + 3] = 0;
 }
+
+/** Kept folded, and only a shape once it's draped on someone. Laying the folded cloth over a person looks absurd. */
+const DRAPED = ["saree", "dupatta", "shawl", "scarf"];
+/** Whether a quick preview says anything true about these clothes. A saree is the outfit, so without it there's none. */
+export const canLay = (worn: { category: Category; type: string | null }[]) => !worn.some((g) => g.category !== "accessory" && g.category !== "outerwear" && DRAPED.includes(g.type ?? ""));
 
 /** What goes on first, so a jacket ends up over the shirt. */
 export const LAYERS: Category[] = ["shoes", "bottom", "top", "one_piece", "outerwear", "accessory"];

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { hidden, place, readBody, rubOutCollar, type Mask } from "./dress.ts";
+import { canLay, hidden, place, readBody, rubOutCollar, type Mask } from "./dress.ts";
 
 /** Draws rectangles, given as [left, top, right, bottom]. */
 function draw(width: number, height: number, boxes: number[][]): Mask {
@@ -57,4 +57,11 @@ test("rubs out your own collar, but not your hair", () => {
   assert.equal(pixels[(75 * 200 + 110) * 4 + 3], 0);
   assert.equal(pixels[hair + 3], 255);
   assert.equal(pixels[(150 * 200 + 100) * 4 + 3], 255, "Only the collar goes");
+});
+
+test("leaves draped clothes to the real try-on", () => {
+  assert.equal(canLay([{ category: "one_piece", type: "saree" }]), false);
+  assert.equal(canLay([{ category: "one_piece", type: "lehenga" }, { category: "outerwear", type: "dupatta" }]), true);
+  const read = readBody(person)!;
+  assert.deepEqual(place(read, person, { mask: tee, category: "outerwear", type: "dupatta" }), []);
 });

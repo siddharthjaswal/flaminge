@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Garment } from "@/lib/closet";
 import { guessType } from "@/lib/clothing-types";
-import { hidden, LAYERS, place, readBody, rubOutCollar, type Mask } from "@/lib/style/dress";
+import { canLay, hidden, LAYERS, place, readBody, rubOutCollar, type Mask } from "@/lib/style/dress";
 
 type Drawn = { image: HTMLImageElement; mask: Mask };
 
@@ -37,6 +37,7 @@ const SIDE = 0.12;
 async function dress(canvas: HTMLCanvasElement, personUrl: string, worn: Garment[], isCurrent: () => boolean) {
   // Nobody may have said what kind it is, but a name like "Denim Shorts" does.
   const clothes = worn.map((g) => ({ ...g, type: g.type ?? guessType(g.name)?.id ?? null }));
+  if (!canLay(clothes)) return false;
   const [person, ...pieces] = await Promise.all([personUrl, ...clothes.map((g) => g.imageUrl)].map(load));
   const body = person && readBody(person.mask);
   if (!body || pieces.some((p) => !p) || !isCurrent()) return false;
