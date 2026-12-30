@@ -587,6 +587,16 @@ try {
   assert.equal(await packer.closet.suitcase(), null);
   await Promise.all([packer, thief].map((x) => x.closet.deleteEverything()));
 
+  // Poses: a new one for each look, and other people's looks have no say in it.
+  const [model, bystander] = await Promise.all([person(), person()]);
+  const [vest, vest2] = [await hang(model, "Vest"), await hang(bystander, "Vest")];
+  await bystander.closet.startRender("elsewhere", "gemini", [vest2]);
+  const stances: (string | null)[] = [];
+  for (let i = 0; i < 4; i++) stances.push(await model.closet.markRunning((await model.closet.startRender(`pose ${i}`, "gemini", [vest]))!));
+  assert.ok(stances.every(Boolean) && new Set(stances).size === 4, `The same pose came round too soon: ${stances}`);
+  assert.equal(await bystander.closet.markRunning((await model.closet.looks())[0].id), null);
+  await Promise.all([model, bystander].map((x) => x.closet.deleteEverything()));
+
   // Public links: not for a look with a friend's piece until it's lent, and no way around that.
   const [giver2, wearer] = await Promise.all([person(), person()]);
   await wearer.closet.acceptInvite((await giver2.closet.inviteFriend("bestie"))!);

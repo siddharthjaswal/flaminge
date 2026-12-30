@@ -215,6 +215,8 @@ export const render = pgTable(
     cacheKey: text("cache_key").notNull(),
     status: renderStatus("status").notNull().default("queued"),
     provider: text("provider").notNull(),
+    /** How they stand in it, from src/lib/poses.ts. Null in looks from before there was a choice: as in their photo. */
+    pose: text("pose"),
     photoId: uuid("photo_id"),
     /** True when the picture has a see-through background, so any backdrop can go behind it. */
     isCutout: boolean("is_cutout").notNull().default(false),

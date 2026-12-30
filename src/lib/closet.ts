@@ -37,6 +37,7 @@ import {
 import type { Missing, NewIdea } from "./ideas.ts";
 import { lookName } from "./look-name.ts";
 import type { Ask } from "./occasions.ts";
+import { nextPose, POSES } from "./poses.ts";
 import { VIEW_KINDS, VIEWS, type ViewKind } from "./views.ts";
 import { measureColours } from "./style/measure.ts";
 import { addDays, dayOf, type Day, type Entry } from "./style/diary.ts";
@@ -190,6 +191,8 @@ export type Look = {
   madeAt: Date;
   /** Later than `madeAt` when it had to be tried again. */
   startedAt: Date;
+  /** Other ways they stand in it, for a page of looks that isn't one stance over and over. Only when it's as in their photo. */
+  poses: { id: string; imageUrl: string; thumbUrl: string }[];
   /** The secret part of its link, while it is being shared. */
   shareToken: string | null;
   /** False while it has a friend's piece in it that they haven't lent. No link, vote or sticker until then. */
@@ -922,6 +925,17 @@ export function closetOf(userId: string) {
             ),
           ),
         );
+      const views = await db()
+        .select({ renderId: lookView.renderId, kind: lookView.kind, photoIds: lookView.photoIds })
+        .from(lookView)
+        .where(and(mine.view, inArray(lookView.renderId, rows.map((r) => r.id)), eq(lookView.status, "done")));
+      /** The ones that face the camera and stand: not from the side or behind, and not on a stool. */
+      const standing = (renderId: string) =>
+        [["poses", 3], ["turn", 1]].flatMap(([kind, n]) =>
+          (views.find((v) => v.renderId === renderId && v.kind === kind)?.photoIds ?? [])
+            .slice(0, Number(n))
+            .map((id) => ({ id, imageUrl: photoUrl(id, "cutout"), thumbUrl: photoUrl(id, "thumb") })),
+        );
       return rows.map((r) => ({
         id: r.id,
         state: r.status === "done" ? "done" : r.status === "failed" || isStale(r) ? "failed" : "working",
@@ -934,6 +948,7 @@ export function closetOf(userId: string) {
         audience: r.audience,
         madeAt: r.createdAt,
         startedAt: r.startedAt,
+        poses: r.pose && r.pose !== "photo" ? [] : standing(r.id),
         shareToken: r.shareToken,
         canSend: !r.notLent.length,
         garments: worn
@@ -1216,9 +1231,10 @@ export function closetOf(userId: string) {
           .from(garment)
           .where(and(mine.garment, inArray(garment.id, garmentIds), not(isMyOwn), garment.wished))
           .for("share");
+        const recent = await tx.select({ pose: render.pose }).from(render).where(mine.render).orderBy(desc(render.createdAt)).limit(POSES.length * 2);
         const [row] = await tx
           .insert(render)
-          .values({ userId, cacheKey, provider, notLent: notLent.map((g) => g.id) })
+          .values({ userId, cacheKey, provider, notLent: notLent.map((g) => g.id), pose: nextPose(recent.map((r) => r.pose ?? "photo")) })
           .onConflictDoNothing()
           .returning();
         if (!row) return null;
@@ -1237,11 +1253,14 @@ export function closetOf(userId: string) {
       return Boolean(row);
     },
 
+    /** Returns how they should stand in it. */
     async markRunning(id: string) {
-      await db()
+      const [row] = await db()
         .update(render)
         .set({ status: "running" })
-        .where(and(mine.render, eq(render.id, id)));
+        .where(and(mine.render, eq(render.id, id)))
+        .returning({ pose: render.pose });
+      return row?.pose ?? null;
     },
 
     async finishRender(id: string, picture: Buffer, isCutout = false) {

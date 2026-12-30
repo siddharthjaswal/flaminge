@@ -17,8 +17,9 @@ const Showing = createContext<{ viewId: string | null; show: (viewId: string | n
 });
 export const useShowing = () => use(Showing);
 
-export function ShowingProvider({ children }: { children: ReactNode }) {
-  const [viewId, show] = useState<string | null>(null);
+/** `start` is the view they tapped on the Looks page. One that isn't there shows the look itself. */
+export function ShowingProvider({ start = null, children }: { start?: string | null; children: ReactNode }) {
+  const [viewId, show] = useState(start);
   return <Showing value={{ viewId, show }}>{children}</Showing>;
 }
 

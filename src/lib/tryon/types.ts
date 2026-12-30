@@ -4,6 +4,8 @@ export type TryOnRequest = {
   /** JPEG of the person, full body. */
   person: Buffer;
   garments: (Kind & { image: Buffer; name: string })[];
+  /** How they should stand, or null for the way they stand in the photo. */
+  pose: string | null;
 };
 
 export interface TryOnProvider {

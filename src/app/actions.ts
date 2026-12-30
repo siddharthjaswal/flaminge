@@ -33,6 +33,7 @@ import { report } from "@/lib/monitor";
 import { nextPath } from "@/lib/next-path";
 import { coversYou, MOST_AT_ONCE, outfitProblem, outfitsFrom } from "@/lib/outfit";
 import { thinkOfOutfits } from "@/lib/ideas";
+import { POSES } from "@/lib/poses";
 import { isOccasion, isWeather, type Ask, type Occasion, type Weather } from "@/lib/occasions";
 import { dayOf, daysBetween, isDay } from "@/lib/style/diary";
 import { scoreOutfit, style } from "@/lib/style/score";
@@ -991,13 +992,14 @@ type RenderJob = {
 // failed look the person can retry. Move this into a job queue once there is real traffic.
 async function runRender({ closet, provider, renderId, bodyPhotoId, garments }: RenderJob) {
   try {
-    await closet.markRunning(renderId);
+    const pose = await closet.markRunning(renderId);
     const [person, ...images] = await Promise.all(
       [bodyPhotoId, ...garments.map((g) => g.photoId)].map((id) => closet.photo(id)),
     );
     const result = await provider.tryOn({
       person,
       garments: garments.map((g, i) => ({ image: images[i], ...kindOf(g), name: g.name })),
+      pose: POSES.find((p) => p.id === pose)?.how ?? null,
     });
     const cutout = await trimCutout(result);
     await closet.finishRender(renderId, cutout ?? (await normaliseImage(result)), Boolean(cutout));

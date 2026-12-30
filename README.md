@@ -42,7 +42,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
     <td width="33%" valign="top">
       <img src=".github/readme/icon-mirror.svg" width="44" alt=""><br>
       <b>Tries it on for you</b><br>
-      Add a Gemini key and AI dresses your own photo, then stands you in a closet or a sunset. No queue, no curtain, no lighting that hates you.
+      Add a Gemini key and AI dresses your own photo, then stands you in a closet or a sunset. Each look gets a pose of its own. No queue, no curtain, no lighting that hates you.
     </td>
   </tr>
   <tr>

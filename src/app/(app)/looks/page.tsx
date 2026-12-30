@@ -102,6 +102,7 @@ async function Looks({ searchParams }: Pick<PageProps<"/looks">, "searchParams">
       </>
     );
   }
+  const poses = mixed(looks);
   return (
     <>
       {looks.some((look) => look.state === "working") && <KeepChecking />}
@@ -115,7 +116,7 @@ async function Looks({ searchParams }: Pick<PageProps<"/looks">, "searchParams">
         {looks.map((look, i) => (
           // The newest look gets the most room.
           <li key={look.id} className={`relative ${i ? "" : "col-span-2 lg:row-span-2"}`}>
-            <LookCard look={look} big={!i} />
+            <LookCard look={look} big={!i} pose={poses.get(look.id)} />
             {look.state === "done" && (
               <Heart
                 lookId={look.id}
@@ -145,14 +146,20 @@ function Show({ href, current, children }: { href: string; current: boolean; chi
 
 const DAY = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 
-function LookCard({ look, big }: { look: Look; big: boolean }) {
+/** Looks from before each had its own pose take turns with whatever other poses they have. */
+function mixed(looks: Look[]) {
+  let turn = 0;
+  return new Map(looks.flatMap((look) => (look.poses.length ? [[look.id, look.poses[turn++ % look.poses.length]] as const] : [])));
+}
+
+function LookCard({ look, big, pose }: { look: Look; big: boolean; pose?: Look["poses"][number] }) {
   const name = lookName(look.garments);
   const frame = big
     ? "aspect-[4/5] w-full lg:aspect-auto lg:h-[calc(100dvh-16.5rem)] lg:min-h-120"
     : "aspect-[3/4] w-full";
-  const src = big ? look.imageUrl : look.thumbUrl;
+  const src = big ? (pose ?? look).imageUrl : (pose ?? look).thumbUrl;
   return (
-    <Link href={`/looks/${look.id}`} className="group block">
+    <Link href={`/looks/${look.id}${pose ? `?view=${pose.id}` : ""}`} className="group block">
       {look.state === "done" && src ? (
         <Scene src={src} alt="" isCutout={look.isCutout} className={frame} />
       ) : (

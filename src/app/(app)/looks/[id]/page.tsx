@@ -23,18 +23,19 @@ import { LookStage, ShowingProvider } from "./views";
 export const metadata: Metadata = { title: "Look" };
 export const maxDuration = 120;
 
-export default function LookPage({ params }: PageProps<"/looks/[id]">) {
+export default function LookPage({ params, searchParams }: PageProps<"/looks/[id]">) {
   return (
     <div className="mx-auto mt-4 flex w-full max-w-5xl flex-1 flex-col px-5 lg:mt-8 lg:px-8">
       <Suspense fallback={<Loading label="Opening your look" />}>
-        <LookDetail params={params} />
+        <LookDetail params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function LookDetail({ params }: Pick<PageProps<"/looks/[id]">, "params">) {
-  const { id } = await params;
+async function LookDetail({ params, searchParams }: PageProps<"/looks/[id]">) {
+  const [{ id }, { view }] = await Promise.all([params, searchParams]);
+  const start = typeof view === "string" && isUuid(view) ? view : null;
   const { closet } = await requireSession();
   const look = isUuid(id) ? (await closet.looks(id))[0] : undefined;
   if (!look) notFound();
@@ -72,8 +73,9 @@ async function LookDetail({ params }: Pick<PageProps<"/looks/[id]">, "params">) 
     closet.friends(),
     closet.lovedBy(look.id),
   ]);
+  const first = views.some((v) => v.pictures.some((p) => p.id === start)) ? start : null;
   return (
-    <ShowingProvider>
+    <ShowingProvider key={first} start={first}>
       {views.some((v) => v.state === "working") && <KeepChecking />}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">
         {look.isCutout ? (
