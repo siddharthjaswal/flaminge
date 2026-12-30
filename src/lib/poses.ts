@@ -1,13 +1,17 @@
 /**
- * How someone stands in a try-on, so a page of looks isn't one stance over and over. Each is a small thing people do
- * in photos, faces the camera and leaves the clothes in plain view. The order is the order they come round in.
+ * How someone stands in a try-on, so a page of looks isn't one stance over and over. They're the stances of a fashion
+ * page, with most of the face and nearly all of the clothes in view. The order is the order they come round in, so
+ * no two alike are next to each other.
  */
 export const POSES = [
-  { id: "pocket", how: "standing at ease with the weight on one leg, one hand in a pocket, or resting at the side if the clothes have none" },
+  { id: "folded", how: "arms folded loosely across the ribs, the weight on one leg with the other knee bent and its foot set forward, the head turned to one side and tipped slightly down. The collar, shoulders and hem of the top stay in view" },
   { id: "walking", how: "walking towards the camera in mid-step, arms swinging loosely, with an easy smile" },
-  { id: "turned", how: "the body turned about thirty degrees to one side, the face to the camera, arms relaxed" },
+  { id: "ankles", how: "legs crossed at the ankle with the hips tilted, one arm hanging loose and the other behind the back, looking calmly past the camera" },
+  { id: "pocket", how: "standing at ease with the weight on one leg, one hand in a pocket, or resting at the side if the clothes have none" },
+  { id: "cuff", how: "one hand adjusting the other wrist at waist height, as if fastening a watch, feet apart, the head tipped down and turned a little to one side" },
   { id: "hip", how: "one hand resting on the hip, the other arm loose, one foot slightly ahead" },
-  { id: "aside", how: "standing relaxed and glancing off to one side with a slight smile, one hand lightly touching the other wrist" },
+  { id: "stride", how: "caught in mid-step with the body in a three-quarter turn, shoulders loose, arms held a little away from the body, looking off to one side with a calm, confident face" },
+  { id: "clasped", how: "hands loosely clasped low in front, the body in a three-quarter turn, the weight on the back leg with the front knee bent inwards, the head turned to look off to one side" },
   { id: "photo", how: null },
 ] as const;
 export type PoseId = (typeof POSES)[number]["id"];

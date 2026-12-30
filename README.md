@@ -88,7 +88,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
 <p align="center"><sub>One photo of a folded saree in, one draped saree out. Nobody had to find the safety pins. The clothes and the model were made with AI, and the try-ons are straight from the app's own instructions.</sub></p>
 
 <p align="center">
-  <img src=".github/readme/poses.webp" width="100%" alt="The same man in the same teal shirt and jeans, five ways: hand in pocket, walking, slightly turned, hand on hip, and glancing aside.">
+  <img src=".github/readme/poses.webp" width="100%" alt="The same man in the same teal shirt and jeans, five ways: arms folded, mid-step, fixing a cuff, ankles crossed, and hands clasped.">
 </p>
 
 <p align="center"><sub>One outfit, five moods. Every new look gets a different pose, because nobody stands like a passport photo all week. He was made with AI too, and never asked for a break.</sub></p>
@@ -178,7 +178,7 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 - **Sign-in:** signed-out visitors see `/welcome`. With Google keys in the settings it's real Google sign-in, for people on the invite list only (`INVITES_FILE`). Without keys the button starts a guest account tied to that browser, so you can try the app anywhere.
 - **Spending:** `RENDERS_PER_USER_PER_DAY`, `RENDERS_TOTAL_PER_DAY` and `RENDERS_EVER` cap the AI pictures: try-ons and cut-outs, about $0.046 each. `RENDERS_EVER` is a hard stop, and deleting an account doesn't reset it. `PICTURES_PER_PERSON` gives everyone a fair share. People in `ADMIN_EMAILS` can start more try-ons a day (`RENDERS_PER_ADMIN_PER_DAY`), but the hard stop counts for them too. The You tab shows what's left.
 - **Stats:** the people listed in `ADMIN_EMAILS` get a Stats tab: who signed up, how far they got, what broke, and what the AI cost. Everyone else gets a 404. It shows numbers, never photos or what's in a closet.
-- **Poses:** each new look takes the pose someone has gone longest without, out of six. It's part of the same AI picture, so it costs nothing more. On the Looks page, older looks show another pose if one has been made.
+- **Poses:** each new look takes the pose someone has gone longest without, out of nine. It's part of the same AI picture, so it costs nothing more. On the Looks page, older looks show another pose if one has been made.
 - **Extra views:** one AI picture holds four figures, which are cut apart at the gaps between them. If two touch, it counts as failed and the picture is given back. AI makes up the back of clothes it has only seen from the front.
 - **Themes:** picked on the You tab and remembered in that browser. Vice and Minimal have a day and a night, which follow the phone unless someone chooses. To add one, copy a block in `src/app/themes.css` and list it in `src/lib/theme.ts`; a test checks that it's readable.
 - **Cut-outs:** one AI picture per piece and one per photo of you, each tried three times at most. Pieces added together share: three or four go on one bigger picture (about $0.065, counted as two), which is cut apart and checked against the photos. Any that came out wrong are made again alone, without using up the person's share. Shop photos that are already front-on against a plain backdrop skip the AI artist: a little code clears the backdrop for free, and a cheap check decides if it's good enough. The original photo is kept, it's what try-ons use, and you can go back to it.

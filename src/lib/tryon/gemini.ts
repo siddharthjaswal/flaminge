@@ -23,7 +23,7 @@ function prompt({ garments, pose }: TryOnRequest) {
 Image 1: the person.
 ${list}
 
-${pose ? `${SAME_PERSON}\nGive them a new, natural pose: ${pose}. Nothing covers the front of the clothes.` : AS_THEY_ARE}
+${pose ? `${SAME_PERSON}\nGive them a new, natural pose, like a photo in a fashion magazine: ${pose}. Most of the face stays in view, and nothing but their own arms and hands is in front of the clothes.` : AS_THEY_ARE}
 Copy each garment's colour, pattern, logo, neckline, sleeve length and hem faithfully. Ignore any hanger, mannequin, other person or background in the garment images.
 Replace the clothing each item covers. Leave any clothing that isn't being replaced as it is.
 Drape the clothes naturally on this body, each with the fit it was made to have: loose stays loose, and long stays long. ${garments.some((g) => g.category === "accessory") ? `${WEAR_EXTRAS} ` : ""}${RELIGHT}
