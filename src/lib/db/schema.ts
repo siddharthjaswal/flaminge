@@ -204,6 +204,8 @@ export const bodyPhoto = pgTable("body_photo", {
   photoId: uuid("photo_id").notNull(),
   ...cutout(),
   consentedAt: at("consented_at").notNull().defaultNow(),
+  /** Whether they let Meta's AI have it too. Off for photos from before we asked. */
+  onMeta: boolean("on_meta").notNull().default(false),
 });
 
 export const render = pgTable(

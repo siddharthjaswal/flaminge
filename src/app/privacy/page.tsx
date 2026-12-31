@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Privacy" };
 
 /**
  * Everything here has to be true of the code and the server. When one of these changes, so does this page:
- * what goes to Google (src/lib/gemini.ts), what friends see (src/lib/closet.ts), how long backups are kept
+ * what goes to Google (src/lib/gemini.ts) and to Meta (src/lib/muse.ts), what friends see (src/lib/closet.ts), how long backups are kept
  * (deploy/backup.sh), and where the server is.
  */
 export default function PrivacyPage() {
@@ -18,11 +18,11 @@ export default function PrivacyPage() {
       <PublicHeader />
       <main className="mx-auto mt-8 w-full max-w-2xl flex-1 px-5 pb-16 lg:mt-12">
         <h1 className={screenTitle}>Your privacy</h1>
-        <p className="mt-2">Last changed on 30 December 2026.</p>
+        <p className="mt-2">Last changed on 31 December 2026.</p>
 
         <ul className="mt-6 flex flex-col gap-3 bg-panel p-5 text-lg">
           <li>Your photos are private. Only you can see them, unless you show someone a look or join a look together.</li>
-          <li>To cut out and dress photos, we send them to Google&rsquo;s AI. That&rsquo;s the only place they go.</li>
+          <li>To cut out and dress photos, we send them to Google&rsquo;s AI. If you allow it, Meta&rsquo;s AI makes your looks. They go nowhere else.</li>
           <li>There are no adverts, nobody follows you around the web, and we don&rsquo;t sell anything about you.</li>
           <li>You can delete everything yourself, at any time, on the You tab.</li>
         </ul>
@@ -65,6 +65,23 @@ export default function PrivacyPage() {
           <p>Google also signs you in. When you paste a shop link, our server opens that page, not your phone.</p>
         </Part>
 
+        <Part title="What goes to Meta, if you allow it">
+          <p>
+            Meta&rsquo;s Muse Image AI can make your looks and draw them in other poses. It gets your photo or the look,
+            and the photos of the clothes in it, including a friend&rsquo;s if you try theirs on. We don&rsquo;t send your
+            name or email. It isn&rsquo;t connected to Facebook, Instagram or WhatsApp accounts by us.
+          </p>
+          <p>
+            We only do this if you agreed to it when you added your photo, or ticked it on the You tab. Untick it there and
+            Google makes your looks instead. Looks together always go to Google, never to Meta.
+          </p>
+          <p>
+            Meta&rsquo;s terms for the paid service we use say it doesn&rsquo;t train its AI on this. They say it keeps things as
+            long as it needs to, such as to look for misuse, and don&rsquo;t give a number of days. Meta and the companies
+            it hires may handle it in many countries, including the USA.
+          </p>
+        </Part>
+
         <Part title="Who can see what">
           <ul className={list}>
             <li>
@@ -102,6 +119,7 @@ export default function PrivacyPage() {
           <p>
             Everything is on our own server in Helsinki, Finland. We keep it until you delete it. Deleting works straight
             away in the app. Our backups forget it within 14 days, and Google within 55 days of when it was sent.
+            Meta doesn&rsquo;t say how long it takes.
           </p>
         </Part>
 

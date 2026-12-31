@@ -39,10 +39,20 @@ const folder = (id: string) => join(env.photoDir, id);
 
 try {
   const tee = await a.closet.addGarment({ name: "A's tee", category: "top" }, jpeg);
-  await a.closet.setBodyPhoto(jpeg);
+  await a.closet.setBodyPhoto(jpeg, false);
   const { bodyPhotoId, garments } = await a.closet.outfit([tee]);
   assert.ok(bodyPhotoId);
   const photoId = garments[0].photoId;
+
+  // Meta's AI only gets photos of someone who said yes, and a new photo needs a new yes.
+  const metaAllowed = async (who: typeof a) => (await who.closet.outfit([])).metaAllowed;
+  assert.equal(await metaAllowed(a), false, "Meta was allowed without asking");
+  await b.closet.allowMeta(true);
+  assert.equal(await metaAllowed(a), false, "Someone else said yes for them");
+  await a.closet.allowMeta(true);
+  assert.equal(await metaAllowed(a), true);
+  await a.closet.allowMeta(false);
+  assert.equal(await metaAllowed(a), false, "Meta couldn't be stopped");
 
   // A sees their own things.
   assert.equal((await a.closet.garments()).length, 1);
@@ -54,7 +64,7 @@ try {
   assert.deepEqual(await b.closet.garments(), []);
   assert.equal(await b.closet.body(), null);
   assert.equal(await b.closet.garment(tee), null);
-  assert.deepEqual(await b.closet.outfit([tee]), { bodyPhotoId: null, garments: [] });
+  assert.deepEqual(await b.closet.outfit([tee]), { bodyPhotoId: null, metaAllowed: false, garments: [] });
   for (const id of [photoId, bodyPhotoId]) {
     assert.equal(await readPhoto(b.id, id, "full"), null, "B can read A's photo");
     assert.equal(await readPhoto(b.id, id, "thumb"), null, "B can read A's thumbnail");
@@ -100,7 +110,7 @@ try {
 
   // A cut-out of a photo that has been replaced meanwhile is thrown away.
   assert.equal(await a.closet.startCutout("body"), bodyPhotoId);
-  await a.closet.setBodyPhoto(jpeg);
+  await a.closet.setBodyPhoto(jpeg, false);
   await a.closet.finishCutout("body", bodyPhotoId, webp);
   assert.equal((await a.closet.body())!.isCutout, false, "An old cut-out was put on a new photo");
   assert.deepEqual(await a.closet.uncut(), ["body"]);
@@ -282,7 +292,7 @@ try {
   await db().delete(problem).where(eq(problem.place, "Access check"));
 
   // Sharing: nothing before both agree.
-  await b.closet.setBodyPhoto(jpeg);
+  await b.closet.setBodyPhoto(jpeg, false);
   const { bodyPhotoId: bodyB, garments: ofB } = await b.closet.outfit([wish]);
   const wishPhoto = ofB[0].photoId;
   const token = (await b.closet.inviteFriend("partner"))!;
@@ -365,7 +375,7 @@ try {
   assert.deepEqual(await q.closet.lovedBy(openLook), [], "Someone else can read who loved it");
   await p.closet.setAudience(openLook, "friends");
   assert.deepEqual([await sees(q), await sees(r), await sees(b)], [true, true, false]);
-  await p.closet.setBodyPhoto(jpeg);
+  await p.closet.setBodyPhoto(jpeg, false);
   const { bodyPhotoId: bodyP } = await p.closet.outfit([topP]);
   assert.equal(await q.closet.friendPhoto(p.id, bodyP!, "full"), null, "Showing a look gave away their own photo");
 
@@ -376,7 +386,7 @@ try {
   assert.deepEqual(await b.closet.togethers(group), []);
   assert.equal(await b.closet.joinTogether(group, [topQ]), false, "A stranger joined");
   assert.equal(await q.closet.joinTogether(group, [topP]), false, "Someone picked another person's clothes");
-  await Promise.all([q, r].map((x) => x.closet.setBodyPhoto(jpeg)));
+  await Promise.all([q, r].map((x) => x.closet.setBodyPhoto(jpeg, false)));
   assert.ok(await p.closet.joinTogether(group, [topP]));
   assert.ok(await q.closet.joinTogether(group, [topQ]));
   assert.equal(await p.closet.startTogetherPicture(group), null, "A picture was started before everyone agreed");
@@ -708,7 +718,7 @@ try {
   const stuck = (await unlucky.closet.startRender("stuck", "gemini", [shirt]))!;
   await unlucky.closet.markRunning(stuck);
   await unlucky.closet.startCutout({ garmentId: sleeve });
-  await unlucky.closet.setBodyPhoto(jpeg);
+  await unlucky.closet.setBodyPhoto(jpeg, false);
   await unlucky.closet.startCutout("body");
   await tidyAfterRestart(new Date(Date.now() - 60_000));
   assert.equal((await unlucky.closet.looks(stuck))[0].state, "working", "Work that started after the restart was stopped");

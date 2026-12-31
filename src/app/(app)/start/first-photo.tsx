@@ -10,7 +10,7 @@ import { PhotoButtons } from "@/components/photo-buttons";
 import { shrinkPhoto } from "@/lib/shrink-photo";
 
 /** The one thing a new person is asked for. The promise appears with the photo, when it means something. */
-export function FirstPhoto() {
+export function FirstPhoto({ withMeta }: { withMeta: boolean }) {
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [unreadable, setUnreadable] = useState(false);
@@ -53,11 +53,13 @@ export function FirstPhoto() {
       </p>
       {preview && (
         <>
+          {withMeta && <input type="hidden" name="meta" value="on" />}
           <label className="flex cursor-pointer gap-3">
             <input type="checkbox" name="consent" required className="mt-1 size-5 shrink-0 accent-accent" />
             <span>
               This is me and I&rsquo;m 18 or over. I agree to my photo being stored privately and sent to Google&rsquo;s
-              AI to check it, cut me out, create my looks and draw the clothes I&rsquo;m wearing.{" "}
+              AI to check it, cut me out, create my looks and draw the clothes I&rsquo;m wearing
+              {withMeta && ", and to Meta\u2019s AI to create my looks"}.{" "}
               <Link href="/privacy" className="underline decoration-1 underline-offset-4">
                 How we look after it
               </Link>

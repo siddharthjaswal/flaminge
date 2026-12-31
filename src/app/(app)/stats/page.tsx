@@ -9,7 +9,7 @@ import { DayBars } from "./day-bars";
 export const metadata: Metadata = { title: "Stats" };
 
 /** What one AI picture costs on average, in dollars, with the photos it reads and the thinking it does. */
-const PICTURE = 0.046;
+const PICTURE = 0.053;
 
 const MOMENT = new Intl.DateTimeFormat("en-IN", {
   day: "numeric",
@@ -55,7 +55,7 @@ async function Stats() {
         <Figure
           label="Spent on pictures"
           value={`$${(pictures.used * PICTURE).toFixed(2)}`}
-          note={pictures.limit === null ? "Roughly" : `Roughly, of $${(pictures.limit * PICTURE).toFixed(2)}`}
+          note={pictures.limit === null ? "At most, roughly" : `At most, roughly, of $${(pictures.limit * PICTURE).toFixed(2)}`}
           share={pictures.limit ? pictures.used / pictures.limit : undefined}
         />
       </dl>

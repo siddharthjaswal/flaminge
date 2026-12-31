@@ -1,0 +1,1 @@
+ALTER TABLE "body_photo" ADD COLUMN "on_meta" boolean DEFAULT false NOT NULL;

@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useState, useTransition } from "react";
-import { deleteEverything, saveBodyPhoto, signOut, type FormState } from "@/app/actions";
+import { useActionState, useEffect, useOptimistic, useState, useTransition } from "react";
+import { allowMeta, deleteEverything, saveBodyPhoto, signOut, type FormState } from "@/app/actions";
 import { alertBox, primaryButton, quietButton } from "@/components/button";
 import { Photo } from "@/components/photo";
 import { PhotoButtons } from "@/components/photo-buttons";
@@ -10,13 +10,13 @@ import { shrinkPhoto } from "@/lib/shrink-photo";
 import { Busy } from "@/components/loaders";
 
 /** Next.js keeps this page alive in the background, so start a clean form after each visit. */
-export function BodyPhotoForm() {
+export function BodyPhotoForm({ withMeta }: { withMeta: boolean }) {
   const [visit, setVisit] = useState(0);
   useEffect(() => () => setVisit((v) => v + 1), []);
-  return <PhotoForm key={visit} />;
+  return <PhotoForm key={visit} withMeta={withMeta} />;
 }
 
-function PhotoForm() {
+function PhotoForm({ withMeta }: { withMeta: boolean }) {
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [unreadable, setUnreadable] = useState(false);
@@ -43,11 +43,12 @@ function PhotoForm() {
         <PhotoButtons onFiles={([file]) => choose(file)} countdown={10} />
       </div>
       <p>We cut you out of the background and even out the light, so any backdrop suits you.</p>
+      {withMeta && <input type="hidden" name="meta" value="on" />}
       <label className="flex cursor-pointer gap-3">
         <input type="checkbox" name="consent" required className="mt-1 size-5 shrink-0 accent-accent" />
         <span>
           This is me and I&rsquo;m 18 or over. I agree to my photo being stored privately and sent to Google&rsquo;s AI
-          to check it, cut me out and create my looks.{" "}
+          to check it, cut me out and create my looks{withMeta && ", and to Meta\u2019s AI to create my looks"}.{" "}
           <Link href="/privacy" className="underline decoration-1 underline-offset-4">
             How we look after it
           </Link>
@@ -62,6 +63,34 @@ function PhotoForm() {
         {pending ? <Busy>Checking your photo</Busy> : "Save photo"}
       </button>
     </form>
+  );
+}
+
+/** Shown as a tick that saves itself, so there's no button to forget. */
+export function MetaChoice({ allowed }: { allowed: boolean }) {
+  const [pending, startTransition] = useTransition();
+  const [on, setOn] = useOptimistic(allowed);
+  return (
+    <label className="flex cursor-pointer gap-3">
+      <input
+        type="checkbox"
+        checked={on}
+        disabled={pending}
+        onChange={({ target: { checked } }) =>
+          startTransition(async () => {
+            setOn(checked);
+            await allowMeta(checked);
+          })
+        }
+        className="mt-1 size-5 shrink-0 accent-accent"
+      />
+      <span>
+        Meta&rsquo;s AI can have my photo, my looks and the clothes in them, to create my looks and poses.{" "}
+        <Link href="/privacy" className="underline decoration-1 underline-offset-4">
+          What Meta does with them
+        </Link>
+      </span>
+    </label>
   );
 }
 

@@ -8,9 +8,10 @@ import { KeepChecking } from "@/components/keep-checking";
 import { BackdropSwitch, Scene } from "@/components/scene";
 import { PlanLinks } from "@/components/plan-links";
 import { ThemePicker } from "@/components/theme";
+import { APP_NAME } from "@/lib/app";
 import { requireSession } from "@/lib/auth";
 import { env, picturesLeft, startOfDay } from "@/lib/env";
-import { BodyPhotoForm, DeleteEverything, SignOut } from "./forms";
+import { BodyPhotoForm, DeleteEverything, MetaChoice, SignOut } from "./forms";
 
 export const metadata: Metadata = { title: "You" };
 
@@ -35,6 +36,7 @@ async function You() {
   ]);
   const left = picturesLeft(used);
   const today = env.tryOnsPerDay(isAdmin);
+  const withMeta = Boolean(env.metaApiKey);
   return (
     <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-14">
       <div className="min-w-0 lg:sticky lg:top-6 lg:self-start">
@@ -58,11 +60,11 @@ async function You() {
             <BackdropSwitch className="mt-4" />
             <details className="mt-4">
               <summary className="min-h-11 font-semibold">Use a different photo</summary>
-              <BodyPhotoForm />
+              <BodyPhotoForm withMeta={withMeta} />
             </details>
           </>
         ) : (
-          <BodyPhotoForm />
+          <BodyPhotoForm withMeta={withMeta} />
         )}
       </div>
 
@@ -90,6 +92,16 @@ async function You() {
           </Part>
         )}
 
+        {withMeta && body && (
+          <Part title="Who draws your looks">
+            <p className="mb-3">
+              Google&rsquo;s AI does, unless you let Meta&rsquo;s. It costs us about a fifth as much, which keeps {APP_NAME} going
+              for longer. You can change your mind any time.
+            </p>
+            <MetaChoice allowed={body.onMeta} />
+          </Part>
+        )}
+
         {pieces > 0 && (
           <Part title="Your clothes">
             <p>
@@ -114,7 +126,7 @@ async function You() {
         </Part>
 
         <Part title="Privacy">
-          <p>What we keep, who can see it, and what goes to Google.</p>
+          <p>What we keep, who can see it, and what goes to Google and Meta.</p>
           <More href="/privacy">Read how it works</More>
         </Part>
 
@@ -129,7 +141,9 @@ async function You() {
           <Part title="Delete everything">
             <p className="mb-2">
               Removes your account, photo, clothes and looks straight away, and from our backups within 14 days. Google
-              forgets what it was sent within 55 days. This can&rsquo;t be undone.
+              forgets what it was sent within 55 days.{" "}
+              {body?.onMeta && <>Meta doesn&rsquo;t say how long it keeps what it was sent. </>}
+              This can&rsquo;t be undone.
             </p>
             <DeleteEverything />
           </Part>

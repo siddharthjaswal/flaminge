@@ -757,6 +757,16 @@ export async function saveMeasured(next: Measured): Promise<FormState> {
   return null;
 }
 
+/** The page says what the photo is used for, so what they agreed to is what it said when they opened it. */
+const saidYesToMeta = (formData: FormData) => formData.get("meta") === "on";
+
+/** Lets Meta's AI make their looks, or stops it. Gemini makes them otherwise. */
+export async function allowMeta(allowed: boolean) {
+  const { closet } = await requireSession();
+  await closet.allowMeta(allowed === true);
+  refresh();
+}
+
 export async function saveBodyPhoto(_: FormState, formData: FormData): Promise<FormState> {
   if (formData.get("consent") !== "on") return { error: "Tick the box to agree before saving your photo." };
   const image = await readPhoto(formData);
@@ -764,7 +774,7 @@ export async function saveBodyPhoto(_: FormState, formData: FormData): Promise<F
   const { closet } = await requireSession();
   const refused = await refusePhoto(image, screenPerson);
   if (refused) return refused;
-  await closet.setBodyPhoto(image);
+  await closet.setBodyPhoto(image, saidYesToMeta(formData));
   await cutOut(closet, ["body"]);
   redirect("/");
 }
@@ -782,7 +792,7 @@ export async function startWithPhoto(_: FormState, formData: FormData): Promise<
   if (refused) return refused;
   const [before, owned] = await Promise.all([closet.body(), closet.garments()]);
   const isNew = !before && !owned.length;
-  await closet.setBodyPhoto(image);
+  await closet.setBodyPhoto(image, saidYesToMeta(formData));
   await cutOut(closet, ["body"], isNew ? claimFirst : claimPicture);
   if (isNew && env.geminiApiKey) {
     const job = startJob(closet.userId);
@@ -811,12 +821,12 @@ export async function tryOurs(outfitId: string): Promise<FormState> {
   const { closet } = await requireSession();
   const outfit = firstOutfit(outfitId);
   if (!outfit) return { error: "Pick one of the outfits first." };
-  const { bodyPhotoId } = await closet.outfit([]);
+  const { bodyPhotoId, metaAllowed } = await closet.outfit([]);
   if (!bodyPhotoId) return { error: "Add a photo of yourself first." };
   const isFirst = !(await closet.hasTriedOurs());
   const image = await readFile(join(/* turbopackIgnore: true */ process.cwd(), "public", outfitPicture(outfit.id)));
   const started = await startRenderOf(closet, bodyPhotoId, { sample: outfit.id, ids: [] }, isFirst ? claimFirst : claimPicture, (renderId, provider) =>
-    runRender({ closet, provider, renderId, bodyPhotoId, garments: [{ category: outfit.category, type: outfit.type, wornBy: outfit.for, name: outfit.name, words: outfit.words, image }] }),
+    runRender({ closet, provider, renderId, bodyPhotoId, metaAllowed, garments: [{ category: outfit.category, type: outfit.type, wornBy: outfit.for, name: outfit.name, words: outfit.words, image }] }),
   );
   if ("error" in started) return started;
   redirect("/start");
@@ -952,14 +962,14 @@ export async function tryHere(garmentIds: string[]): Promise<FormState> {
 }
 
 async function startLook(closet: Closet, garmentIds: string[]): Promise<{ error: string } | { lookId: string }> {
-  const { bodyPhotoId, garments } = await closet.outfit(garmentIds.slice(0, 10));
+  const { bodyPhotoId, metaAllowed, garments } = await closet.outfit(garmentIds.slice(0, 10));
   if (!bodyPhotoId) return { error: "Add a photo of yourself first." };
   const problem = outfitProblem(garments.map((g) => g.category));
   if (problem) return { error: problem };
 
   const ids = garments.map((g) => g.id);
   return startRenderOf(closet, bodyPhotoId, { sample: null, ids }, claimPicture, (renderId, provider) =>
-    runRender({ closet, provider, renderId, bodyPhotoId, garments }),
+    runRender({ closet, provider, renderId, bodyPhotoId, metaAllowed, garments }),
   );
 }
 
@@ -1032,7 +1042,8 @@ export async function makeViews(lookId: string, kind: ViewKind): Promise<FormSta
 
 async function runViews(closet: Closet, lookId: string, kind: ViewKind, photoId: string, poses: PoseId[]) {
   try {
-    const pictures = await drawViews(kind, await closet.photo(photoId, "cutout"), poses);
+    const [look, { metaAllowed }] = await Promise.all([closet.photo(photoId, "cutout"), closet.outfit([])]);
+    const pictures = await drawViews(kind, look, poses, metaAllowed);
     await closet.finishViews(lookId, kind, pictures, kind === "poses" ? poses : null);
     return true;
   } catch (error) {
@@ -1102,13 +1113,14 @@ type RenderJob = {
   provider: TryOnProvider;
   renderId: string;
   bodyPhotoId: string;
+  metaAllowed: boolean;
   /** With the id of the photo to use, or the picture itself when it's one of ours. */
   garments: (Kind & { name: string; words?: string } & ({ photoId: string } | { image: Buffer }))[];
 };
 
 // Runs in the same process after the response is sent. Good enough for early use: a crash shows up as a
 // failed look the person can retry. Move this into a job queue once there is real traffic.
-async function runRender({ closet, provider, renderId, bodyPhotoId, garments }: RenderJob) {
+async function runRender({ closet, provider, renderId, bodyPhotoId, metaAllowed, garments }: RenderJob) {
   try {
     const pose = await closet.markRunning(renderId);
     const [person, ...images] = await Promise.all(
@@ -1118,6 +1130,7 @@ async function runRender({ closet, provider, renderId, bodyPhotoId, garments }: 
       person,
       garments: garments.map((g, i) => ({ image: images[i], ...kindOf(g), name: g.name, words: g.words })),
       pose: POSES.find((p) => p.id === pose)?.how ?? null,
+      metaAllowed,
     });
     const cutout = await trimCutout(result);
     await closet.finishRender(renderId, cutout ?? (await normaliseImage(result)), Boolean(cutout));
