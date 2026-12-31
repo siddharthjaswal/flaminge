@@ -68,7 +68,7 @@ export function ChooseLooks({ garments, looks, picked, kept, setKept, extras, se
             <li key={id}>
               <label className="block cursor-pointer has-focus-visible:outline-3 has-focus-visible:outline-offset-3">
                 <input type="checkbox" className="sr-only" checked={on} onChange={() => setKept(on ? kept.filter((k) => k !== id) : [...kept, id])} />
-                <span className={`relative block ${on ? "outline-4 -outline-offset-4 outline-title" : ""}`}>
+                <span className={`relative block rounded-corner ${on ? "outline-4 -outline-offset-4 outline-title" : ""}`}>
                   <FlatLay garments={worn} className={`aspect-[4/5] w-full`} />
                   <span className={`absolute right-2 bottom-2 rounded-pill px-3 py-1 text-sm font-semibold ${on ? "bg-pick text-on-pick" : "bg-ground"}`}>
                     {on ? "Taking it" : "Take it"}

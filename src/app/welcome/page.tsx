@@ -64,7 +64,7 @@ export default function WelcomePage({ searchParams }: PageProps<"/welcome">) {
           <p className="mt-4 max-w-md text-lg lg:mb-8">
             Put your closet on your phone, slide together an outfit, and try it on.
           </p>
-          <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-panel px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:static lg:max-w-md lg:border-0 lg:bg-transparent lg:p-0">
+          <div className="fixed inset-x-0 bottom-0 z-10 rounded-none border-t border-line bg-panel px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:static lg:max-w-md lg:border-0 lg:bg-transparent lg:p-0">
             {/* No button until we know where to go next, or an early tap would lose a shared link. */}
             <Suspense fallback={<div className="h-22" />}>
               <SignInFromLink searchParams={searchParams} />

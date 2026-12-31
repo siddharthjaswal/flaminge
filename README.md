@@ -202,6 +202,7 @@ It's a Next.js web app you can install on your home screen. Everything behind it
 - **Photos:** kept in `PHOTO_DIR`, one folder per person, with a small thumbnail beside each. The app checks who's asking before it hands one over, and the browser keeps a copy so it loads once.
 - **Changing tables:** edit `src/lib/db/schema.ts`, then run `pnpm db:generate` and `pnpm db:migrate`.
 - **New releases:** a page that was open before a release keeps working. `deploy/ship.sh` makes one key, kept in `.deploy.env`, and builds every release with it, so old buttons still work. Keep that file: with a new key, open pages have to reload once. Going to another page picks up the new release, and an untouched page refreshes itself when someone comes back to it (`src/components/release-watch.tsx`).
+- **Corners:** nothing is square. `--corner`, `--corner-small` and `--pill` in `src/app/themes.css` set how round each theme is, and panels, pictures and pop-ups take theirs by themselves (`src/app/globals.css`).
 - **Movement:** one curve, `--ease`, for everything. A look's card grows into its page with React's own `ViewTransition` (`src/components/look-link.tsx`), outfits in a planned week can be dragged with dnd kit, which only loads there, and counts roll with NumberFlow. All of it stops for people who ask for less motion.
 - **Try-ons:** run after the response is sent, and the look page checks until they finish. One cut off by a restart says so as soon as the app is back, and the picture is given back (`src/lib/after-restart.ts`).
 

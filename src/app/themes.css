@@ -18,7 +18,9 @@
   --font-body: var(--font-hanken);
   --font-script: var(--font-bodoni);
   --logo-size: 1.8rem;
-  --pill: 2px;
+  --pill: 10px;
+  --corner: 16px;
+  --corner-small: 8px;
   --accent-edge: none;
   --logo-weight: 400;
   --logo-tracking: 0;
@@ -130,6 +132,8 @@
   --font-script: var(--font-dafoe);
   --logo-size: 2.25rem;
   --pill: 999px;
+  --corner: 22px;
+  --corner-small: 10px;
   --accent-edge: none;
   --logo-weight: 400;
   --logo-tracking: 0;
@@ -181,6 +185,8 @@
   --font-script: var(--font-shrikhand);
   --logo-size: 1.9rem;
   --pill: 999px;
+  --corner: 22px;
+  --corner-small: 10px;
   --accent-edge: none;
   --logo-weight: 400;
   --logo-tracking: 0;
@@ -219,7 +225,9 @@
   --font-body: var(--font-josefin);
   --font-script: var(--font-limelight);
   --logo-size: 1.75rem;
-  --pill: 0px;
+  --pill: 6px;
+  --corner: 10px;
+  --corner-small: 5px;
   /* A fine double edge. */
   --accent-edge: inset 0 0 0 3px var(--accent), inset 0 0 0 4px var(--on-accent);
   --logo-weight: 400;
@@ -258,7 +266,9 @@
   --font-body: var(--font-hanken);
   --font-script: var(--font-hanken);
   --logo-size: 1.6rem;
-  --pill: 8px;
+  --pill: 10px;
+  --corner: 16px;
+  --corner-small: 8px;
   --accent-edge: none;
   --logo-weight: 600;
   --logo-tracking: -0.03em;
@@ -399,7 +409,7 @@
   padding: 2.4rem 0.75rem 0.4rem;
   background: var(--panel);
   color: var(--ink);
-  border-radius: 2px;
+  border-radius: var(--corner);
   box-shadow: 0 10px 22px #00000040;
   transform-origin: 50% -1rem;
 }

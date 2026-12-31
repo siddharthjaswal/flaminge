@@ -17,7 +17,7 @@ export function Cloth({ garment: { category, imageUrl, isCutout, cutout, tag }, 
           eager={eager}
           src={imageUrl}
           alt=""
-          className={isCutout ? "h-full w-full object-contain object-bottom" : "h-full w-auto bg-card object-cover p-1"}
+          className={isCutout ? "h-full w-full object-contain object-bottom" : "h-full w-auto rounded-small bg-card object-cover p-1"}
         />
         {steaming && <Working>Steaming</Working>}
         {tag && !steaming && <Tag>{tag}</Tag>}
@@ -41,7 +41,7 @@ export function Cloth({ garment: { category, imageUrl, isCutout, cutout, tag }, 
           className={`cloth relative w-full object-contain object-top ${long ? "aspect-[5/7]" : "aspect-[5/6]"} ${clips ? "mt-[calc(var(--hanger-width)*-0.15)]" : "mt-[calc(var(--hanger-width)*-0.375)]"}`}
         />
       ) : (
-        <Photo eager={eager} src={imageUrl} alt="" className="relative -mt-1 aspect-[4/5] w-full bg-card object-cover p-1.5" />
+        <Photo eager={eager} src={imageUrl} alt="" className="relative -mt-1 aspect-[4/5] w-full rounded-small bg-card object-cover p-1.5" />
       )}
       {steaming && <Working>Steaming</Working>}
       {tag && !steaming && <Tag>{tag}</Tag>}

@@ -20,7 +20,7 @@ export async function AskForPhoto() {
         </p>
         <div aria-hidden className="mt-6 grid max-w-md grid-cols-[4fr_5fr] items-end gap-3">
           <div>
-            <div className="h-44 bg-[linear-gradient(#cfcac2_76%,#aaa196_76%)] py-3 lg:h-64">
+            <div className="h-44 rounded-corner bg-[linear-gradient(#cfcac2_76%,#aaa196_76%)] py-3 lg:h-64">
               <Photo eager src="/samples/plain-photo.webp" alt="" className="h-full w-full object-contain" />
             </div>
             <p className="mt-2 font-semibold">A plain photo</p>

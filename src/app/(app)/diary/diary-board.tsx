@@ -103,7 +103,7 @@ function Board({ entries, garments, noted, looks, pieces, opinions, today }: Pro
                             // On a phone the day opens below the month, out of sight.
                             if (!matchMedia("(width >= 64rem)").matches) panel.current?.scrollIntoView({ behavior: "smooth" });
                           }}
-                          className={`relative block aspect-[4/5] w-full overflow-hidden bg-panel ${outside ? "opacity-70" : ""} ${d === day ? "outline-3 outline-title" : ""}`}
+                          className={`relative block aspect-[4/5] w-full overflow-hidden rounded-small bg-panel ${outside ? "opacity-70" : ""} ${d === day ? "outline-3 outline-title" : ""}`}
                         >
                           <span
                             className={`absolute top-0.5 left-0.5 grid h-5 min-w-5 place-items-center rounded-pill px-1 text-xs lg:h-6 lg:min-w-6 lg:text-sm ${d === today ? "bg-pick font-semibold text-on-pick" : ""}`}
@@ -116,7 +116,7 @@ function Board({ entries, garments, noted, looks, pieces, opinions, today }: Pro
                             </span>
                           )}
                           {rest.length > 0 && (
-                            <span className="absolute right-1 bottom-1 bg-panel px-1 text-xs font-semibold">+{rest.length}</span>
+                            <span className="absolute right-1 bottom-1 rounded-small bg-panel px-1 text-xs font-semibold">+{rest.length}</span>
                           )}
                         </button>
                       </td>

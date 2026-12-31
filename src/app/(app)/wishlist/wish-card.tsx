@@ -36,7 +36,7 @@ export function WishCard({ wish, look, hasPhoto, hasClothes, advice, partners, t
             <Photo
               src={wish.imageUrl}
               alt=""
-              className="absolute bottom-2 left-2 h-16 w-13 bg-card object-cover p-1 lg:h-20 lg:w-16"
+              className="absolute bottom-2 left-2 h-16 w-13 rounded-small bg-card object-cover p-1 lg:h-20 lg:w-16"
             />
           </>
         ) : (

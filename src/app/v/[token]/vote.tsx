@@ -48,7 +48,7 @@ export function Vote({ token, looks, mine, counts }: Props) {
                     setError((await vote(token, look.id, name))?.error ?? null);
                   })
                 }
-                className={`block w-full text-left ${on ? "outline-4 outline-offset-2 outline-title" : ""}`}
+                className={`block w-full rounded-corner text-left ${on ? "outline-4 outline-offset-2 outline-title" : ""}`}
               >
                 <Scene
                   src={`/v/${token}/picture/${look.id}`}

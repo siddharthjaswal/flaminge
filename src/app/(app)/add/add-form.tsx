@@ -233,7 +233,7 @@ function Form({ sharedUrl, kind, wanted, owned, measured }: Props) {
               type="button"
               disabled={finding}
               onClick={() => readLink(link)}
-              className="min-h-13 shrink-0 bg-pick px-5 font-semibold text-on-pick disabled:opacity-60"
+              className="min-h-13 shrink-0 rounded-pill bg-pick px-5 font-semibold text-on-pick disabled:opacity-60"
             >
               {finding ? <Busy>Reading</Busy> : "Fill in"}
             </button>

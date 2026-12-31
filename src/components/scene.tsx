@@ -43,7 +43,7 @@ type Props = {
 export function Scene({ src, alt, isCutout, className = "", lively, below }: Props) {
   if (!isCutout) return <Photo eager src={src} alt={alt} className={`bg-panel object-contain ${className}`} />;
   return (
-    <div className={`relative isolate overflow-hidden ${className}`}>
+    <div className={`relative isolate overflow-hidden rounded-corner ${className}`}>
       <Backdrop />
       <div aria-hidden className="floor-shadow absolute inset-x-[24%] bottom-[3%] h-[5%]" />
       <Photo

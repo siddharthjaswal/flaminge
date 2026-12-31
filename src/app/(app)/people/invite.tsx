@@ -46,7 +46,7 @@ function InviteForm() {
   }
 
   return (
-    <section className="border border-line p-5">
+    <section className="rounded-corner border border-line p-5">
       <h2 className="text-xl font-semibold">Invite someone</h2>
       {link ? (
         <>

@@ -98,7 +98,7 @@ export function LookStage({ lookId, name, front, views }: Props) {
               <label
                 key={picture.id ?? "front"}
                 title={picture.name}
-                className="shrink-0 cursor-pointer bg-panel p-1 has-checked:bg-pick has-focus-visible:outline-3 has-focus-visible:-outline-offset-3"
+                className="shrink-0 cursor-pointer rounded-small bg-panel p-1 has-checked:bg-pick has-focus-visible:outline-3 has-focus-visible:-outline-offset-3"
               >
                 <input
                   type="radio"

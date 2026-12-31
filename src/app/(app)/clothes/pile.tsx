@@ -43,7 +43,7 @@ export function Pile({ pieces, made, hasPhoto, onRemove, onClear }: Props) {
                 type="button"
                 aria-label={`Take off ${g.name}`}
                 onClick={() => onRemove(g.id)}
-                className="block size-14 bg-panel p-1 -outline-offset-3"
+                className="block size-14 rounded-small bg-panel p-1 -outline-offset-3"
               >
                 <Photo
                   src={g.imageUrl}

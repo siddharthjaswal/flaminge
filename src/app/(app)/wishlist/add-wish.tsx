@@ -35,7 +35,7 @@ export function AddWish() {
         />
         <button
           disabled={pending}
-          className="min-h-13 shrink-0 bg-pick px-5 font-semibold text-on-pick disabled:opacity-60"
+          className="min-h-13 shrink-0 rounded-pill bg-pick px-5 font-semibold text-on-pick disabled:opacity-60"
         >
           {pending ? <Busy>Looking</Busy> : "Add"}
         </button>

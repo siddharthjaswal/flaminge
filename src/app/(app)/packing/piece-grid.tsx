@@ -23,7 +23,7 @@ export function PieceGrid({ garments, on, onToggle, look }: Props) {
                 className={`block cursor-pointer text-sm has-focus-visible:outline-3 has-focus-visible:outline-offset-2 ${look === "packed" && checked ? "opacity-45" : ""}`}
               >
                 <input type="checkbox" className="sr-only" checked={checked} onChange={() => onToggle(g.id)} />
-                <span className={`relative block aspect-square p-2 ${look === "picked" && checked ? "bg-pick" : "bg-panel"}`}>
+                <span className={`relative block aspect-square p-2 ${look === "picked" && checked ? "rounded-corner bg-pick" : "bg-panel"}`}>
                   <Photo src={g.imageUrl} alt="" className={`h-full w-full ${g.isCutout ? "cloth object-contain" : "object-cover"}`} />
                   {checked && (
                     <svg viewBox="0 0 24 24" className="absolute top-1.5 right-1.5 size-6" aria-hidden fill="none" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">

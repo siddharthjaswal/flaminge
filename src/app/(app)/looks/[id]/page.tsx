@@ -146,7 +146,7 @@ function Pieces({ look }: { look: Look }) {
   if (look.sample) {
     return (
       <div className="mt-6 flex items-center gap-4 border-y border-line py-3">
-        <span className="block size-20 shrink-0 bg-panel p-1.5">
+        <span className="block size-20 shrink-0 rounded-small bg-panel p-1.5">
           <Photo src={look.garments[0].imageUrl} alt="" className="h-full w-full object-contain" />
         </span>
         <p>One of ours, lent to you for your first look. It isn&rsquo;t in your closet.</p>
@@ -160,7 +160,7 @@ function Pieces({ look }: { look: Look }) {
         {look.garments.map((g) => (
           <li key={g.id} className="border-b border-line">
             <Link href={`/clothes/${g.id}`} className="group flex items-center gap-4 py-3">
-              <span className="block size-16 shrink-0 bg-panel p-1.5 lg:size-20">
+              <span className="block size-16 shrink-0 rounded-small bg-panel p-1.5 lg:size-20">
                 <Photo src={g.imageUrl} alt="" className={`h-full w-full ${g.isCutout ? "cloth object-contain" : "object-cover"}`} />
               </span>
               <span className="min-w-0 flex-1 leading-snug">

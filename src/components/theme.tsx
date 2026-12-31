@@ -37,7 +37,7 @@ export function ThemePicker() {
                 checked={look === id}
                 onChange={() => saveTheme({ look: id })}
               />
-              <span className={`block ${look === id ? "outline-4 outline-offset-2 outline-ink" : "outline outline-line"}`}>
+              <span className={`block overflow-hidden rounded-corner ${look === id ? "outline-4 outline-offset-2 outline-ink" : "outline outline-line"}`}>
                 <span
                   aria-hidden
                   data-look={id}
@@ -75,7 +75,7 @@ export function ThemePicker() {
                 <Photo
                   src={`/scenes/${id}-small.webp`}
                   alt=""
-                  className={`mb-2 aspect-square w-full object-cover ${look === id ? "outline-3 outline-offset-2 outline-ink" : "outline outline-line"}`}
+                  className={`mb-2 aspect-square w-full rounded-corner object-cover ${look === id ? "outline-3 outline-offset-2 outline-ink" : "outline outline-line"}`}
                 />
                 <span className={look === id ? "font-semibold" : ""}>{name}</span>
               </label>

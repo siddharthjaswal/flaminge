@@ -17,6 +17,8 @@
   --font-sans: var(--font-body);
   --font-display: var(--font-script);
   --radius-pill: var(--pill);
+  --radius-corner: var(--corner);
+  --radius-small: var(--corner-small);
   /* Quick to start and soft to land. */
   --default-transition-timing-function: var(--ease);
   --default-transition-duration: 0.3s;
@@ -59,6 +61,31 @@ summary {
     }
   }
 }
+/*
+ * Nothing has a sharp corner. Whatever stands out from the page is rounded without having to say so. In a layer, so
+ * that `rounded-small` on something little, or `rounded-none` on a bar across the screen, still wins.
+ */
+@layer components {
+  /* Shows only in the frame around whatever the keyboard is on. */
+  a,
+  label,
+  button,
+  summary,
+  .object-cover {
+    border-radius: var(--corner-small);
+  }
+  .bg-panel,
+  .bg-card,
+  .steam,
+  dialog {
+    border-radius: var(--corner);
+  }
+  /* A photo that fills its panel has the panel's corners. */
+  .bg-panel > .object-cover {
+    border-radius: inherit;
+  }
+}
+
 /* The first and last item can reach the middle of the screen. */
 .rail {
   padding-inline: calc(50% - var(--slot) / 2);
@@ -166,6 +193,7 @@ summary {
   height: 100%;
   width: 100%;
   object-fit: cover;
+  border-radius: var(--corner);
 }
 /* The tabs stay on top of it. */
 .tabs {

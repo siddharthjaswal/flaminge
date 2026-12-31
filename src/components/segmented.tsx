@@ -13,7 +13,7 @@ type Props<T extends string> = {
 /** A pill with two or three choices, one picked. */
 export function Segmented<T extends string>({ legend, name, value, options, onChange, className = "" }: Props<T>) {
   return (
-    <fieldset className={`flex rounded-pill bg-panel p-1 ${className}`}>
+    <fieldset className={`flex rounded-[calc(var(--pill)+0.25rem)] bg-panel p-1 ${className}`}>
       <legend className="sr-only">{legend}</legend>
       {options.map(([option, label]) => (
         <label

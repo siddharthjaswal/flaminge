@@ -23,7 +23,7 @@ export function PartsEditor({ parts, onChange }: { parts: Part[]; onChange: (par
               autoComplete="off"
               value={part.name}
               onChange={(e) => change(part.key, { name: e.target.value })}
-              className="min-h-11 min-w-0 bg-ground px-3"
+              className="rounded-small min-h-11 min-w-0 bg-ground px-3"
             />
             <button
               type="button"
@@ -41,7 +41,7 @@ export function PartsEditor({ parts, onChange }: { parts: Part[]; onChange: (par
                 aria-label={`How dressy ${part.name || "this part"} is`}
                 value={part.occasion}
                 onChange={(e) => change(part.key, { occasion: e.target.value as Occasion })}
-                className="picker min-h-11 min-w-0 appearance-none bg-ground bg-no-repeat pr-9 pl-3"
+                className="picker rounded-small min-h-11 min-w-0 appearance-none bg-ground bg-no-repeat pr-9 pl-3"
               >
                 {OCCASIONS.map(([value, label]) => (
                   <option key={value} value={value}>
@@ -54,7 +54,7 @@ export function PartsEditor({ parts, onChange }: { parts: Part[]; onChange: (par
                 aria-label={`Day of ${part.name || "this part"}`}
                 value={part.day}
                 onChange={(e) => change(part.key, { day: e.target.value })}
-                className="min-h-11 min-w-0 bg-ground px-3"
+                className="rounded-small min-h-11 min-w-0 bg-ground px-3"
               />
             </div>
           </li>

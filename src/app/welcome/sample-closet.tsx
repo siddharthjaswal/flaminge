@@ -27,7 +27,7 @@ export function SampleCloset({ canDress = false }: { canDress?: boolean }) {
   const name = (id: string) => SAMPLE_GARMENTS.find((g) => g.id === id)!.name;
   return (
     <section aria-label="Try the sample closet" onPointerDown={() => setStarted(true)} onKeyDown={() => setStarted(true)}>
-      <div className="relative">
+      <div className="relative mx-5 lg:mx-0">
         <Scene
           lively
           isCutout

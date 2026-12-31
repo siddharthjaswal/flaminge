@@ -196,18 +196,20 @@ function Mirror({ body, look, dressMe }: MirrorProps) {
   const wide = "w-full lg:h-[min(36rem,calc(100dvh-17.5rem))]";
   if (!body) {
     return (
-      <div className={`relative isolate grid place-items-center overflow-hidden h-[26dvh] ${wide}`}>
+      <div className="px-5 lg:px-0">
+      <div className={`relative isolate grid h-[26dvh] place-items-center overflow-hidden rounded-corner ${wide}`}>
         <Backdrop />
-        <p className="relative max-w-64 bg-ground px-5 py-3 text-center text-balance">
+        <p className="relative mx-4 max-w-64 rounded-corner bg-ground px-5 py-3 text-center text-balance">
           You go here, wearing whatever you pick.
         </p>
+      </div>
       </div>
     );
   }
   const size = `h-[42dvh] ${wide}`;
   const shown = look ?? body;
   return (
-    <div className="relative">
+    <div className="relative mx-5 lg:mx-0">
       <Scene
         src={shown.imageUrl}
         alt={look ? "You in this outfit" : "You"}

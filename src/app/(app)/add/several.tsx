@@ -11,7 +11,7 @@ import { adviseSize, type Measured, type Owned } from "@/lib/style/sizes";
 import { OTHER, SIZES, typesFor } from "@/lib/clothing-types";
 import { MOST, type Piece, type useSeveral } from "./use-several";
 
-const small = "min-h-11 w-full min-w-0 bg-ground px-3 placeholder:text-ink/60";
+const small = "min-h-11 w-full min-w-0 rounded-small bg-ground px-3 placeholder:text-ink/60";
 
 type Props = {
   several: ReturnType<typeof useSeveral>;
@@ -108,7 +108,7 @@ function Row({ piece, size, busy, onChange, onRemove }: RowProps) {
   return (
     <li className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3 bg-panel p-3">
       <div className="relative h-37 w-24 overflow-hidden">
-        <Photo eager src={piece.preview} alt="" className="h-full w-full bg-card object-cover" />
+        <Photo eager src={piece.preview} alt="" className="h-full w-full rounded-small bg-card object-cover" />
         {piece.reading && <span aria-hidden className="steam absolute inset-0" />}
       </div>
       <div className="flex min-w-0 flex-col gap-2">

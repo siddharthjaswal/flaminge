@@ -109,7 +109,7 @@ export function Sticker({ name, choices }: { name: string; choices: StickerChoic
         />
       )}
       {/* Chat apps show stickers on all sorts of colours. This one is plain enough to see the white edge. */}
-      <div className="mt-3 grid h-64 place-items-center bg-[#8a9a9e] p-3">
+      <div className="mt-3 grid h-64 place-items-center rounded-corner bg-[#8a9a9e] p-3">
         {!ready && !note && <Logo nodding className="appear w-20" />}
         {ready && (
         /* eslint-disable-next-line @next/next/no-img-element -- made for this person on request, so there's nothing to optimise */

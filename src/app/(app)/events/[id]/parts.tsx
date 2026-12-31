@@ -90,7 +90,7 @@ function PartRow({ room, part, garments, pieces, opinions }: Props & { part: Eve
               <button
                 type="button"
                 onClick={() => setPicking(true)}
-                className="flex aspect-[4/5] w-full items-center justify-center border-2 border-dashed border-ink px-3 text-center font-semibold"
+                className="flex aspect-[4/5] w-full items-center justify-center rounded-corner border-2 border-dashed border-ink px-3 text-center font-semibold"
               >
                 Pick your outfit
               </button>
