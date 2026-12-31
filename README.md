@@ -82,16 +82,16 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
 </table>
 
 <p align="center">
-  <img src=".github/readme/indian-wear.webp" width="100%" alt="Four pictures: a red and gold silk saree folded on a bed, a woman wearing it properly draped, an emerald lehenga set laid on a wooden floor, and the same woman wearing it with its sheer dupatta.">
+  <img src=".github/readme/indian-wear.webp" width="100%" alt="Four pictures: a red and gold silk saree folded on a bed, a woman wearing it properly draped, an emerald lehenga set laid on a wooden floor, and another woman wearing it with its sheer dupatta.">
 </p>
 
-<p align="center"><sub>One photo of a folded saree in, one draped saree out. Nobody had to find the safety pins. The clothes and the model were made with AI, and the try-ons are straight from the app's own instructions.</sub></p>
+<p align="center"><sub>One photo of a folded saree in, one draped saree out. Nobody had to find the safety pins. The clothes and the models were made with AI, and the try-ons are straight from the app's own instructions.</sub></p>
 
 <p align="center">
-  <img src=".github/readme/poses.webp" width="100%" alt="The same man in the same teal shirt and jeans, five ways: arms folded, mid-step, fixing a cuff, ankles crossed, and hands clasped.">
+  <img src=".github/readme/poses.webp" width="100%" alt="Six looks on four people, Indian and American, women and men, each standing differently: hand on hip in a saree, mid-step, ankles crossed, arms folded, fixing a cuff.">
 </p>
 
-<p align="center"><sub>One outfit, five moods. Every new look gets a different pose, because nobody stands like a passport photo all week. He was made with AI too, and never asked for a break.</sub></p>
+<p align="center"><sub>Asha, Marcus, Emma and Arjun, who have never met. Every new look gets a pose of its own, because nobody stands like a passport photo all week. All four were made with AI, and none of them has asked for a break.</sub></p>
 
 <p align="center">
   <img src=".github/readme/phone-closet.webp" width="31%" alt="The closet: a woman in a plum tee and a pink pleated skirt in front of lit walnut shelves, above a rail of clothes.">
@@ -120,7 +120,7 @@ Flamingle puts your real closet on your phone. Photograph your clothes, slide to
   <img src=".github/readme/phone-borrow.webp" width="31%" alt="A friend's pleated skirt, with buttons to style it with your own clothes or ask to borrow it.">
 </p>
 
-<p align="center"><sub>Real screenshots, sample clothes. The model was made by AI and has never once complained about the lighting.</sub></p>
+<p align="center"><sub>Real screenshots, sample clothes. The models were made by AI and have never once complained about the lighting.</sub></p>
 
 ## Get dressed
 
