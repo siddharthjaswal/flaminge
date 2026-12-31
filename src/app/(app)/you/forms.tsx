@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useEffect, useOptimistic, useState, useTransition } from "react";
-import { allowMeta, deleteEverything, saveBodyPhoto, signOut, type FormState } from "@/app/actions";
+import { allowOpenai, deleteEverything, saveBodyPhoto, signOut, type FormState } from "@/app/actions";
 import { alertBox, primaryButton, quietButton } from "@/components/button";
 import { Photo } from "@/components/photo";
 import { PhotoButtons } from "@/components/photo-buttons";
@@ -10,13 +10,13 @@ import { shrinkPhoto } from "@/lib/shrink-photo";
 import { Busy } from "@/components/loaders";
 
 /** Next.js keeps this page alive in the background, so start a clean form after each visit. */
-export function BodyPhotoForm({ withMeta }: { withMeta: boolean }) {
+export function BodyPhotoForm({ withOpenai }: { withOpenai: boolean }) {
   const [visit, setVisit] = useState(0);
   useEffect(() => () => setVisit((v) => v + 1), []);
-  return <PhotoForm key={visit} withMeta={withMeta} />;
+  return <PhotoForm key={visit} withOpenai={withOpenai} />;
 }
 
-function PhotoForm({ withMeta }: { withMeta: boolean }) {
+function PhotoForm({ withOpenai }: { withOpenai: boolean }) {
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [unreadable, setUnreadable] = useState(false);
@@ -43,12 +43,12 @@ function PhotoForm({ withMeta }: { withMeta: boolean }) {
         <PhotoButtons onFiles={([file]) => choose(file)} countdown={10} />
       </div>
       <p>We cut you out of the background and even out the light, so any backdrop suits you.</p>
-      {withMeta && <input type="hidden" name="meta" value="on" />}
+      {withOpenai && <input type="hidden" name="openai" value="on" />}
       <label className="flex cursor-pointer gap-3">
         <input type="checkbox" name="consent" required className="mt-1 size-5 shrink-0 accent-accent" />
         <span>
           This is me and I&rsquo;m 18 or over. I agree to my photo being stored privately and sent to Google&rsquo;s AI
-          to check it, cut me out and create my looks{withMeta && ", and to Meta\u2019s AI, through a company called fal, to create my looks"}.{" "}
+          to check it, cut me out and create my looks{withOpenai && ", and to OpenAI, through a company called fal, to create my looks"}.{" "}
           <Link href="/privacy" className="underline decoration-1 underline-offset-4">
             How we look after it
           </Link>
@@ -67,7 +67,7 @@ function PhotoForm({ withMeta }: { withMeta: boolean }) {
 }
 
 /** Shown as a tick that saves itself, so there's no button to forget. */
-export function MetaChoice({ allowed }: { allowed: boolean }) {
+export function OpenaiChoice({ allowed }: { allowed: boolean }) {
   const [pending, startTransition] = useTransition();
   const [on, setOn] = useOptimistic(allowed);
   return (
@@ -79,13 +79,13 @@ export function MetaChoice({ allowed }: { allowed: boolean }) {
         onChange={({ target: { checked } }) =>
           startTransition(async () => {
             setOn(checked);
-            await allowMeta(checked);
+            await allowOpenai(checked);
           })
         }
         className="mt-1 size-5 shrink-0 accent-accent"
       />
       <span>
-        Meta&rsquo;s AI, through a company called fal, can have my photo, my looks and the clothes in them, to create my looks and poses.{" "}
+        OpenAI, through a company called fal, can have my photo, my looks and the clothes in them, to create my looks and poses.{" "}
         <Link href="/privacy" className="underline decoration-1 underline-offset-4">
           What they do with them
         </Link>

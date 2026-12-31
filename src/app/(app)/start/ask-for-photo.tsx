@@ -47,7 +47,7 @@ export async function AskForPhoto() {
             </Link>
           </div>
         ) : (
-          <FirstPhoto withMeta={Boolean(env.falKey)} />
+          <FirstPhoto withOpenai={Boolean(env.falKey)} />
         )}
         <p className="mt-6 flex flex-wrap gap-x-6">
           {!gone && (

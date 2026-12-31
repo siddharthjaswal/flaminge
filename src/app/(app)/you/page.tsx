@@ -11,7 +11,7 @@ import { ThemePicker } from "@/components/theme";
 import { APP_NAME } from "@/lib/app";
 import { requireSession } from "@/lib/auth";
 import { env, picturesLeft, startOfDay } from "@/lib/env";
-import { BodyPhotoForm, DeleteEverything, MetaChoice, SignOut } from "./forms";
+import { BodyPhotoForm, DeleteEverything, OpenaiChoice, SignOut } from "./forms";
 
 export const metadata: Metadata = { title: "You" };
 
@@ -36,7 +36,7 @@ async function You() {
   ]);
   const left = picturesLeft(used);
   const today = env.tryOnsPerDay(isAdmin);
-  const withMeta = Boolean(env.falKey);
+  const withOpenai = Boolean(env.falKey);
   return (
     <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-14">
       <div className="min-w-0 lg:sticky lg:top-6 lg:self-start">
@@ -60,11 +60,11 @@ async function You() {
             <BackdropSwitch className="mt-4" />
             <details className="mt-4">
               <summary className="min-h-11 font-semibold">Use a different photo</summary>
-              <BodyPhotoForm withMeta={withMeta} />
+              <BodyPhotoForm withOpenai={withOpenai} />
             </details>
           </>
         ) : (
-          <BodyPhotoForm withMeta={withMeta} />
+          <BodyPhotoForm withOpenai={withOpenai} />
         )}
       </div>
 
@@ -92,13 +92,13 @@ async function You() {
           </Part>
         )}
 
-        {withMeta && body && (
+        {withOpenai && body && (
           <Part title="Who draws your looks">
             <p className="mb-3">
-              Google&rsquo;s AI does, unless you let Meta&rsquo;s. It costs us about a fifth as much, which keeps {APP_NAME} going
+              Google&rsquo;s AI does, unless you let OpenAI. That costs us about half as much, which keeps {APP_NAME} going
               for longer. You can change your mind any time.
             </p>
-            <MetaChoice allowed={body.onMeta} />
+            <OpenaiChoice allowed={body.onOpenai} />
           </Part>
         )}
 
@@ -126,7 +126,7 @@ async function You() {
         </Part>
 
         <Part title="Privacy">
-          <p>What we keep, who can see it, and what goes to Google, fal and Meta.</p>
+          <p>What we keep, who can see it, and what goes to Google, fal and OpenAI.</p>
           <More href="/privacy">Read how it works</More>
         </Part>
 
@@ -142,7 +142,7 @@ async function You() {
             <p className="mb-2">
               Removes your account, photo, clothes and looks straight away, and from our backups within 14 days. Google
               forgets what it was sent within 55 days.{" "}
-              {body?.onMeta && <>fal is told not to keep anything, but Meta doesn&rsquo;t say how long it does. </>}
+              {body?.onOpenai && <>OpenAI does within about 30, and fal is told to keep nothing. </>}
               This can&rsquo;t be undone.
             </p>
             <DeleteEverything />

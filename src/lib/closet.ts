@@ -131,7 +131,7 @@ export type Loan = {
 export type Whereabouts = "home" | "asked" | "with-me" | "out";
 export type FriendKind = (typeof friendship.$inferSelect)["kind"];
 export type Friend = { id: string; name: string; kind: FriendKind };
-export type Body = { imageUrl: string; isCutout: boolean; cutout: CutoutState; since: Date; onMeta: boolean };
+export type Body = { imageUrl: string; isCutout: boolean; cutout: CutoutState; since: Date; onOpenai: boolean };
 /** Who in the app can see a look. A partner counts as a bestie. */
 export type Audience = (typeof render.$inferSelect)["audience"];
 /** A look someone else chose to show this person. */
@@ -878,21 +878,21 @@ export function closetOf(userId: string) {
         isCutout: Boolean(row.cutoutId),
         cutout: cutoutState(row),
         since: row.consentedAt,
-        onMeta: row.onMeta,
+        onOpenai: row.onOpenai,
       };
     },
 
-    async allowMeta(allowed: boolean) {
-      await db().update(bodyPhoto).set({ onMeta: allowed }).where(mine.body);
+    async allowOpenai(allowed: boolean) {
+      await db().update(bodyPhoto).set({ onOpenai: allowed }).where(mine.body);
     },
 
-    async setBodyPhoto(jpeg: Buffer, onMeta: boolean) {
+    async setBodyPhoto(jpeg: Buffer, onOpenai: boolean) {
       const [previous] = await db().select().from(bodyPhoto).where(mine.body);
       const photoId = await savePhoto(userId, jpeg);
       const next = {
         photoId,
         consentedAt: new Date(),
-        onMeta,
+        onOpenai,
         cutoutId: null,
         cutoutStatus: null,
         cutoutStartedAt: null,
@@ -916,7 +916,7 @@ export function closetOf(userId: string) {
         db().select().from(bodyPhoto).where(mine.body),
         garmentIds.length ? garmentsWhere(garmentIds) : [],
       ]);
-      return { bodyPhotoId: body?.photoId ?? null, metaAllowed: body?.onMeta ?? false, garments };
+      return { bodyPhotoId: body?.photoId ?? null, openaiAllowed: body?.onOpenai ?? false, garments };
     },
 
     async looks(id?: string, onlyFavourites = false): Promise<Look[]> {

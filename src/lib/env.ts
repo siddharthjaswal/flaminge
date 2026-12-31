@@ -46,12 +46,9 @@ export const env = {
   get geminiImageModel() {
     return process.env.GEMINI_IMAGE_MODEL || "gemini-nano-banana-3";
   },
-  /** For fal.ai, which runs Meta's AI. Makes looks more cheaply, for people who allowed it. Null leaves them to Gemini. */
+  /** For fal.ai, which we reach OpenAI through. Makes looks more cheaply, for people who allowed it. Null leaves them to Gemini. */
   get falKey() {
     return process.env.FAL_KEY || null;
-  },
-  get falImageModel() {
-    return process.env.FAL_IMAGE_MODEL || "meta/muse-image-2/edit";
   },
   get falUrl() {
     return process.env.FAL_URL || "https://fal.run";

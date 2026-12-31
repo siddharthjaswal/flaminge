@@ -204,7 +204,9 @@ export const bodyPhoto = pgTable("body_photo", {
   photoId: uuid("photo_id").notNull(),
   ...cutout(),
   consentedAt: at("consented_at").notNull().defaultNow(),
-  /** Whether they let Meta's AI have it too. Off for photos from before we asked. */
+  /** Whether they let OpenAI have it too. Off for photos from before we asked. */
+  onOpenai: boolean("on_openai").notNull().default(false),
+  /** No longer used: Meta's AI made looks for one afternoon. A yes to them isn't a yes to anyone else. */
   onMeta: boolean("on_meta").notNull().default(false),
 });
 

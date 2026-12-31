@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Privacy" };
 
 /**
  * Everything here has to be true of the code and the server. When one of these changes, so does this page:
- * what goes to Google (src/lib/gemini.ts) and to Meta (src/lib/muse.ts), what friends see (src/lib/closet.ts), how long backups are kept
+ * what goes to Google (src/lib/gemini.ts) and to OpenAI (src/lib/sunburst.ts), what friends see (src/lib/closet.ts), how long backups are kept
  * (deploy/backup.sh), and where the server is.
  */
 export default function PrivacyPage() {
@@ -22,7 +22,7 @@ export default function PrivacyPage() {
 
         <ul className="mt-6 flex flex-col gap-3 bg-panel p-5 text-lg">
           <li>Your photos are private. Only you can see them, unless you show someone a look or join a look together.</li>
-          <li>To cut out and dress photos, we send them to Google&rsquo;s AI. If you allow it, Meta&rsquo;s AI makes your looks, through a company called fal. They go nowhere else.</li>
+          <li>To cut out and dress photos, we send them to Google&rsquo;s AI. If you allow it, OpenAI makes your looks, through a company called fal. They go nowhere else.</li>
           <li>There are no adverts, nobody follows you around the web, and we don&rsquo;t sell anything about you.</li>
           <li>You can delete everything yourself, at any time, on the You tab.</li>
         </ul>
@@ -65,12 +65,11 @@ export default function PrivacyPage() {
           <p>Google also signs you in. When you paste a shop link, our server opens that page, not your phone.</p>
         </Part>
 
-        <Part title="What goes to fal and Meta, if you allow it">
+        <Part title="What goes to fal and OpenAI, if you allow it">
           <p>
-            Meta&rsquo;s Muse Image AI can make your looks and draw them in other poses. We reach it through fal, a company
+            OpenAI&rsquo;s picture AI can make your looks and draw them in other poses. We reach it through fal, a company
             in the USA that runs AI models for others. They get your photo or the look, and the photos of the clothes in
-            it, including a friend&rsquo;s if you try theirs on. We don&rsquo;t send your name or email, and we don&rsquo;t
-            connect it to any Facebook, Instagram or WhatsApp account.
+            it, including a friend&rsquo;s if you try theirs on. We don&rsquo;t send your name or email.
           </p>
           <p>
             We only do this if you agreed to it when you added your photo, or ticked it on the You tab. Untick it there and
@@ -79,8 +78,12 @@ export default function PrivacyPage() {
           <p>
             We tell fal not to keep the photos or the picture it sends back, and to delete within an hour any file it needs on the way. Its
             terms let it use data about how its service is used, which can be drawn from what we send, to improve its own
-            products. We couldn&rsquo;t find out how long Meta keeps what fal passes on. Both, and the companies they hire,
-            may handle it in the USA and other countries.
+            products. OpenAI says it doesn&rsquo;t train its AI on what comes in this way, and keeps it for up to 30 days to
+            look for misuse, or longer if something is flagged or the law requires it. Its staff and contractors can look at it then. Both
+            companies, and those they hire, may handle it in the USA and other countries.
+          </p>
+          <p>
+            For a few hours on 31 December 2026, Meta&rsquo;s AI did this instead, for anyone who ticked a box saying so. Nothing goes to Meta any more.
           </p>
         </Part>
 
@@ -120,8 +123,8 @@ export default function PrivacyPage() {
         <Part title="Where it is and how long we keep it">
           <p>
             Everything is on our own server in Helsinki, Finland. We keep it until you delete it. Deleting works straight
-            away in the app. Our backups forget it within 14 days, and Google within 55 days of when it was sent.
-            We couldn&rsquo;t find out how long Meta takes.
+            away in the app. Our backups forget it within 14 days, Google within 55 days of when it was sent, and
+            OpenAI within about 30.
           </p>
         </Part>
 

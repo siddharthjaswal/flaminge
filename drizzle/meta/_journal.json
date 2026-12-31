@@ -190,6 +190,13 @@
       "when": 1798703891465,
       "tag": "0026_meta_consent",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798711912324,
+      "tag": "0027_openai_consent",
+      "breakpoints": true
     }
   ]
 }

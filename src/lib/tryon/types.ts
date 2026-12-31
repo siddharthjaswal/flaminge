@@ -6,8 +6,8 @@ export type TryOnRequest = {
   garments: (Kind & { image: Buffer; name: string; /** What to call it, when its kind doesn't say enough. */ words?: string })[];
   /** How they should stand, or null for the way they stand in the photo. */
   pose: string | null;
-  /** Whether the person in the photo lets Meta have it. */
-  metaAllowed: boolean;
+  /** Whether the person in the photo lets OpenAI have it. */
+  openaiAllowed: boolean;
 };
 
 export interface TryOnProvider {

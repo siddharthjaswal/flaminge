@@ -47,7 +47,7 @@ async function Start({ searchParams }: Pick<PageProps<"/start">, "searchParams">
         <KeepChecking />
         <LongWait
           since={first.startedAt}
-          usual={20}
+          usual={30}
           steps={["Finding your size", "Doing up the buttons", "Smoothing the creases", "Fixing the light", "Turning you to the mirror"]}
           late="Taking longer than usual. You don't have to wait here: it'll be under Looks when it's done."
         />

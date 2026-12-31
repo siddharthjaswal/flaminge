@@ -46,7 +46,7 @@ async function LookDetail({ params, searchParams }: PageProps<"/looks/[id]">) {
         <KeepChecking />
         <LongWait
           since={look.startedAt}
-          usual={20}
+          usual={30}
           steps={["Taking your clothes off the rail", "Doing up the buttons", "Smoothing the creases", "Fixing the light", "One last look in the mirror"]}
           late="Taking longer than usual. You don't have to wait here: it'll be under Looks when it's done."
         />

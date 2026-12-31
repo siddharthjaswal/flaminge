@@ -44,15 +44,15 @@ try {
   assert.ok(bodyPhotoId);
   const photoId = garments[0].photoId;
 
-  // Meta's AI only gets photos of someone who said yes, and a new photo needs a new yes.
-  const metaAllowed = async (who: typeof a) => (await who.closet.outfit([])).metaAllowed;
-  assert.equal(await metaAllowed(a), false, "Meta was allowed without asking");
-  await b.closet.allowMeta(true);
-  assert.equal(await metaAllowed(a), false, "Someone else said yes for them");
-  await a.closet.allowMeta(true);
-  assert.equal(await metaAllowed(a), true);
-  await a.closet.allowMeta(false);
-  assert.equal(await metaAllowed(a), false, "Meta couldn't be stopped");
+  // OpenAI only gets photos of someone who said yes, and a new photo needs a new yes.
+  const openaiAllowed = async (who: typeof a) => (await who.closet.outfit([])).openaiAllowed;
+  assert.equal(await openaiAllowed(a), false, "OpenAI was allowed without asking");
+  await b.closet.allowOpenai(true);
+  assert.equal(await openaiAllowed(a), false, "Someone else said yes for them");
+  await a.closet.allowOpenai(true);
+  assert.equal(await openaiAllowed(a), true);
+  await a.closet.allowOpenai(false);
+  assert.equal(await openaiAllowed(a), false, "OpenAI couldn't be stopped");
 
   // A sees their own things.
   assert.equal((await a.closet.garments()).length, 1);
@@ -64,7 +64,7 @@ try {
   assert.deepEqual(await b.closet.garments(), []);
   assert.equal(await b.closet.body(), null);
   assert.equal(await b.closet.garment(tee), null);
-  assert.deepEqual(await b.closet.outfit([tee]), { bodyPhotoId: null, metaAllowed: false, garments: [] });
+  assert.deepEqual(await b.closet.outfit([tee]), { bodyPhotoId: null, openaiAllowed: false, garments: [] });
   for (const id of [photoId, bodyPhotoId]) {
     assert.equal(await readPhoto(b.id, id, "full"), null, "B can read A's photo");
     assert.equal(await readPhoto(b.id, id, "thumb"), null, "B can read A's thumbnail");
