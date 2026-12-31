@@ -51,6 +51,8 @@ function tintOf(colour: Colour) {
 const BLOCK = 24;
 /** How far in from the outline hair and cloth can let the backdrop through, or catch its light. */
 const REACH = 14;
+/** How solid the first pixels in from the wall may be. */
+const FADE: Record<number, number> = { 1: 0.15, 2: 0.65 };
 
 /**
  * Makes a backdrop we asked for see-through. An AI doesn't paint it perfectly even, so this follows it as it gets
@@ -202,13 +204,15 @@ function soften(
     if (away[p] === 1) through = Math.max(through, 1 - Math.min(1, apart(data, i, behind) / 60));
     const solid = 1 - through;
     if (solid < 0.12) continue;
+    // The outermost pixels always carry some light from the wall, and show up as a line around the person. Let them fade.
+    const fade = FADE[away[p]] ?? 1;
     const cloth = [0, 1, 2].map((c) => (data[i + c] - behind[c] * through) / solid);
     const caught = cloth[0] * wall.way[0] + cloth[1] * wall.way[1] + cloth[2] * wall.way[2] - Math.max(0, own[p]) - 4;
     for (let c = 0; c < 3; c++) {
       const value = leans && caught > 0 ? cloth[c] - caught * wall.way[c] : cloth[c];
       out[o + c] = Math.min(255, Math.max(0, Math.round(value)));
     }
-    out[o + 3] = Math.round(solid * 255);
+    out[o + 3] = Math.round(solid * fade * 255);
   }
   return out;
 }
