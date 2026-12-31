@@ -16,8 +16,8 @@ const COST = 10_000;
 type Size = [width: number, height: number];
 const SIZES: Partial<Record<Ratio, Size>> = { "9:16": [1024, 1824], "16:9": [2048, 1152] };
 const MOST_PHOTOS = 10;
-/** It takes about 10 seconds. Someone is waiting, and Gemini may still need its turn after this. */
-const PATIENCE_MS = 45_000;
+/** It takes 15 to 30 seconds. Someone is waiting, and Gemini may still need its turn after this. */
+const PATIENCE_MS = 60_000;
 
 /** It can't leave a background out, so it paints one that's easy to take away. */
 export const painted = ({ name, hex }: Wall) =>

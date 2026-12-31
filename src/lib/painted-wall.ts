@@ -20,7 +20,7 @@ export function pickWall(photos: Pixels[]): Wall {
     // The worst photo decides. In a sum, one small pale blue top would be lost among the rest.
     return Math.max(0, ...photos.map(({ data }) => {
       let n = 0;
-      for (let i = 0; i < data.length; i += 3) if (wall.share(data, i) > 0.3 && wall.isHue(data, i, 0.8) && brightness(data, i) > 0.5 * wall.brightness) n++;
+      for (let i = 0; i < data.length; i += 3) if (wall.share(data, i) > 0.3 && wall.isHue(data, i, 0.8) && brightness(data, i) > 0.3 * wall.brightness) n++;
       return n / (data.length / 3);
     }));
   });
@@ -75,15 +75,15 @@ export function clearWall({ data, width, height }: Pixels): Uint8Array | null {
 
   // In from the edges, remembering the colour nearby, so slow shading is followed and a sudden change stops it.
   const nearby = new Float32Array(size * 3);
-  const total = middle[0] + middle[1] + middle[2];
-  const sameHue = (i: number) => {
-    const light = brightness(data, i) / total;
-    if (light < 0.62 || light > 1.12) return false;
-    return Math.hypot(data[i] / light - middle[0], data[i + 1] / light - middle[1], data[i + 2] / light - middle[2]) <= 15;
+  const wall = tintOf(middle);
+  // Shading makes a wall darker, and stronger or paler too. Its hue is what stays.
+  const isShade = (i: number) => {
+    const light = brightness(data, i) / wall.brightness;
+    return light > 0.6 && light < 1.14 && wall.share(data, i) > 0.5 && wall.isHue(data, i, 0.93);
   };
   let end = 0;
   const visit = (p: number, from: number | null) => {
-    if (clear[p] || !sameHue(p * 3)) return;
+    if (clear[p] || !isShade(p * 3)) return;
     const near: Colour = from === null ? middle : [nearby[from * 3], nearby[from * 3 + 1], nearby[from * 3 + 2]];
     if (apart(data, p * 3, near) > (from === null ? 75 : 14)) return;
     clear[p] = 1;
@@ -102,7 +102,6 @@ export function clearWall({ data, width, height }: Pixels): Uint8Array | null {
 
   // Closed gaps, such as between an arm and the body. In loose hair they can come out stronger than the wall itself, so
   // its tint alone is enough there. Nothing else has that tint, or `pickWall` would have picked another.
-  const wall = tintOf(middle);
   const isWall = (p: number, room: number) =>
     off(p) < room || (wall.share(data, p * 3) > 0.7 && wall.isHue(data, p * 3, 0.95) && brightness(data, p * 3) > 0.6 * wall.brightness);
   const seen = Uint8Array.from(clear);

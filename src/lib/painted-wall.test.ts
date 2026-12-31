@@ -31,6 +31,15 @@ test("follows a wall that gets darker, as it often does", () => {
   assert.equal(at(out, 60, 60)[3], 255);
 });
 
+test("follows studio light that makes the wall stronger on one side", () => {
+  // As painted by Meta once, from the left side to the right.
+  const mix = (x: number) => [146, 218, 223].map((c, i) => Math.round(c + ([86, 189, 191][i] - c) * (x / SIZE))) as Colour;
+  const out = clearWall(photo((x, y) => (body(x, y) ? [150, 30, 40] : mix(x))));
+  assert.ok(out);
+  assert.equal(at(out, SIZE - 3, 60)[3], 0);
+  assert.equal(at(out, 60, 60)[3], 255);
+});
+
 test("leaves no wall colour in loose hair", () => {
   // Every other pixel along one side is half hair, half wall.
   const strand: Colour = [90, 122, 128];
@@ -73,4 +82,5 @@ test("picks a wall that isn't the colour of the clothes", () => {
   assert.notEqual(pickWall([plain([160, 185, 228])]), WALLS[0], "Pale blue on turquoise");
   assert.equal(pickWall([plain([160, 185, 228]), plain([200, 170, 130])]).name, "light lime green", "Pale blue with khaki");
   assert.equal(pickWall([plain([150, 205, 215]), plain([190, 225, 120])]).name, "soft violet", "Turquoise and lime together");
+  assert.notEqual(pickWall([plain([25, 105, 125])]), WALLS[0], "Teal on turquoise");
 });
