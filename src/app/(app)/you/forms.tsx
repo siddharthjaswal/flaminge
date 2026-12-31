@@ -48,7 +48,7 @@ function PhotoForm({ withMeta }: { withMeta: boolean }) {
         <input type="checkbox" name="consent" required className="mt-1 size-5 shrink-0 accent-accent" />
         <span>
           This is me and I&rsquo;m 18 or over. I agree to my photo being stored privately and sent to Google&rsquo;s AI
-          to check it, cut me out and create my looks{withMeta && ", and to Meta\u2019s AI to create my looks"}.{" "}
+          to check it, cut me out and create my looks{withMeta && ", and to Meta\u2019s AI, through a company called fal, to create my looks"}.{" "}
           <Link href="/privacy" className="underline decoration-1 underline-offset-4">
             How we look after it
           </Link>
@@ -85,9 +85,9 @@ export function MetaChoice({ allowed }: { allowed: boolean }) {
         className="mt-1 size-5 shrink-0 accent-accent"
       />
       <span>
-        Meta&rsquo;s AI can have my photo, my looks and the clothes in them, to create my looks and poses.{" "}
+        Meta&rsquo;s AI, through a company called fal, can have my photo, my looks and the clothes in them, to create my looks and poses.{" "}
         <Link href="/privacy" className="underline decoration-1 underline-offset-4">
-          What Meta does with them
+          What they do with them
         </Link>
       </span>
     </label>

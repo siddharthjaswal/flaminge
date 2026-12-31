@@ -36,7 +36,7 @@ async function You() {
   ]);
   const left = picturesLeft(used);
   const today = env.tryOnsPerDay(isAdmin);
-  const withMeta = Boolean(env.metaApiKey);
+  const withMeta = Boolean(env.falKey);
   return (
     <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-14">
       <div className="min-w-0 lg:sticky lg:top-6 lg:self-start">
@@ -126,7 +126,7 @@ async function You() {
         </Part>
 
         <Part title="Privacy">
-          <p>What we keep, who can see it, and what goes to Google and Meta.</p>
+          <p>What we keep, who can see it, and what goes to Google, fal and Meta.</p>
           <More href="/privacy">Read how it works</More>
         </Part>
 
@@ -142,7 +142,7 @@ async function You() {
             <p className="mb-2">
               Removes your account, photo, clothes and looks straight away, and from our backups within 14 days. Google
               forgets what it was sent within 55 days.{" "}
-              {body?.onMeta && <>Meta doesn&rsquo;t say how long it keeps what it was sent. </>}
+              {body?.onMeta && <>fal is told not to keep anything, but Meta doesn&rsquo;t say how long it does. </>}
               This can&rsquo;t be undone.
             </p>
             <DeleteEverything />

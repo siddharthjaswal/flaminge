@@ -46,15 +46,15 @@ export const env = {
   get geminiImageModel() {
     return process.env.GEMINI_IMAGE_MODEL || "gemini-nano-banana-3";
   },
-  /** Makes looks more cheaply, for people who allowed it. Null leaves everything to Gemini. */
-  get metaApiKey() {
-    return process.env.META_API_KEY || null;
+  /** For fal.ai, which runs Meta's AI. Makes looks more cheaply, for people who allowed it. Null leaves them to Gemini. */
+  get falKey() {
+    return process.env.FAL_KEY || null;
   },
-  get metaImageModel() {
-    return process.env.META_IMAGE_MODEL || "muse-image-2.0";
+  get falImageModel() {
+    return process.env.FAL_IMAGE_MODEL || "meta/muse-image-2/edit";
   },
-  get metaApiUrl() {
-    return process.env.META_API_URL || "https://api.meta.ai/v1";
+  get falUrl() {
+    return process.env.FAL_URL || "https://fal.run";
   },
   get geminiTextModel() {
     return process.env.GEMINI_TEXT_MODEL || "gemini-3.5-flash-lite";

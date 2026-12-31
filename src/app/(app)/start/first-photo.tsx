@@ -59,7 +59,7 @@ export function FirstPhoto({ withMeta }: { withMeta: boolean }) {
             <span>
               This is me and I&rsquo;m 18 or over. I agree to my photo being stored privately and sent to Google&rsquo;s
               AI to check it, cut me out, create my looks and draw the clothes I&rsquo;m wearing
-              {withMeta && ", and to Meta\u2019s AI to create my looks"}.{" "}
+              {withMeta && ", and to Meta\u2019s AI, through a company called fal, to create my looks"}.{" "}
               <Link href="/privacy" className="underline decoration-1 underline-offset-4">
                 How we look after it
               </Link>
