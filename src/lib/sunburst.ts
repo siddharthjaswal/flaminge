@@ -22,16 +22,18 @@ type Job<T> = {
   prompt: string;
   jpegs: Buffer[];
   ratio: Ratio;
+  /** Low costs half as much as medium, and is as good at drawing a finished look again. High costs four times medium. */
+  quality: "low" | "medium";
   /** Makes something of the see-through picture, or null when it isn't good enough. */
   finish: (picture: Buffer) => Promise<T | null>;
 };
 
 /** Null means it's Gemini's turn: this is switched off, didn't answer, refused, or made something we can't use. */
-export async function bySunburst<T>({ purpose, prompt, jpegs, ratio, finish }: Job<T>): Promise<T | null> {
+export async function bySunburst<T>({ purpose, prompt, jpegs, ratio, quality, finish }: Job<T>): Promise<T | null> {
   const size = SIZES[ratio];
   if (!env.falKey || !size || jpegs.length > MOST_PHOTOS) return null;
   try {
-    const done = await finish(await draw(purpose, prompt, jpegs, size));
+    const done = await finish(await draw({ purpose, prompt, jpegs, quality }, size));
     if (!done) throw new Error("The picture couldn't be used");
     return done;
   } catch (error) {
@@ -40,7 +42,7 @@ export async function bySunburst<T>({ purpose, prompt, jpegs, ratio, finish }: J
   }
 }
 
-async function draw(purpose: Purpose, prompt: string, jpegs: Buffer[], [width, height]: Size) {
+async function draw({ purpose, prompt, jpegs, quality }: Pick<Job<unknown>, "purpose" | "prompt" | "jpegs" | "quality">, [width, height]: Size) {
   const started = Date.now();
   let cost: number | null = null;
   try {
@@ -57,7 +59,7 @@ async function draw(purpose: Purpose, prompt: string, jpegs: Buffer[], [width, h
         prompt,
         image_urls: jpegs.map((jpeg) => `data:image/jpeg;base64,${jpeg.toString("base64")}`),
         image_size: { width, height },
-        quality: "medium", // High costs four times as much.
+        quality,
         background: "transparent",
         output_format: "png",
         sync_mode: true, // The picture comes back in the answer, instead of as a public link.

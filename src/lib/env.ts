@@ -1,5 +1,6 @@
 import "server-only";
 import { resolve } from "node:path";
+import type { Pictures } from "./picture-use";
 
 function required(name: string) {
   const value = process.env[name];
@@ -53,6 +54,17 @@ export const env = {
   get falUrl() {
     return process.env.FAL_URL || "https://fal.run";
   },
+  /** For selling packs. Null means nothing is for sale. */
+  get razorpay() {
+    const { RAZORPAY_KEY_ID: keyId, RAZORPAY_KEY_SECRET: keySecret, RAZORPAY_WEBHOOK_SECRET: webhookSecret } = process.env;
+    return keyId && keySecret && webhookSecret ? { keyId, keySecret, webhookSecret } : null;
+  },
+  get razorpayUrl() {
+    return process.env.RAZORPAY_URL || "https://api.razorpay.com";
+  },
+  get razorpayIsTest() {
+    return process.env.RAZORPAY_KEY_ID?.startsWith("rzp_test_") ?? false;
+  },
   get geminiTextModel() {
     return process.env.GEMINI_TEXT_MODEL || "gemini-3.5-flash-lite";
   },
@@ -60,8 +72,12 @@ export const env = {
   get geminiStylistModel() {
     return process.env.GEMINI_STYLIST_MODEL || "gemini-3.8-flash";
   },
-  /** Try-ons one person can start in a day. Whoever runs the app gets more, since they're the one testing it. */
-  tryOnsPerDay(isAdmin: boolean) {
+  /**
+   * Try-ons one person can start in a day. Whoever runs the app gets more, since they're the one testing it. So does
+   * anyone with pictures they paid for: this is only there to stop something going wrong over and over.
+   */
+  tryOnsPerDay(isAdmin: boolean, hasBought: boolean) {
+    if (hasBought) return Number(process.env.RENDERS_PER_BUYER_PER_DAY || 60);
     const everyone = Number(process.env.RENDERS_PER_USER_PER_DAY || 20);
     return isAdmin ? Math.max(everyone, Number(process.env.RENDERS_PER_ADMIN_PER_DAY || 20)) : everyone;
   },
@@ -100,7 +116,18 @@ export function startOfDay() {
 }
 
 /** Null when there's no limit per person, or no AI to spend it on. */
-export function picturesLeft(used: number) {
+export function picturesLeft({ used, ...rest }: Pictures) {
   const { picturesPerPerson, geminiApiKey } = env;
-  return picturesPerPerson && geminiApiKey ? Math.max(0, picturesPerPerson - used) : null;
+  return picturesPerPerson && geminiApiKey ? Math.max(0, picturesPerPerson - used) + boughtLeft(rest) : null;
+}
+
+export const boughtLeft = ({ bought, boughtUsed }: Omit<Pictures, "used">) => bought - boughtUsed;
+
+/**
+ * Whether this person can buy packs. With Razorpay's test keys only whoever runs the app can, because those hand out
+ * pictures for no money. Real ones need an address people can write to about their payment.
+ */
+export function canBuyPacks(isAdmin: boolean) {
+  if (!env.razorpay || !env.geminiApiKey || !env.picturesPerPerson) return false;
+  return env.razorpayIsTest ? isAdmin : Boolean(env.contactEmail);
 }

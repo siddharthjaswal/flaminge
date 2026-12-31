@@ -27,7 +27,7 @@ import { describeGarment, type Details, type Hints, type MostlyFor } from "@/lib
 import { firstOutfit, outfitPicture } from "@/lib/first-outfits";
 import { drawTogether } from "@/lib/draw-together";
 import { drawViews } from "@/lib/draw-views";
-import { env, startOfDay } from "@/lib/env";
+import { boughtLeft, canBuyPacks, env, startOfDay } from "@/lib/env";
 import { normaliseImage, splitSheet, trimCutout } from "@/lib/images";
 import { readProductPage } from "@/lib/import/product-page";
 import { parsePublicUrl, safeFetch } from "@/lib/import/safe-fetch";
@@ -36,6 +36,8 @@ import { report } from "@/lib/monitor";
 import { nextPath } from "@/lib/next-path";
 import { coversYou, MOST_AT_ONCE, outfitProblem, outfitsFrom } from "@/lib/outfit";
 import { thinkOfOutfits } from "@/lib/ideas";
+import { packOf } from "@/lib/packs";
+import { startPurchase } from "@/lib/purchases";
 import { POSES, posesToDraw, spreadPoses, type PoseId } from "@/lib/poses";
 import { isOccasion, isWeather, type Ask, type Occasion, type Weather } from "@/lib/occasions";
 import { dayOf, daysBetween, isDay } from "@/lib/style/diary";
@@ -758,6 +760,22 @@ export async function saveMeasured(next: Measured): Promise<FormState> {
 }
 
 /** The page says what the photo is used for, so what they agreed to is what it said when they opened it. */
+/** Sends them to Razorpay's page to pay for a pack. */
+export async function buyPack(packId: string): Promise<FormState> {
+  const { userId, isAdmin } = await requireSession();
+  const pack = packOf(packId);
+  if (!pack || !canBuyPacks(isAdmin)) return { error: "That pack isn't on sale." };
+  let url: string | null;
+  try {
+    url = await startPurchase(userId, pack);
+  } catch (error) {
+    await report("Packs", error, userId);
+    return { error: "The payment page didn't open. You haven't been charged. Try again in a minute." };
+  }
+  if (!url) return { error: "You've opened a lot of payment pages. Try again in an hour." };
+  redirect(url);
+}
+
 const saidYesToOpenai = (formData: FormData) => formData.get("openai") === "on";
 
 /** Lets OpenAI make their looks, or stops it. Gemini makes them otherwise. */
@@ -1083,7 +1101,7 @@ export async function drawNewPoses() {
 }
 
 async function limitReached(closet: Closet, provider: TryOnProvider, claim: typeof claimPicture) {
-  const perDay = env.tryOnsPerDay((await requireSession()).isAdmin);
+  const perDay = env.tryOnsPerDay((await requireSession()).isAdmin, boughtLeft(await closet.pictures()) > 0);
   if ((await closet.rendersSince(startOfDay())) >= perDay) return `You've used all ${perDay} of today's try-ons. Come back tomorrow.`;
   if (provider.id === "sample") return null; // Free, so there's no budget to protect.
   return claim(closet);
@@ -1102,10 +1120,11 @@ async function claimFirst(closet: Closet, n = 1) {
 async function claimPicture(closet: Closet, n = 1, onUs = false) {
   const { rendersTotalPerDay: perDay, rendersEver: ever, picturesPerPerson: perPerson } = env;
   const limit = await closet.claimPicture({ perDay, ever, perPerson }, n, onUs);
-  if (limit === "person") return `You've used all ${perPerson} of your AI pictures. Your closet and saved looks still work.`;
-  if (limit === "ever") return "Flamingle has used up its picture budget for now. Your closet still works.";
-  if (limit === "today") return "Flamingle has made all the pictures it can for today. Come back tomorrow.";
-  return null;
+  if (!limit) return null;
+  const more = canBuyPacks((await requireSession()).isAdmin) ? " You can get more on the You tab." : "";
+  if (limit === "person") return `You've used all your AI pictures. Your closet and saved looks still work.${more}`;
+  if (limit === "ever") return `Flamingle has given away all its free pictures for now. Your closet still works.${more}`;
+  return `Flamingle has given away all its free pictures for today. Come back tomorrow.${more}`;
 }
 
 type RenderJob = {

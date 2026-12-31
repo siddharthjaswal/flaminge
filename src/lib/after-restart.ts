@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, inArray, lt, ne, sql } from "drizzle-orm";
 import { db } from "./db/index.ts";
 import { bodyPhoto, garment, lookView, pictureUse, render, together } from "./db/schema.ts";
+import { givenBack } from "./picture-use.ts";
 
 const SORRY = "We restarted in the middle of this one. Try again. It hasn't used up a picture.";
 
@@ -35,7 +36,7 @@ export async function tidyAfterRestart(started: Date) {
       .returning({ userId: bodyPhoto.userId });
     // Not for clothes: up to four of those share one picture, so that could hand out more than was spent.
     for (const { userId } of [...looks, ...views, ...groups, ...people])
-      await tx.update(pictureUse).set({ n: sql`greatest(${pictureUse.n} - 1, 0)` }).where(eq(pictureUse.userId, userId));
+      await tx.update(pictureUse).set(givenBack(1)).where(eq(pictureUse.userId, userId));
 
     const clothes = await tx
       .update(garment)

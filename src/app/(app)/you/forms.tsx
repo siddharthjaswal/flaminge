@@ -85,7 +85,7 @@ export function OpenaiChoice({ allowed }: { allowed: boolean }) {
         className="mt-1 size-5 shrink-0 accent-accent"
       />
       <span>
-        OpenAI, through a company called fal, can have my photo, my looks and the clothes in them, to create my looks and poses.{" "}
+        OpenAI, through a company called fal, can have my photo, my looks and the clothes in them, to create my looks, poses and stickers.{" "}
         <Link href="/privacy" className="underline decoration-1 underline-offset-4">
           What they do with them
         </Link>

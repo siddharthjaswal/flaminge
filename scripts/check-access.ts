@@ -1,19 +1,24 @@
 // Proves that people can't read or change each other's things. Needs `pnpm db:start`.
 // Run: pnpm test:access
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readdir } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { tidyAfterRestart } from "../src/lib/after-restart.ts";
 import { claimCheck, claimRead, closetOf, openPoll, sharedLook } from "../src/lib/closet.ts";
 import { db } from "../src/lib/db/index.ts";
-import { friendInvite, garment, pictureUse, problem, render, renderGarment, renderTally, user } from "../src/lib/db/schema.ts";
-import { env } from "../src/lib/env.ts";
+import { friendInvite, garment, pictureUse, problem, purchase, render, renderGarment, renderTally, user } from "../src/lib/db/schema.ts";
+import { boughtLeft, canBuyPacks, env, picturesLeft } from "../src/lib/env.ts";
 import { noteVisit, overview, report } from "../src/lib/monitor.ts";
+import { PACKS } from "../src/lib/packs.ts";
 import { readPhoto } from "../src/lib/photos.ts";
+import { purchaseState, refunded, settle, settleRecent, startPurchase } from "../src/lib/purchases.ts";
+import { isFromRazorpay } from "../src/lib/razorpay.ts";
 import { finishJob, readJob, startJob } from "../src/lib/selfie-jobs.ts";
 
 assert.match(env.databaseUrl, /@(127\.0\.0\.1|localhost)[:/]/, "Only run this against the local database");
@@ -24,6 +29,141 @@ async function person() {
     .values({ name: "Access check", email: `${randomUUID()}@check.invalid` })
     .returning();
   return { id: row.id, closet: closetOf(row.id) };
+}
+
+/** Packs, against a stand-in for Razorpay: paid for once, handed over once, and never without the money. */
+async function checkPacks() {
+  type Page = { reference_id: string; amount: number; currency: string; status: string; amount_paid: number; callback_url: string };
+  const pages = new Map<string, Page>();
+  let down = false;
+  const server = createServer(async (request, response) => {
+    const text = (await request.toArray()).join("");
+    const id = request.url!.split("/")[3];
+    if (request.method === "POST") {
+      const name = `plink_${pages.size + 1}`;
+      if (!down) pages.set(name, { ...JSON.parse(text), status: "created", amount_paid: 0 });
+      response.statusCode = down ? 500 : 200;
+      return response.end(JSON.stringify(down ? {} : { id: name, short_url: `https://pay.invalid/${name}`, status: "created" }));
+    }
+    const page = pages.get(id);
+    response.statusCode = page && !down ? 200 : 500;
+    response.end(JSON.stringify({ id, ...page, payments: page?.status === "paid" ? [{ payment_id: `pay_${id}` }] : null }));
+  });
+  await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
+  const settings = {
+    RAZORPAY_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    RAZORPAY_KEY_ID: "rzp_live_check",
+    RAZORPAY_KEY_SECRET: "key secret",
+    RAZORPAY_WEBHOOK_SECRET: "webhook secret",
+    PICTURES_PER_PERSON: "2",
+    GEMINI_API_KEY: "check",
+    CONTACT_EMAIL: "",
+  };
+  const before = Object.fromEntries(Object.keys(settings).map((name) => [name, process.env[name]]));
+  Object.assign(process.env, settings);
+  const ids: string[] = [];
+  try {
+    assert.equal(canBuyPacks(true), false, "Packs were on sale with nowhere to write to about them");
+    process.env.CONTACT_EMAIL = "hello@check.invalid";
+    assert.equal(canBuyPacks(false), true);
+    process.env.RAZORPAY_KEY_ID = "rzp_test_check";
+    assert.equal(canBuyPacks(false), false, "Anyone could get pictures with a pretend payment");
+    assert.equal(canBuyPacks(true), true);
+    process.env.RAZORPAY_KEY_ID = "rzp_live_check";
+
+    await db().delete(renderTally);
+    const [buyer, stranger] = await Promise.all([person(), person()]);
+    const [pack] = PACKS;
+    const limits = { perDay: 100, ever: 100, perPerson: 2 };
+    const newest = async (userId: string) => (await db().select().from(purchase).where(eq(purchase.userId, userId))).find((row) => !ids.includes(row.id))!;
+    const buy = async (who: typeof buyer) => {
+      const url = await startPurchase(who.id, pack);
+      const row = await newest(who.id);
+      ids.push(row.id);
+      return { url, id: row.id, page: pages.get(row.linkId!)!, paymentId: `pay_${row.linkId}` };
+    };
+    const pay = (page: Page) => Object.assign(page, { status: "paid", amount_paid: page.amount });
+
+    const first = await buy(buyer);
+    assert.match(first.url!, /^https:\/\/pay\.invalid\//);
+    assert.equal(first.page.amount, pack.rupees * 100);
+    assert.equal(first.page.currency, "INR");
+    assert.ok(!JSON.stringify(first.page).includes("check.invalid"), "Razorpay was told who is paying");
+    assert.equal(await settle(first.id), "open", "Pictures were handed over before paying");
+    Object.assign(first.page, { status: "paid", amount_paid: 100 });
+    assert.equal(await settle(first.id), "open", "Paying one rupee was enough");
+    pay(first.page).reference_id = randomUUID();
+    assert.equal(await settle(first.id), "open", "Someone else's payment counted");
+    first.page.reference_id = first.id;
+    down = true;
+    await assert.rejects(settle(first.id));
+    await settleRecent(buyer.id);
+    down = false;
+    assert.equal(boughtLeft(await buyer.closet.pictures()), 0);
+    // The person coming back, Razorpay's message and its repeats can all arrive at the same moment.
+    await Promise.all(Array.from({ length: 6 }, () => settle(first.id)));
+    assert.equal(boughtLeft(await buyer.closet.pictures()), pack.pictures, "One payment was handed over more than once, or not at all");
+    assert.equal(await purchaseState(buyer.id, first.id), "paid");
+    assert.equal(await purchaseState(stranger.id, first.id), null, "Someone else could read a purchase");
+    assert.equal(picturesLeft(await buyer.closet.pictures()), pack.pictures + 2);
+
+    // Free ones go first, then bought ones, which none of our own limits touch.
+    assert.equal(await buyer.closet.claimPicture(limits), null);
+    assert.equal(await buyer.closet.claimPicture(limits, 2), null, "One free and one bought didn't add up to two");
+    assert.deepEqual(await buyer.closet.pictures(), { used: 2, bought: pack.pictures, boughtUsed: 1 });
+    assert.equal(await buyer.closet.claimPicture({ perDay: 0, ever: 0, perPerson: 2 }), null, "A bought picture was refused");
+    assert.equal(await buyer.closet.claimPicture({ perDay: 0, ever: 0, perPerson: null }, 1, true), "ever", "Our own pictures used up bought ones");
+    assert.equal(await stranger.closet.claimPicture({ perDay: 0, ever: 0, perPerson: 2 }), "ever");
+    const [counted] = await db().select().from(renderTally);
+    assert.deepEqual([counted.n, counted.bought], [2, 2], "Bought pictures ate into the free budget");
+    await buyer.closet.refundPicture(3);
+    assert.deepEqual(await buyer.closet.pictures(), { used: 1, bought: pack.pictures, boughtUsed: 0 });
+    const taps = await Promise.all(Array.from({ length: pack.pictures + 6 }, () => buyer.closet.claimPicture(limits)));
+    assert.equal(taps.filter((tap) => tap === null).length, pack.pictures + 1, "They got more than they paid for");
+    assert.equal(picturesLeft(await buyer.closet.pictures()), 0);
+
+    // Someone who pays and never comes back still gets theirs the next time they look.
+    const second = await buy(buyer);
+    pay(second.page);
+    await settleRecent(buyer.id);
+    assert.equal(boughtLeft(await buyer.closet.pictures()), pack.pictures);
+    await buyer.closet.claimPicture(limits, 2);
+
+    // Refunds: only in full, once, and never below nothing.
+    await refunded(second.paymentId, 100);
+    assert.equal(boughtLeft(await buyer.closet.pictures()), pack.pictures - 2, "A part refund took everything back");
+    await Promise.all([refunded(second.paymentId, pack.rupees * 100), refunded(second.paymentId, pack.rupees * 100)]);
+    assert.equal(boughtLeft(await buyer.closet.pictures()), 0);
+    assert.equal(await settle(second.id), "refunded", "A refunded pack could be claimed again");
+    assert.equal(boughtLeft(await buyer.closet.pictures()), 0);
+
+    // A page that wouldn't open leaves nothing behind, and nobody can open them endlessly.
+    down = true;
+    await assert.rejects(startPurchase(stranger.id, pack));
+    down = false;
+    assert.equal(await newest(stranger.id), undefined);
+    for (let i = 0; i < 10; i++) await buy(stranger);
+    assert.equal(await startPurchase(stranger.id, pack), null, "Someone could open payment pages endlessly");
+
+    // Deleting an account keeps the record of the payment, without the person.
+    await Promise.all([buyer, stranger].map((x) => x.closet.deleteEverything()));
+    const [kept] = await db().select().from(purchase).where(eq(purchase.id, first.id));
+    assert.equal(kept.userId, null);
+    assert.equal(kept.status, "paid");
+
+    const text = '{"event":"payment_link.paid"}';
+    const signed = createHmac("sha256", "webhook secret").update(text).digest("hex");
+    assert.ok(isFromRazorpay(text, signed));
+    for (const wrong of [null, "", "00", signed.replace(/^./, (c) => (c === "0" ? "1" : "0"))]) assert.ok(!isFromRazorpay(text, wrong));
+    assert.ok(!isFromRazorpay(`${text} `, signed), "A changed message was believed");
+  } finally {
+    for (const [name, value] of Object.entries(before)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    for (const id of ids) await db().delete(purchase).where(eq(purchase.id, id));
+    server.close();
+  }
 }
 
 const jpeg = await sharp({ create: { width: 800, height: 1000, channels: 3, background: "#3f7f80" } })
@@ -632,9 +772,9 @@ try {
   assert.equal(await bystander.closet.startViews(posing, "poses", true), null, "Someone else posed this look");
   const posers = await Promise.all([1, 2, 3].map(() => model.closet.startViews(posing, "poses", true)));
   assert.equal(posers.filter(Boolean).length, 1, "Two open tabs both paid for poses");
-  const charged = await model.closet.picturesUsed();
+  const charged = (await model.closet.pictures()).used;
   assert.equal(await model.closet.claimPicture({ perDay: 1e9, ever: 1e9, perPerson: null }, 1, true), null);
-  assert.equal(await model.closet.picturesUsed(), charged, "Poses nobody asked for used up someone's pictures");
+  assert.equal((await model.closet.pictures()).used, charged, "Poses nobody asked for used up someone's pictures");
   assert.deepEqual([await model.closet.posedOnUs(midnightAgo), await bystander.closet.posedOnUs(midnightAgo)], [1, 0]);
   const posed = async () => (await model.closet.looks(posing))[0];
   assert.deepEqual([(await posed()).posing, (await posed()).canPose], [true, false]);
@@ -725,7 +865,7 @@ try {
   await tidyAfterRestart(new Date(Date.now() + 1000));
   assert.equal((await unlucky.closet.looks(stuck))[0].state, "failed");
   assert.ok((await unlucky.closet.findRender("stuck"))!.retryable);
-  assert.equal(await unlucky.closet.picturesUsed(), 1, "A picture lost to a restart was still charged");
+  assert.equal((await unlucky.closet.pictures()).used, 1, "A picture lost to a restart was still charged");
   assert.equal((await unlucky.closet.uncut()).length, 3, "A cut-out lost to a restart isn't offered again");
   await unlucky.closet.deleteEverything();
 
@@ -789,13 +929,13 @@ try {
   const taps = await Promise.all(Array.from({ length: 9 }, () => c.closet.claimPicture(share)));
   assert.equal(taps.filter((t) => t === null).length, 4, "One person got more than their share");
   assert.equal(taps.filter((t) => t === "person").length, 5);
-  assert.equal(await c.closet.picturesUsed(), 4);
+  assert.equal((await c.closet.pictures()).used, 4);
   await c.closet.refundPicture();
   assert.equal(await c.closet.claimPicture(share), null, "A refund didn't give a picture back");
   assert.equal(await c.closet.claimPicture(share), "person");
   const d = await person();
   await d.closet.refundPicture();
-  assert.equal(await d.closet.picturesUsed(), 0, "A refund went below zero or to the wrong person");
+  assert.equal((await d.closet.pictures()).used, 0, "A refund went below zero or to the wrong person");
   assert.equal(await d.closet.claimPicture(share), null, "Someone else's use counted against them");
   assert.equal((await db().select().from(renderTally))[0].n, 6, "The shared count is off");
 
@@ -804,15 +944,17 @@ try {
   const g = await person();
   assert.equal(await g.closet.claimPicture({ ...share, perPerson: 3 }, 2), null);
   assert.equal(await g.closet.claimPicture({ ...share, perPerson: 3 }, 2), "person", "Two were let in with room for one");
-  assert.equal(await g.closet.picturesUsed(), 2);
+  assert.equal((await g.closet.pictures()).used, 2);
   assert.equal(await g.closet.claimPicture({ ...share, perPerson: 2 }, 1, true), null);
-  assert.equal(await g.closet.picturesUsed(), 2, "They paid for our mistake");
+  assert.equal((await g.closet.pictures()).used, 2, "They paid for our mistake");
   assert.equal((await db().select().from(renderTally))[0].n, 3, "Our mistake wasn't counted in the shared budget");
   assert.equal(await g.closet.claimPicture({ ...share, ever: 4 }, 2), "ever", "A pair overshot the overall limit");
   assert.equal(await g.closet.claimPicture({ ...share, ever: 3 }, 1, true), "ever", "Our own mistakes broke the hard stop");
   await Promise.all([c, d, g].map((p) => p.closet.deleteEverything()));
 
-  console.log("Access rules and spending limits hold.");
+  await checkPacks();
+
+  console.log("Access rules, spending limits and packs hold.");
 } finally {
   await Promise.all([a, b].map((p) => p.closet.deleteEverything()));
   await db().delete(renderTally);

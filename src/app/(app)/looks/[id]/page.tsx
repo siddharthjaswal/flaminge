@@ -124,6 +124,7 @@ async function LookDetail({ params, searchParams }: PageProps<"/looks/[id]">) {
                 lookId={look.id}
                 name={name}
                 canSend={look.canSend}
+                reactions={views.flatMap((v) => (v.kind === "stickers" ? v.pictures.map((p) => p.id) : []))}
                 link={look.shareToken && new URL(`/s/${look.shareToken}`, env.appUrl).href}
                 kinds={[
                   ...(look.isCutout ? (["half", "full"] as const) : []),

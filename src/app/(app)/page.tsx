@@ -9,7 +9,7 @@ import { Loading } from "@/components/logo";
 import { Sunset } from "@/components/sunset";
 import { TogetherInvites } from "@/components/together-invites";
 import { requireSession } from "@/lib/auth";
-import { env, picturesLeft } from "@/lib/env";
+import { canBuyPacks, env, picturesLeft } from "@/lib/env";
 import { coversYou } from "@/lib/outfit";
 import { isUuid } from "@/lib/uuid";
 import { FriendLinks } from "./people/friend-links";
@@ -27,14 +27,14 @@ export default function ClosetPage({ searchParams }: PageProps<"/">) {
 }
 
 async function Closet({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
-  const { closet } = await requireSession();
+  const { closet, isAdmin } = await requireSession();
   const { try: wishId, wear } = await searchParams;
-  const [owned, body, looks, uncut, used, trying, friends, togethers, events, loans, pieces, diary, opinions] = await Promise.all([
+  const [owned, body, looks, uncut, pictures, trying, friends, togethers, events, loans, pieces, diary, opinions] = await Promise.all([
     closet.garments(),
     closet.body(),
     closet.looks(),
     closet.uncut(),
-    closet.picturesUsed(),
+    closet.pictures(),
     typeof wishId === "string" && isUuid(wishId) ? closet.notYetMine(wishId) : null,
     closet.friends(),
     closet.togethers(),
@@ -78,7 +78,8 @@ async function Closet({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
           {...{ garments, body, worn, trying, start, diary, opinions }}
           pieces={pieces.filter((p) => !p.wished || p.id === trying?.id)}
           uncut={env.geminiApiKey ? uncut.length : 0}
-          left={picturesLeft(used)}
+          left={picturesLeft(pictures)}
+          canBuy={canBuyPacks(isAdmin)}
         />
       </>
     );

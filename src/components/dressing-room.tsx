@@ -42,9 +42,11 @@ type Props = {
   opinions: Opinions;
   /** AI pictures this person can still have, or null when there's no limit. */
   left: number | null;
+  /** Whether packs are on sale to them. */
+  canBuy: boolean;
 };
 
-export function DressingRoom({ garments, body, worn, trying, start, uncut, pieces, diary, opinions, left }: Props) {
+export function DressingRoom({ garments, body, worn, trying, start, uncut, pieces, diary, opinions, left, canBuy }: Props) {
   const of = (category: Category) => garments.filter((g) => g.category === category);
   const hasSeparates = of("top").length + of("bottom").length > 0;
   const hasOnePieces = of("one_piece").length > 0;
@@ -120,7 +122,7 @@ export function DressingRoom({ garments, body, worn, trying, start, uncut, piece
         <Mirror body={body} look={look} dressMe={canDress ? dressMe : undefined} />
         <BackdropSwitch className="mt-3 hidden lg:flex" />
         <div className="mt-4 hidden lg:block">
-          <TryOn {...{ left, body, look, chosen, pending, error, tryOn }} />
+          <TryOn {...{ left, canBuy, body, look, chosen, pending, error, tryOn }} />
         </div>
       </div>
 
@@ -183,7 +185,7 @@ export function DressingRoom({ garments, body, worn, trying, start, uncut, piece
       </div>
 
       <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] -mb-14 bg-ground px-5 pt-3 pb-5 lg:hidden">
-        <TryOn {...{ left, body, look, chosen, pending, error, tryOn }} />
+        <TryOn {...{ left, canBuy, body, look, chosen, pending, error, tryOn }} />
       </div>
     </div>
   );
@@ -241,6 +243,8 @@ const FEW_LEFT = 5;
 
 type TryOnProps = {
   left: number | null;
+  /** Whether packs are on sale to them. */
+  canBuy: boolean;
   body: Body | null;
   look?: Worn;
   chosen: Garment[];
@@ -249,7 +253,7 @@ type TryOnProps = {
   tryOn: () => void;
 };
 
-function TryOn({ left, body, look, chosen, pending, error, tryOn }: TryOnProps) {
+function TryOn({ left, canBuy, body, look, chosen, pending, error, tryOn }: TryOnProps) {
   return (
     <div className="mx-auto w-full max-w-md">
       <p role="alert" className={error ? `mb-2 ${alertBox}` : ""}>
@@ -264,9 +268,17 @@ function TryOn({ left, body, look, chosen, pending, error, tryOn }: TryOnProps) 
           Add your photo to try these on
         </Link>
       )}
-      {!error && left !== null && left <= FEW_LEFT && (
+      {(!error || !left) && left !== null && left <= FEW_LEFT && (
         <p className="mt-2 text-center text-sm">
           {left ? <><Rolling>{left}</Rolling> AI {left === 1 ? "picture" : "pictures"} left</> : "You've used all your AI pictures"}
+          {canBuy && (
+            <>
+              {". "}
+              <Link href="/packs" className="font-semibold underline decoration-1 underline-offset-4">
+                Get more
+              </Link>
+            </>
+          )}
         </p>
       )}
     </div>

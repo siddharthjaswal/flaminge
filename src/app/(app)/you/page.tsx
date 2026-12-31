@@ -10,7 +10,7 @@ import { PlanLinks } from "@/components/plan-links";
 import { ThemePicker } from "@/components/theme";
 import { APP_NAME } from "@/lib/app";
 import { requireSession } from "@/lib/auth";
-import { env, picturesLeft, startOfDay } from "@/lib/env";
+import { boughtLeft, canBuyPacks, env, picturesLeft, startOfDay } from "@/lib/env";
 import { BodyPhotoForm, DeleteEverything, OpenaiChoice, SignOut } from "./forms";
 
 export const metadata: Metadata = { title: "You" };
@@ -27,15 +27,16 @@ export default function YouPage() {
 
 async function You() {
   const { closet, email, isAdmin } = await requireSession();
-  const [body, { length: pieces }, used, friends, triedToday] = await Promise.all([
+  const [body, { length: pieces }, pictures, friends, triedToday] = await Promise.all([
     closet.body(),
     closet.garments(),
-    closet.picturesUsed(),
+    closet.pictures(),
     closet.friends(),
     closet.rendersSince(startOfDay()),
   ]);
-  const left = picturesLeft(used);
-  const today = env.tryOnsPerDay(isAdmin);
+  const left = picturesLeft(pictures);
+  const bought = boughtLeft(pictures);
+  const today = env.tryOnsPerDay(isAdmin, bought > 0);
   const withOpenai = Boolean(env.falKey);
   return (
     <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-14">
@@ -80,15 +81,16 @@ async function You() {
         {left !== null && (
           <Part title="AI pictures">
             <p className="text-lg">
-              {left} of {env.picturesPerPerson} left
+              {bought > 0 ? `${left} left, ${bought} of them bought` : `${left} of ${env.picturesPerPerson} left`}
             </p>
             <p className="mt-1">
               Today you can start {Math.max(0, today - triedToday)} more {today - triedToday === 1 ? "try-on" : "try-ons"}, out of {today} a day.
             </p>
             <p className="mt-1">
-              Each new piece, each photo of you, each new look and each set of extra views uses one. Add clothes together
+              Each new piece, each photo of you, each new look and each set of extra views or stickers uses one. Add clothes together
               and four pieces use only two. Opening a saved look is free, and one that doesn&rsquo;t work is given back.
             </p>
+            {canBuyPacks(isAdmin) && <More href="/packs">Get more pictures</More>}
           </Part>
         )}
 
@@ -143,6 +145,7 @@ async function You() {
               Removes your account, photo, clothes and looks straight away, and from our backups within 14 days. Google
               forgets what it was sent within 55 days.{" "}
               {body?.onOpenai && <>OpenAI does within about 30, and fal is told to keep nothing. </>}
+              {bought > 0 && <>The {bought} pictures you bought and haven&rsquo;t used go too. </>}
               This can&rsquo;t be undone.
             </p>
             <DeleteEverything />

@@ -39,6 +39,7 @@ import { lookName } from "./look-name.ts";
 import type { Ask } from "./occasions.ts";
 import { anyOf } from "./any-of.ts";
 import { asGarment, FIRST_POSES, firstOutfit } from "./first-outfits.ts";
+import { givenBack, type Pictures } from "./picture-use.ts";
 import { nextPose, POSES, type PoseId } from "./poses.ts";
 import { VIEW_KINDS, VIEWS, type ViewKind } from "./views.ts";
 import { measureColours } from "./style/measure.ts";
@@ -1919,13 +1920,14 @@ export function closetOf(userId: string) {
       return row?.photoId ? readPhoto(row.ownerId, row.photoId, "cutout") : null;
     },
 
-    async picturesUsed() {
+    async pictures(): Promise<Pictures> {
       const [row] = await db().select().from(pictureUse).where(eq(pictureUse.userId, userId));
-      return row?.n ?? 0;
+      return { used: row?.n ?? 0, bought: row?.bought ?? 0, boughtUsed: row?.boughtUsed ?? 0 };
     },
 
     /**
-     * Counts AI pictures against the shared budget and this person's share, or says which is used up.
+     * Counts AI pictures against the shared budget and this person's share, or says which is used up. When either is,
+     * pictures they bought are used instead. Those are paid for, so no limit of ours applies to them.
      * `onUs` leaves their share alone, for making something again that we got wrong.
      * The lock makes simultaneous requests take turns, so no limit can be overshot.
      */
@@ -1934,19 +1936,31 @@ export function closetOf(userId: string) {
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext('flamingle render tally'))`);
         const today = new Date().toISOString().slice(0, 10);
         const rows = await tx.select().from(renderTally);
-        if (rows.reduce((sum, row) => sum + row.n, 0) + n > limits.ever) return "ever" as const;
         const [mineSoFar] = await tx.select().from(pictureUse).where(eq(pictureUse.userId, userId));
-        if (!onUs && limits.perPerson !== null && (mineSoFar?.n ?? 0) + n > limits.perPerson) return "person" as const;
-        if ((rows.find((row) => row.day === today)?.n ?? 0) + n > limits.perDay) return "today" as const;
+        const room = {
+          ever: limits.ever - rows.reduce((sum, row) => sum + row.n, 0),
+          person: onUs || limits.perPerson === null ? Infinity : limits.perPerson - (mineSoFar?.n ?? 0),
+          today: limits.perDay - (rows.find((row) => row.day === today)?.n ?? 0),
+        };
+        const free = Math.min(n, Math.max(0, Math.floor(Math.min(room.ever, room.person, room.today))));
+        const bought = n - free;
+        if (bought && (onUs || !mineSoFar || mineSoFar.bought - mineSoFar.boughtUsed < bought))
+          return room.ever < n ? ("ever" as const) : room.person < n ? ("person" as const) : ("today" as const);
         await tx
           .insert(renderTally)
-          .values({ day: today, n })
-          .onConflictDoUpdate({ target: renderTally.day, set: { n: sql`${renderTally.n} + ${n}` } });
+          .values({ day: today, n: free, bought })
+          .onConflictDoUpdate({
+            target: renderTally.day,
+            set: { n: sql`${renderTally.n} + ${free}`, bought: sql`${renderTally.bought} + ${bought}` },
+          });
         if (onUs) return null;
         await tx
           .insert(pictureUse)
-          .values({ userId, n })
-          .onConflictDoUpdate({ target: pictureUse.userId, set: { n: sql`${pictureUse.n} + ${n}` } });
+          .values({ userId, n: free })
+          .onConflictDoUpdate({
+            target: pictureUse.userId,
+            set: { n: sql`${pictureUse.n} + ${free}`, boughtUsed: sql`${pictureUse.boughtUsed} + ${bought}` },
+          });
         return null;
       });
     },
@@ -1963,7 +1977,7 @@ export function closetOf(userId: string) {
     async refundPicture(n = 1) {
       await db()
         .update(pictureUse)
-        .set({ n: sql`greatest(${pictureUse.n} - ${n}, 0)` })
+        .set(givenBack(n))
         .where(eq(pictureUse.userId, userId));
     },
 

@@ -24,8 +24,8 @@ export function ShowingProvider({ start = null, children }: { start?: string | n
   return <Showing value={{ viewId, show }}>{children}</Showing>;
 }
 
-const ASK: Record<ViewKind, string> = { turn: "See it all round", poses: "Try some poses" };
-const MAKING: Record<ViewKind, string> = { turn: "Walking around you", poses: "Striking poses" };
+const ASK: Record<ViewKind, string> = { turn: "See it all round", poses: "Try some poses", stickers: "Make stickers" };
+const MAKING: Record<ViewKind, string> = { turn: "Walking around you", poses: "Striking poses", stickers: "Pulling faces" };
 const SWIPE_PX = 40;
 
 type Props = { lookId: string; name: string; front: { imageUrl: string; thumbUrl: string | null }; views: LookViews[] };
@@ -127,6 +127,7 @@ export function LookStage({ lookId, name, front, views }: Props) {
       {pictures.length > 1 && (
         <p className="mt-1 flex min-h-11 flex-wrap items-center gap-x-4">
           <span className="font-semibold">{current.name}</span>
+          {current.kind === "stickers" && <span>Tap Share this look to send it.</span>}
           {current.kind === "turn" && <span>AI guesses what it can&rsquo;t see, like the back.</span>}
           {redo && !asking && (
             <button type="button" onClick={() => make(redo.kind)} className={quietButton}>
@@ -138,21 +139,21 @@ export function LookStage({ lookId, name, front, views }: Props) {
 
       {unmade.length > 0 && (
         <div className="mt-3">
-          <div className="flex gap-2.5">
+          <div className="flex flex-wrap gap-2.5">
             {unmade.map((v) => (
               <button
                 key={v.kind}
                 type="button"
                 disabled={asking}
                 onClick={() => make(v.kind)}
-                className="min-h-12 flex-1 rounded-pill border border-ink px-3 font-semibold disabled:opacity-60"
+                className="min-h-12 flex-auto rounded-pill border border-ink px-3 font-semibold disabled:opacity-60"
               >
                 {ASK[v.kind]}
               </button>
             ))}
           </div>
           <p className="mt-2 text-sm">
-            {unmade.length === 1 ? "Makes" : "Each makes"} {VIEWS.turn.names.length} views and uses one of your AI pictures.
+            {unmade.length === 1 ? "Makes" : "Each makes"} {VIEWS.turn.names.length} pictures of you and uses one of your AI pictures.
           </p>
         </div>
       )}

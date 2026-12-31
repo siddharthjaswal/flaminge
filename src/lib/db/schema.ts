@@ -359,13 +359,13 @@ export const loan = pgTable(
   ],
 );
 
-/** Extra pictures of a look: all round, or in other poses. One AI picture makes four, kept in order. */
+/** Extra pictures of a look: all round, in other poses, or as stickers. One AI picture makes four, kept in order. */
 export const lookView = pgTable(
   "look_view",
   {
     userId: uuid("user_id").notNull(),
     renderId: uuid("render_id").notNull(),
-    kind: text("kind", { enum: ["turn", "poses"] }).notNull(),
+    kind: text("kind", { enum: ["turn", "poses", "stickers"] }).notNull(),
     status: renderStatus("status").notNull().default("running"),
     startedAt: at("started_at").notNull().defaultNow(),
     attempts: integer("attempts").notNull().default(1),
@@ -513,6 +513,8 @@ export const renderTally = pgTable("render_tally", {
   day: date("day").primaryKey(),
   /** Pictures: try-ons and cut-outs, about $0.046 each. */
   n: integer("n").notNull(),
+  /** Pictures people had bought. Paid for, so they don't count against our budget. */
+  bought: integer("bought").notNull().default(0),
   /** Photos read for colour, brand and so on, about $0.0005 each. */
   reads: integer("reads").notNull().default(0),
   /** Photos checked before they were saved, about $0.0005 each. */
@@ -554,7 +556,37 @@ export const visit = pgTable("visit", { userId: owner(), day: date("day").notNul
 ]);
 
 /** AI pictures each person has had. Goes when the account does; the shared count above doesn't. */
-export const pictureUse = pgTable("picture_use", { userId: owner().primaryKey(), n: integer("n").notNull() });
+export const pictureUse = pgTable("picture_use", {
+  userId: owner().primaryKey(),
+  /** Free ones used. */
+  n: integer("n").notNull(),
+  /** Ones they bought, ever, and how many of those they've used. */
+  bought: integer("bought").notNull().default(0),
+  boughtUsed: integer("bought_used").notNull().default(0),
+});
+
+/** A pack someone went to pay for. Kept without their name when they delete their account, as a record of the payment. */
+export const purchase = pgTable(
+  "purchase",
+  {
+    id: id(),
+    userId: uuid("user_id").references(() => user.id, { onDelete: "set null" }),
+    /** From src/lib/packs.ts, with what it held and cost at the time. */
+    pack: text("pack").notNull(),
+    pictures: integer("pictures").notNull(),
+    paise: integer("paise").notNull(),
+    status: text("status", { enum: ["open", "paid", "refunded"] }).notNull().default("open"),
+    /** Made with Razorpay's test keys, so no real money moved. */
+    isTest: boolean("is_test").notNull(),
+    /** Razorpay's names for the page they pay on and the payment itself. */
+    linkId: text("link_id").unique(),
+    paymentId: text("payment_id").unique(),
+    createdAt: at("created_at").notNull().defaultNow(),
+    paidAt: at("paid_at"),
+    refundedAt: at("refunded_at"),
+  },
+  (t) => [index("purchase_user_idx").on(t.userId, t.createdAt)],
+);
 
 /** Both links include the owner, so the database itself refuses a look made of someone else's clothes. */
 export const renderGarment = pgTable(

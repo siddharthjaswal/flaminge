@@ -1,8 +1,8 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
-import { count, desc, eq, gte, lt, max, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, lt, max, sql, sum } from "drizzle-orm";
 import { db } from "./db/index.ts";
-import { aiCall, bodyPhoto, garment, lookView, pictureUse, problem, render, renderTally, user, visit } from "./db/schema.ts";
+import { aiCall, bodyPhoto, garment, lookView, pictureUse, problem, purchase, render, renderTally, user, visit } from "./db/schema.ts";
 import { env } from "./env.ts";
 
 /**
@@ -100,7 +100,7 @@ async function people(): Promise<Person[]> {
     hasPhoto: Boolean(of(photos, u.id)),
     pieces: of(pieces, u.id)?.n ?? 0,
     looks: of(looks, u.id)?.n ?? 0,
-    pictures: of(used, u.id)?.n ?? 0,
+    pictures: (of(used, u.id)?.n ?? 0) + (of(used, u.id)?.boughtUsed ?? 0),
   }));
 }
 
@@ -125,7 +125,7 @@ function funnel(everyone: Person[], invited: number | null) {
 /** Everything on the Stats page. */
 export async function overview() {
   const since = new Date(Date.now() - (CHART_DAYS - 1) * DAY_MS);
-  const [everyone, invited, tally, visitors, calls, [firstCall], problems, [views]] = await Promise.all([
+  const [everyone, invited, tally, visitors, calls, [firstCall], problems, [views], [sold]] = await Promise.all([
     people(),
     invitedCount(),
     db().select().from(renderTally),
@@ -154,6 +154,10 @@ export async function overview() {
       .orderBy(desc(max(problem.at)))
       .limit(30),
     db().select({ n: count() }).from(lookView).where(eq(lookView.status, "done")),
+    db()
+      .select({ packs: count(), paise: sum(purchase.paise).mapWith(Number), pictures: sum(purchase.pictures).mapWith(Number) })
+      .from(purchase)
+      .where(and(eq(purchase.status, "paid"), eq(purchase.isTest, false))),
   ]);
 
   const days = Array.from({ length: CHART_DAYS }, (_, i) => day(since.getTime() + i * DAY_MS));
@@ -164,6 +168,7 @@ export async function overview() {
     activeThisWeek: everyone.filter((p) => p.lastDay && p.lastDay >= week[0]).length,
     looks: everyone.reduce((sum, p) => sum + p.looks, 0),
     viewSets: views.n,
+    sold: { packs: sold.packs, rupees: (sold.paise ?? 0) / 100, pictures: sold.pictures ?? 0 },
     funnel: funnel(everyone, invited),
     pictures: {
       used: tally.reduce((sum, row) => sum + row.n, 0),

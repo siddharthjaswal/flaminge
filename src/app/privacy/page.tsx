@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { Suspense, type ReactNode } from "react";
-import { screenTitle } from "@/components/button";
+import { Suspense } from "react";
 import { Contact } from "@/components/contact";
-import { PublicHeader } from "@/components/public-header";
+import { list, Part, PublicPage } from "@/components/public-page";
 import { APP_NAME } from "@/lib/app";
 
 export const metadata: Metadata = { title: "Privacy" };
@@ -14,15 +13,10 @@ export const metadata: Metadata = { title: "Privacy" };
  */
 export default function PrivacyPage() {
   return (
-    <>
-      <PublicHeader />
-      <main className="mx-auto mt-8 w-full max-w-2xl flex-1 px-5 pb-16 lg:mt-12">
-        <h1 className={screenTitle}>Your privacy</h1>
-        <p className="mt-2">Last changed on 31 December 2026.</p>
-
+    <PublicPage title="Your privacy" changed="31 December 2026">
         <ul className="mt-6 flex flex-col gap-3 bg-panel p-5 text-lg">
           <li>Your photos are private. Only you can see them, unless you show someone a look or join a look together.</li>
-          <li>To cut out and dress photos, we send them to Google&rsquo;s AI. If you allow it, OpenAI makes your looks, through a company called fal. They go nowhere else.</li>
+          <li>To cut out and dress photos, we send them to Google&rsquo;s AI. If you allow it, OpenAI makes your looks, through a company called fal. Your photos go nowhere else.</li>
           <li>There are no adverts, nobody follows you around the web, and we don&rsquo;t sell anything about you.</li>
           <li>You can delete everything yourself, at any time, on the You tab.</li>
         </ul>
@@ -50,7 +44,7 @@ export default function PrivacyPage() {
         <Part title="What goes to Google">
           <p>
             We use Google&rsquo;s Gemini AI to check photos are suitable, read the colour and brand of clothes, cut
-            things out, make looks, and draw some of them again in other poses. It gets the photos needed for each of those. For outfit ideas it gets the names
+            things out, make looks, and draw them again in other poses or as stickers. It gets the photos needed for each of those. For outfit ideas it gets the names
             of your clothes and what you said about the occasion. We don&rsquo;t send your name or email with any of it.
           </p>
           <p>
@@ -67,7 +61,7 @@ export default function PrivacyPage() {
 
         <Part title="What goes to fal and OpenAI, if you allow it">
           <p>
-            OpenAI&rsquo;s picture AI can make your looks and draw them in other poses. We reach it through fal, a company
+            OpenAI&rsquo;s picture AI can make your looks and draw them again in other poses or as stickers. We reach it through fal, a company
             in the USA that runs AI models for others. They get your photo or the look, and the photos of the clothes in
             it, including a friend&rsquo;s if you try theirs on. We don&rsquo;t send your name or email.
           </p>
@@ -84,6 +78,18 @@ export default function PrivacyPage() {
           </p>
           <p>
             For a few hours on 31 December 2026, Meta&rsquo;s AI did this instead, for anyone who ticked a box saying so. Nothing goes to Meta any more.
+          </p>
+        </Part>
+
+        <Part title="If you buy a pack">
+          <p>
+            You pay on a page run by Razorpay, a payment company in India. What you type there, such as your phone number and
+            UPI or card details, goes to Razorpay and not to us. We tell it which pack you chose, and not who you are. It tells us
+            whether you paid.
+          </p>
+          <p>
+            We keep which pack you bought, when, what it cost and Razorpay&rsquo;s number for the payment. If you delete your
+            account we keep that record without your name, because tax law asks for records of sales. Razorpay keeps its own.
           </p>
         </Part>
 
@@ -112,7 +118,7 @@ export default function PrivacyPage() {
             </li>
             <li>
               <strong className="font-semibold">Whoever runs {APP_NAME}:</strong> sees your name, email, when you
-              joined, which days you came, and how many clothes, looks and AI pictures you have. Not your photos, or what
+              joined, which days you came, and how many clothes, looks and AI pictures you have, and whether you bought any. Not your photos, or what
               your clothes are. They could open the server&rsquo;s files, and do so only to fix a problem or if the law
               requires it.
             </li>
@@ -158,18 +164,6 @@ export default function PrivacyPage() {
             page first.
           </p>
         </Part>
-      </main>
-    </>
-  );
-}
-
-const list = "flex list-disc flex-col gap-2 pl-5";
-
-function Part({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="mt-10 flex flex-col gap-3 text-lg">
-      <h2 className="text-2xl font-semibold">{title}</h2>
-      {children}
-    </section>
+    </PublicPage>
   );
 }

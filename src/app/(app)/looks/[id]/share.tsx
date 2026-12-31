@@ -19,6 +19,8 @@ type Props = {
   /** False while it has a friend's piece in it that they haven't lent. */
   canSend: boolean;
   kinds: StickerKind[];
+  /** The pictures that were made as stickers. They're already from the waist up. */
+  reactions: string[];
 };
 
 export function ShareLook(props: Props) {
@@ -37,11 +39,12 @@ export function ShareLook(props: Props) {
   );
 }
 
-function ShareDialog({ lookId, name, link, canSend, kinds, onClose }: Props & { onClose: () => void }) {
+function ShareDialog({ lookId, name, link, canSend, kinds, reactions, onClose }: Props & { onClose: () => void }) {
   const { viewId } = useShowing();
+  const shown = viewId && reactions.includes(viewId) ? kinds.filter((kind) => kind !== "half") : kinds;
   return (
     <Dialog label="Share this look" onClose={onClose}>
-      {canSend && kinds.length > 0 && <Sticker name={name} choices={lookStickers(lookId, kinds, viewId)} />}
+      {canSend && shown.length > 0 && <Sticker name={name} choices={lookStickers(lookId, shown, viewId)} />}
       {canSend ? (
         <ShareLink lookId={lookId} name={name} link={link} />
       ) : (

@@ -4,6 +4,7 @@ import { screenTitle } from "@/components/button";
 import { Loading } from "@/components/logo";
 import { requireAdmin } from "@/lib/auth";
 import type { Overview } from "@/lib/monitor";
+import { inRupees } from "@/lib/packs";
 import { DayBars } from "./day-bars";
 
 export const metadata: Metadata = { title: "Stats" };
@@ -77,6 +78,15 @@ async function Stats() {
           />
         </Section>
       </div>
+
+      {stats.sold.packs > 0 && (
+        <Section title="Packs sold">
+          <p className="bg-panel p-4">
+            {stats.sold.packs} {stats.sold.packs === 1 ? "pack" : "packs"} for {inRupees(stats.sold.rupees)}, before
+            Razorpay&rsquo;s fee. They hold {stats.sold.pictures} pictures, which aren&rsquo;t in the numbers above.
+          </p>
+        </Section>
+      )}
 
       <Section title="What went wrong">
         <Problems problems={stats.problems} />

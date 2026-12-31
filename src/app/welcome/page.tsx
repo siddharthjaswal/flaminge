@@ -115,6 +115,15 @@ export default function WelcomePage({ searchParams }: PageProps<"/welcome">) {
         <Link href="/privacy" className="mt-2 inline-flex min-h-11 items-center underline decoration-1 underline-offset-4">
           Your privacy
         </Link>
+        {(["Terms", "Refunds"] as const).map((page) => (
+          <Link
+            key={page}
+            href={`/${page.toLowerCase()}`}
+            className="mt-2 ml-6 inline-flex min-h-11 items-center underline decoration-1 underline-offset-4"
+          >
+            {page}
+          </Link>
+        ))}
       </section>
     </main>
   );

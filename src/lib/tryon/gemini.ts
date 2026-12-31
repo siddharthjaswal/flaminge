@@ -20,7 +20,7 @@ export const geminiProvider = (model: string): TryOnProvider => ({
     const job = { prompt: prompt(request), jpegs: [request.person, ...request.garments.map((g) => g.image)] };
     const cheaper =
       request.openaiAllowed &&
-      (await bySunburst({ ...job, purpose: "Try-ons", ratio: "9:16", finish: async (picture) => ((await trimCutout(picture)) ? picture : null) }));
+      (await bySunburst({ ...job, purpose: "Try-ons", ratio: "9:16", quality: "medium", finish: async (picture) => ((await trimCutout(picture)) ? picture : null) }));
     return cheaper || drawCutout("Try-ons", job.prompt, job.jpegs, "9:16");
   },
 });
