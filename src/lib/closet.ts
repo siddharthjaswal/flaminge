@@ -37,7 +37,8 @@ import {
 import type { Missing, NewIdea } from "./ideas.ts";
 import { lookName } from "./look-name.ts";
 import type { Ask } from "./occasions.ts";
-import { asGarment, FIRST_POSE, firstOutfit } from "./first-outfits.ts";
+import { anyOf } from "./any-of.ts";
+import { asGarment, FIRST_POSES, firstOutfit } from "./first-outfits.ts";
 import { nextPose, POSES, type PoseId } from "./poses.ts";
 import { VIEW_KINDS, VIEWS, type ViewKind } from "./views.ts";
 import { measureColours } from "./style/measure.ts";
@@ -1279,7 +1280,7 @@ export function closetOf(userId: string) {
         const recent = await tx.select({ pose: render.pose }).from(render).where(mine.render).orderBy(desc(render.createdAt)).limit(POSES.length * 2);
         const [row] = await tx
           .insert(render)
-          .values({ userId, cacheKey, provider, notLent: notLent.map((g) => g.id), sample, pose: sample ? FIRST_POSE : nextPose(recent.map((r) => r.pose ?? "photo")) })
+          .values({ userId, cacheKey, provider, notLent: notLent.map((g) => g.id), sample, pose: sample ? anyOf(FIRST_POSES) : nextPose(recent.map((r) => r.pose ?? "photo")) })
           .onConflictDoNothing()
           .returning();
         if (!row) return null;

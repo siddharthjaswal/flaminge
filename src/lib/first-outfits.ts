@@ -31,8 +31,8 @@ export const FIRST_OUTFITS = [
 }[];
 export type FirstOutfit = (typeof FIRST_OUTFITS)[number];
 
-/** Open, so that the outfit they're seeing for the first time isn't behind their arms. */
-export const FIRST_POSE: PoseId = "hip";
+/** One of these by chance. They're open, so the outfit someone sees for the first time isn't behind their arms. */
+export const FIRST_POSES: PoseId[] = ["hip", "pocket", "ankles", "walking"];
 export const firstOutfit = (id: unknown): FirstOutfit | null => FIRST_OUTFITS.find((outfit) => outfit.id === id) ?? null;
 export const outfitPicture = (id: string) => `/samples/outfits/${id}.webp`;
 

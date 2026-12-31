@@ -1021,7 +1021,7 @@ export async function makeViews(lookId: string, kind: ViewKind): Promise<FormSta
     }
     const looks = kind === "poses" ? await closet.looks() : [];
     const has = looks.find((look) => look.id === lookId)?.stances[0]?.pose;
-    const poses = posesToDraw(has ? [has] : [], [...spreadPoses(looks).shown.values()].map((stance) => stance.pose));
+    const poses = posesToDraw(lookId, has ? [has] : [], [...spreadPoses(looks).shown.values()].map((stance) => stance.pose));
     after(async () => {
       if (!(await runViews(closet, lookId, kind, photoId, poses))) await closet.refundPicture();
     });

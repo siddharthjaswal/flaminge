@@ -4,13 +4,16 @@ import { Photo } from "@/components/photo";
 import { Scene } from "@/components/scene";
 import { requireSession } from "@/lib/auth";
 import { env } from "@/lib/env";
-import { wearing } from "@/lib/samples";
+import { PEOPLE, picture } from "@/lib/samples";
+import { anyOf } from "@/lib/any-of";
 import { FirstPhoto } from "./first-photo";
 
 /** The first thing a new person sees after signing in, on the closet page as well as here. */
 export async function AskForPhoto() {
   const { closet } = await requireSession();
   const gone = await closet.budgetGone({ perDay: env.rendersTotalPerDay, ever: env.rendersEver });
+  // Someone different each time, so that everyone gets a turn at being the example.
+  const { id } = anyOf(PEOPLE);
   return (
     <div className="grid grid-cols-1 gap-7 lg:grid-cols-2 lg:gap-14">
       <div>
@@ -21,12 +24,12 @@ export async function AskForPhoto() {
         <div aria-hidden className="mt-6 grid max-w-md grid-cols-[4fr_5fr] items-end gap-3">
           <div>
             <div className="h-44 rounded-corner bg-[linear-gradient(#cfcac2_76%,#aaa196_76%)] py-3 lg:h-64">
-              <Photo eager src="/samples/plain-photo.webp" alt="" className="h-full w-full object-contain" />
+              <Photo eager src={picture(id, "plain")} alt="" className="h-full w-full object-contain" />
             </div>
             <p className="mt-2 font-semibold">A plain photo</p>
           </div>
           <div>
-            <Scene isCutout src={wearing("saree")} alt="" className="h-56 lg:h-80" />
+            <Scene isCutout src={picture(id, "best")} alt="" className="h-56 lg:h-80" />
             <p className="mt-2 font-semibold">A minute later</p>
           </div>
         </div>

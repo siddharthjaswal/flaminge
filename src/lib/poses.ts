@@ -1,7 +1,8 @@
+import { anyOf } from "./any-of.ts";
+
 /**
  * How someone stands in a try-on, so a page of looks isn't one stance over and over. They're the stances of a fashion
- * page, with most of the face and nearly all of the clothes in view. The order is the order they come round in, so
- * no two alike are next to each other.
+ * page, with most of the face and nearly all of the clothes in view. Which one comes next is left to chance.
  */
 export const POSES = [
   { id: "folded", name: "Arms folded", how: "arms folded loosely across the ribs, the weight on one leg with the other knee bent and its foot set forward, the head turned to one side and tipped slightly down. The collar, shoulders and hem of the top stay in view" },
@@ -24,9 +25,11 @@ const since = (id: string, recent: (string | null)[]) => {
   return at < 0 ? NEVER : at;
 };
 
-/** The one they've gone longest without, going by their looks from newest to oldest. */
-export function nextPose(recent: (string | null)[]): PoseId {
-  return POSES.reduce((best, pose) => (since(pose.id, recent) > since(best.id, recent) ? pose : best)).id;
+/** None of the last few comes up again, which still leaves some to choose from. */
+const RESTING = 5;
+/** Any pose they haven't had in their latest looks, going from newest to oldest. */
+export function nextPose(recent: (string | null)[], random = Math.random): PoseId {
+  return anyOf(POSES.filter((pose) => pose.how && !recent.slice(0, RESTING).includes(pose.id)), random).id;
 }
 
 /** Looks this close together never stand alike, if it can be helped. There are eight poses besides the one in the photo. */
@@ -34,10 +37,13 @@ const APART = 7;
 /** An extra AI picture of a look has this many figures in it. */
 const PER_SHEET = 4;
 
-/** The poses to draw a look in next: those that have been out of sight the longest, leaving out the ones it has. */
-export function posesToDraw(has: string[], recent: string[]) {
+/** The same shuffle for the same words, so that the page and the picture made for it agree. */
+const shuffled = (words: string) => [...words].reduce((sum, letter) => Math.imul(sum ^ letter.charCodeAt(0), 16777619) >>> 0, 2166136261);
+
+/** The poses to draw a look in next: those out of sight the longest, in any order, leaving out the ones it has. */
+export function posesToDraw(lookId: string, has: string[], recent: string[]) {
   return POSES.filter((pose) => pose.how && !has.includes(pose.id))
-    .sort((a, b) => since(b.id, recent) - since(a.id, recent))
+    .sort((a, b) => since(b.id, recent) - since(a.id, recent) || shuffled(lookId + a.id) - shuffled(lookId + b.id))
     .slice(0, PER_SHEET)
     .map((pose) => pose.id);
 }
@@ -60,7 +66,7 @@ export function spreadPoses<S extends Standing>(looks: Posed<S>[]) {
     shown.set(id, best);
     let pose = best.pose;
     if (canPose && since(pose, recent) < APART) {
-      const poses = posesToDraw(stances.map((s) => s.pose), recent);
+      const poses = posesToDraw(id, stances.map((s) => s.pose), recent);
       draw.push({ lookId: id, poses });
       pose = poses[0]; // What it will show, so the looks after it don't plan the same.
     }

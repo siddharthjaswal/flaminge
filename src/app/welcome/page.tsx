@@ -11,7 +11,7 @@ import { currentSession } from "@/lib/auth";
 import { APP_NAME } from "@/lib/app";
 import { env } from "@/lib/env";
 import { nextPath } from "@/lib/next-path";
-import { wearing } from "@/lib/samples";
+import { picture } from "@/lib/samples";
 import { signInError } from "@/lib/sign-in-errors";
 import { FIRST_LOOK } from "@/lib/theme";
 import { SampleCloset } from "./sample-closet";
@@ -20,9 +20,10 @@ import { SignIn } from "./sign-in";
 export const metadata: Metadata = { title: { absolute: `${APP_NAME}: see your clothes on you` } };
 
 const LOOKS = [
-  { name: "Sunday brunch", src: wearing("tee", "skirt"), alt: "A woman in a plum t-shirt and a pleated pink skirt" },
-  { name: "Cousin's wedding", src: wearing("saree"), alt: "The same woman in a red and gold silk saree" },
-  { name: "Diwali at home", src: wearing("kurta", "jeans"), alt: "The same woman in an ivory kurta and jeans" },
+  { name: "Cousin's wedding", src: picture("asha", "best"), alt: "An Indian woman in a red and gold silk saree, one hand on her hip" },
+  { name: "Date night", src: picture("marcus", "polo", "camel"), alt: "A Black American man in a black polo shirt and camel trousers, arms folded" },
+  { name: "Sunday brunch", src: picture("emma", "tee", "skirt"), alt: "A blonde American woman in a plum t-shirt and a pleated pink skirt" },
+  { name: "Diwali at home", src: picture("arjun", "best"), alt: "An Indian man in an emerald green silk kurta, hands clasped" },
 ];
 
 /** What goes in, and what comes out. */
@@ -37,13 +38,13 @@ const STORIES = [
     title: "Folded in, draped out",
     text: "Sarees and lehengas too, pallu and all.",
     before: { src: "/samples/outfits/w-wedding.webp", alt: "A red silk saree, folded" },
-    after: { src: wearing("saree"), alt: "A woman wearing that saree, draped", worn: true },
+    after: { src: picture("asha", "best"), alt: "A woman wearing that saree, draped", worn: true },
   },
   {
     title: "One photo of you, any outfit",
     text: "See it on yourself before you wear it, or before you buy it.",
-    before: { src: "/samples/plain-photo.webp", alt: "A plain photo of a woman in a grey t-shirt and black trousers" },
-    after: { src: wearing("shirt", "skirt"), alt: "The same woman in a teal shirt and a pink pleated skirt", worn: true },
+    before: { src: picture("arjun", "plain"), alt: "A plain photo of a man in a white t-shirt and grey trousers" },
+    after: { src: picture("arjun", "overshirt", "chinos"), alt: "The same man in a rust overshirt and navy chinos", worn: true },
   },
 ];
 
@@ -77,10 +78,10 @@ export default function WelcomePage({ searchParams }: PageProps<"/welcome">) {
       <section className="mt-16 px-5 lg:px-8">
         <h2 className="text-3xl font-semibold">Keep every look</h2>
         <p className="mt-2 max-w-md">Save outfits for the days that matter, and compare them side by side.</p>
-        <ul className="mt-6 grid grid-cols-3 gap-3 lg:gap-6">
+        <ul className="mt-6 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-4 lg:gap-6">
           {LOOKS.map(({ name, src, alt }) => (
             <li key={name}>
-              <Scene below isCutout src={src} alt={alt} className="h-52 lg:h-120" />
+              <Scene below isCutout src={src} alt={alt} className="h-64 lg:h-104" />
               <p className="mt-2 leading-snug">{name}</p>
             </li>
           ))}
@@ -110,7 +111,7 @@ export default function WelcomePage({ searchParams }: PageProps<"/welcome">) {
           ))}
         </ul>
         <p className="mt-10 max-w-md text-lg">Your photos are private. Delete everything whenever you like.</p>
-        <p className="mt-4">The woman and the clothes on this page were made with AI.</p>
+        <p className="mt-4">The people and the clothes on this page were made with AI.</p>
         <Link href="/privacy" className="mt-2 inline-flex min-h-11 items-center underline decoration-1 underline-offset-4">
           Your privacy
         </Link>

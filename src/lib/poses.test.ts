@@ -1,18 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nextPose, POSES, spreadPoses } from "./poses.ts";
+import { nextPose, POSES, posesToDraw, spreadPoses } from "./poses.ts";
 
-test("goes round all the poses before repeating one", () => {
+test("mixes the poses up, and rests each one for a while", () => {
   const looks: string[] = [];
-  for (let i = 0; i < POSES.length * 2; i++) looks.unshift(nextPose(looks));
-  assert.equal(new Set(looks.slice(0, POSES.length)).size, POSES.length);
-  for (let i = 1; i < looks.length; i++) assert.notEqual(looks[i], looks[i - 1]);
-});
-
-test("starts with something new for someone whose looks are all as in their photo", () => {
-  assert.notEqual(nextPose(["photo", "photo", "photo"]), "photo");
-  assert.equal(nextPose([]), POSES[0].id);
-  assert.equal(nextPose(["a pose we dropped", null]), POSES[0].id);
+  for (let i = 0; i < 400; i++) looks.unshift(nextPose(looks));
+  looks.forEach((pose, i) => assert.ok(!looks.slice(i + 1, i + 6).includes(pose), "A pose came straight back"));
+  const posed = POSES.filter((pose) => pose.how).map((pose) => pose.id);
+  assert.deepEqual([...new Set(looks)].sort(), [...posed].sort());
+  // By chance, not in a round that anyone could learn.
+  assert.ok(new Set(looks.slice(0, 390).map((pose, i) => pose + looks[i + 1])).size > posed.length * 2);
+  assert.ok(posed.includes(nextPose(["photo", null, "a pose we dropped"], () => 0.999)));
 });
 
 const look = (id: number, poses: string[], canPose = false) => ({ id: `${id}`, stances: poses.map((pose) => ({ pose })), canPose });
@@ -41,4 +39,10 @@ test("lives with a repeat when a look can't have more poses", () => {
   assert.equal(shown.get("2")!.pose, "hip");
   assert.equal(shown.has("3"), false);
   assert.deepEqual(draw, []);
+});
+
+test("draws different poses for different looks, but always the same for one", () => {
+  const sets = Array.from({ length: 12 }, (_, i) => posesToDraw(`look ${i}`, ["photo"], []).join());
+  assert.ok(new Set(sets).size > 6);
+  assert.equal(posesToDraw("look 3", ["photo"], []).join(), sets[3]);
 });
